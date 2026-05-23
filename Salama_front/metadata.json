@@ -1,0 +1,5 @@
+{
+  "name": "Salama",
+  "description": "Application complète de gestion de centre médical (DME, Agenda, Facturation, Stocks, RH)",
+  "requestFramePermissions": ["camera"]
+}

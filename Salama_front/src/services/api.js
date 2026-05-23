@@ -1,0 +1,199 @@
+import axios from 'axios';
+
+// Configuration de l'API
+const API_BASE_URL = 'http://localhost:8000/api';
+
+// Créer une instance axios avec configuration par défaut
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 10000,
+  headers: {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  },
+});
+
+// Intercepteur pour ajouter le token d'authentification
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Intercepteur pour gérer les erreurs
+api.interceptors.response.use(
+  (response) => {
+    return response;
+  },
+  (error) => {
+    if (error.response?.status === 401 && !error.config.url.includes('/auth/login')) {
+      // Token expiré ou invalide
+      localStorage.removeItem('auth_token');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Services API
+export const apiService = {
+  // Patients
+  patients: {
+    getAll: () => api.get('/patients'),
+    getById: (id) => api.get(`/patients/${id}`),
+    create: (data) => api.post('/patients', data),
+    update: (id, data) => api.put(`/patients/${id}`, data),
+    delete: (id) => api.delete(`/patients/${id}`),
+  },
+
+  // Rendez-vous
+  appointments: {
+    getAll: () => api.get('/appointments'),
+    getById: (id) => api.get(`/appointments/${id}`),
+    create: (data) => api.post('/appointments', data),
+    update: (id, data) => api.put(`/appointments/${id}`, data),
+    delete: (id) => api.delete(`/appointments/${id}`),
+    getByPatient: (patientId) => api.get(`/appointments/patient/${patientId}`),
+  },
+
+  // Docteurs
+  doctors: {
+    getAll: () => api.get('/doctors'),
+    getById: (id) => api.get(`/doctors/${id}`),
+    create: (data) => api.post('/doctors', data),
+    update: (id, data) => api.put(`/doctors/${id}`, data),
+    delete: (id) => api.delete(`/doctors/${id}`),
+  },
+
+  // Services médicaux
+  services: {
+    getAll: () => api.get('/services'),
+    getById: (id) => api.get(`/services/${id}`),
+    create: (data) => api.post('/services', data),
+    update: (id, data) => api.put(`/services/${id}`, data),
+    delete: (id) => api.delete(`/services/${id}`),
+  },
+
+  // Factures
+  invoices: {
+    getAll: () => api.get('/invoices'),
+    getById: (id) => api.get(`/invoices/${id}`),
+    create: (data) => api.post('/invoices', data),
+    update: (id, data) => api.put(`/invoices/${id}`, data),
+    delete: (id) => api.delete(`/invoices/${id}`),
+    getByPatient: (patientId) => api.get(`/invoices/patient/${patientId}`),
+  },
+
+  // Consultations
+  consultations: {
+    getAll: () => api.get('/consultations'),
+    getById: (id) => api.get(`/consultations/${id}`),
+    create: (data) => api.post('/consultations', data),
+    update: (id, data) => api.put(`/consultations/${id}`, data),
+    delete: (id) => api.delete(`/consultations/${id}`),
+    getByPatient: (patientId) => api.get(`/consultations/patient/${patientId}`),
+    getByDoctor: (doctorId) => api.get(`/consultations/doctor/${doctorId}`),
+    getByDateRange: (startDate, endDate) => api.get('/consultations/date-range', { 
+      params: { start_date: startDate, end_date: endDate } 
+    }),
+  },
+
+  // Dashboard
+  dashboard: {
+    getStats: () => api.get('/dashboard/stats'),
+  },
+
+  // Prescriptions
+  prescriptions: {
+    getAll: () => api.get('/prescriptions'),
+    getById: (id) => api.get(`/prescriptions/${id}`),
+    create: (data) => api.post('/prescriptions', data),
+    update: (id, data) => api.put(`/prescriptions/${id}`, data),
+    delete: (id) => api.delete(`/prescriptions/${id}`),
+  },
+
+  // Signes vitaux
+  vitalSigns: {
+    getAll: () => api.get('/vital-signs'),
+    getById: (id) => api.get(`/vital-signs/${id}`),
+    create: (data) => api.post('/vital-signs', data),
+    update: (id, data) => api.put(`/vital-signs/${id}`, data),
+    delete: (id) => api.delete(`/vital-signs/${id}`),
+  },
+
+  // Tests de laboratoire
+  laboratoryTests: {
+    getAll: () => api.get('/laboratory-tests'),
+    getById: (id) => api.get(`/laboratory-tests/${id}`),
+    create: (data) => api.post('/laboratory-tests', data),
+    update: (id, data) => api.put(`/laboratory-tests/${id}`, data),
+    delete: (id) => api.delete(`/laboratory-tests/${id}`),
+  },
+
+  // Diagnostics
+  diagnoses: {
+    getAll: () => api.get('/diagnoses'),
+    getById: (id) => api.get(`/diagnoses/${id}`),
+    create: (data) => api.post('/diagnoses', data),
+    update: (id, data) => api.put(`/diagnoses/${id}`, data),
+    delete: (id) => api.delete(`/diagnoses/${id}`),
+  },
+
+  // Vaccinations
+  vaccinations: {
+    getAll: () => api.get('/vaccinations'),
+    getById: (id) => api.get(`/vaccinations/${id}`),
+    create: (data) => api.post('/vaccinations', data),
+    update: (id, data) => api.put(`/vaccinations/${id}`, data),
+    delete: (id) => api.delete(`/vaccinations/${id}`),
+  },
+
+  // Médicaments
+  medicines: {
+    getAll: () => api.get('/medicines'),
+    getById: (id) => api.get(`/medicines/${id}`),
+    create: (data) => api.post('/medicines', data),
+    update: (id, data) => api.put(`/medicines/${id}`, data),
+    delete: (id) => api.delete(`/medicines/${id}`),
+  },
+
+  // Personnel
+  staff: {
+    getAll: () => api.get('/staff'),
+    getById: (id) => api.get(`/staff/${id}`),
+    create: (data) => api.post('/staff', data),
+    update: (id, data) => api.put(`/staff/${id}`, data),
+    delete: (id) => api.delete(`/staff/${id}`),
+  },
+
+  // Inventaire
+  inventory: {
+    getAll: () => api.get('/inventory'),
+    getById: (id) => api.get(`/inventory/${id}`),
+    create: (data) => api.post('/inventory', data),
+    update: (id, data) => api.put(`/inventory/${id}`, data),
+    delete: (id) => api.delete(`/inventory/${id}`),
+    getLowStock: () => api.get('/inventory/low-stock'),
+    getOutOfStock: () => api.get('/inventory/out-of-stock'),
+  },
+
+  // Authentification
+  auth: {
+    login: (credentials) => api.post('/auth/login', credentials),
+    logout: () => api.post('/auth/logout'),
+    refresh: () => api.post('/auth/refresh'),
+    getUser: () => api.get('/auth/user'),
+    validateToken: () => api.post('/auth/validate-token'),
+  },
+};
+
+export default api;

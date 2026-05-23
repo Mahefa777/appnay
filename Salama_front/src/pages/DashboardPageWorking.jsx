@@ -1,0 +1,279 @@
+import { 
+  Users, 
+  Calendar, 
+  CreditCard, 
+  BarChart3, 
+  Plus,
+  TrendingUp,
+  DollarSign,
+  Clock,
+  AlertCircle,
+  CheckCircle
+} from 'lucide-react';
+import { Button } from '../components/ui/Button.jsx';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
+import { useAuth } from '../contexts/AuthContext.jsx';
+import apiService from '../services/apiService.js';
+import { toast } from 'sonner';
+import { useState, useEffect } from 'react';
+
+export default function DashboardPageWorking() {
+  const { user } = useAuth();
+  const [stats, setStats] = useState(null);
+  const [recentConsultations, setRecentConsultations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true);
+        
+        // Fetch dashboard statistics
+        const statsResponse = await apiService.getDashboardStats();
+        if (statsResponse.success) {
+          setStats(statsResponse.data);
+        }
+
+        // Fetch recent consultations
+        const consultationsResponse = await apiService.getRecentConsultations(5);
+        if (consultationsResponse.success) {
+          setRecentConsultations(consultationsResponse.data || []);
+        }
+
+      } catch (err) {
+        console.error('Dashboard data fetch error:', err);
+        setError('Erreur de connexion au serveur');
+        toast.error('Erreur lors du chargement des données');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+  }, []);
+
+  const formatRevenue = (revenue) => {
+    if (revenue >= 1000000) {
+      return `${(revenue / 1000000).toFixed(1)}M Ar`;
+    } else if (revenue >= 1000) {
+      return `${(revenue / 1000).toFixed(0)}k Ar`;
+    }
+    return `${revenue} Ar`;
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'completed': return 'bg-green-100 text-green-800';
+      case 'pending': return 'bg-yellow-100 text-yellow-800';
+      case 'cancelled': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getPaymentStatusColor = (status) => {
+    switch (status) {
+      case 'paye': return 'bg-green-100 text-green-800';
+      case 'pending': return 'bg-yellow-100 text-yellow-800';
+      case 'non_paye': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600"></div>
+      </div>
+    );
+  }
+  
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-64 text-red-500">
+        <AlertCircle className="h-6 w-6 mr-2" />
+        Erreur: {error}
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      {/* Header */}
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Tableau de bord</h1>
+          <p className="text-gray-600">Bienvenue au Centre Médical Salama</p>
+        </div>
+        <div className="flex gap-3">
+          <Button 
+            size="sm" 
+            className="bg-teal-600 hover:bg-teal-700" 
+            onClick={() => {
+              window.location.href = '/consultations';
+            }}
+          >
+            <Plus className="mr-2 h-4 w-4" /> 
+            Nouvelle Consultation
+          </Button>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Patients totaux</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.total_patients || 0}</p>
+                <p className="text-xs text-gray-500">+{stats?.new_patients_this_month || 0} ce mois</p>
+              </div>
+              <div className="p-3 bg-blue-100 rounded-lg">
+                <Users className="h-6 w-6 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Consultations</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.total_consultations || 0}</p>
+                <p className="text-xs text-gray-500">+{stats?.consultations_this_month || 0} ce mois</p>
+              </div>
+              <div className="p-3 bg-teal-100 rounded-lg">
+                <Calendar className="h-6 w-6 text-teal-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Revenus</p>
+                <p className="text-2xl font-bold text-gray-900">{formatRevenue(stats?.total_revenue || 0)}</p>
+                <p className="text-xs text-gray-500">+{formatRevenue(stats?.revenue_this_month || 0)} ce mois</p>
+              </div>
+              <div className="p-3 bg-green-100 rounded-lg">
+                <DollarSign className="h-6 w-6 text-green-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Taux de paiement</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.payment_rate || 0}%</p>
+                <p className="text-xs text-gray-500">{stats?.paid_consultations || 0} payées</p>
+              </div>
+              <div className="p-3 bg-purple-100 rounded-lg">
+                <CreditCard className="h-6 w-6 text-purple-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Recent Consultations */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            Consultations récentes
+          </CardTitle>
+          <CardDescription>Les 5 dernières consultations</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {recentConsultations.length > 0 ? (
+              recentConsultations.map((consultation) => (
+                <div key={consultation.id} className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h4 className="font-medium">{consultation.patient?.nom_complet || 'Patient'}</h4>
+                      <Badge className={getStatusColor(consultation.statut)}>
+                        {consultation.statut === 'completed' ? 'Complétée' : 
+                         consultation.statut === 'pending' ? 'En attente' : 'Annulée'}
+                      </Badge>
+                      <Badge className={getPaymentStatusColor(consultation.statut_paiement)}>
+                        {consultation.statut_paiement === 'paye' ? 'Payée' : 
+                         consultation.statut_paiement === 'pending' ? 'En attente' : 'Impayée'}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-4 text-sm text-gray-600">
+                      <span className="flex items-center gap-1">
+                        <Calendar className="h-4 w-4" />
+                        {consultation.date_consultation}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-4 w-4" />
+                        {consultation.heure_consultation || '--:--'}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <DollarSign className="h-4 w-4" />
+                        {formatRevenue(consultation.montant || 0)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-8 text-gray-500">
+                <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>Aucune consultation récente</p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Placeholder pour les charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5" />
+              Évolution des revenus
+            </CardTitle>
+            <CardDescription>Revenus mensuels des 6 derniers mois</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
+              <div className="text-center text-gray-500">
+                <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>Graphique en cours de développement</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              Consultations mensuelles
+            </CardTitle>
+            <CardDescription>Nombre de consultations par mois</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
+              <div className="text-center text-gray-500">
+                <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>Graphique en cours de développement</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

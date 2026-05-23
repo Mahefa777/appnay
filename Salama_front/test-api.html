@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test API Registre PF</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        pre {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>Test API Registre PF</h1>
+    
+    <div id="results"></div>
+    
+    <button onclick="testAPI()">Lancer les tests</button>
+    
+    <script>
+        async function testAPI() {
+            const results = document.getElementById('results');
+            results.innerHTML = '';
+            
+            function addResult(message, type = 'info', data = null) {
+                const div = document.createElement('div');
+                div.className = `test-result ${type}`;
+                div.innerHTML = message;
+                if (data) {
+                    const pre = document.createElement('pre');
+                    pre.textContent = JSON.stringify(data, null, 2);
+                    div.appendChild(pre);
+                }
+                results.appendChild(div);
+            }
+            
+            try {
+                // Test 1: Vérifier la connexion de base
+                addResult('🔍 Test 1: Connexion de base à l\'API...', 'info');
+                
+                const response = await fetch('http://localhost:8000/api/registre-pf', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    addResult('✅ Connexion réussie !', 'success', data);
+                } else {
+                    const error = await response.text();
+                    addResult(`❌ Erreur de connexion: ${response.status} ${response.statusText}`, 'error', error);
+                }
+                
+                // Test 2: Test des statistiques
+                addResult('🔍 Test 2: Récupération des statistiques...', 'info');
+                
+                const statsResponse = await fetch('http://localhost:8000/api/registre-pf/statistiques', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (statsResponse.ok) {
+                    const statsData = await statsResponse.json();
+                    addResult('✅ Statistiques récupérées avec succès !', 'success', statsData);
+                } else {
+                    const statsError = await statsResponse.text();
+                    addResult(`❌ Erreur statistiques: ${statsResponse.status} ${statsResponse.statusText}`, 'error', statsError);
+                }
+                
+                // Test 3: Test des alertes
+                addResult('🔍 Test 3: Récupération des alertes...', 'info');
+                
+                const alertesResponse = await fetch('http://localhost:8000/api/registre-pf/alertes', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (alertesResponse.ok) {
+                    const alertesData = await alertesResponse.json();
+                    addResult('✅ Alertes récupérées avec succès !', 'success', alertesData);
+                } else {
+                    const alertesError = await alertesResponse.text();
+                    addResult(`❌ Erreur alertes: ${alertesResponse.status} ${alertesResponse.statusText}`, 'error', alertesError);
+                }
+                
+                addResult('🎉 Tests terminés !', 'success');
+                
+            } catch (error) {
+                addResult(`❌ Erreur générale: ${error.message}`, 'error', error);
+            }
+        }
+        
+        // Lancer les tests automatiquement
+        window.onload = function() {
+            setTimeout(testAPI, 1000);
+        };
+    </script>
+</body>
+</html>

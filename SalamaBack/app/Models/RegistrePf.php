@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Carbon\Carbon;
+
+class RegistrePf extends Model
+{
+    use HasFactory;
+
+    protected $table = 'registre_pf';
+
+    protected $fillable = [
+        'date_registre',
+        'nom_et_prenom',
+        'age',
+        'add_tel_prof',
+        'produit_ddr',
+        'ddr_pourcent',
+        'rdv',
+    ];
+
+    protected $casts = [
+        'date_registre' => 'date',
+        'rdv' => 'date',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
+
+    /**
+     * Règles de validation pour la création
+     */
+    public static function validationRules(): array
+    {
+        return [
+            'date_registre' => 'nullable|date|before_or_equal:today',
+            'nom_et_prenom' => 'required|string|max:150',
+            'age' => 'nullable|string|max:10',
+            'add_tel_prof' => 'nullable|string|max:255',
+            'produit_ddr' => 'nullable|string|max:100',
+            'ddr_pourcent' => 'nullable|string|max:100',
+            'rdv' => 'nullable|date|after_or_equal:date_registre',
+        ];
+    }
+
+    /**
+     * Règles de validation pour la mise à jour
+     */
+    public static function validationRulesUpdate(): array
+    {
+        return [
+            'date_registre' => 'required|date',
+            'nom_et_prenom' => 'required|string|max:150',
+            'age' => 'nullable|string|max:10',
+            'add_tel_prof' => 'nullable|string|max:255',
+            'produit_ddr' => 'nullable|string|max:100',
+            'ddr_pourcent' => 'nullable|string|max:100',
+            'rdv' => 'nullable|date',
+        ];
+    }
+
+    /**
+     * Accesseur pour formater la date du registre
+     */
+    public function getDateRegistreFormateeAttribute(): string
+    {
+        return $this->date_registre ? $this->date_registre->format('d M Y') : '';
+    }
+
+    /**
+     * Accesseur pour formater la date du RDV
+     */
+    public function getRdvFormateAttribute(): string
+    {
+        return $this->rdv ? $this->rdv->format('d M Y') : '';
+    }
+
+    /**
+     * Vérifier si le RDV est à venir ou en retard
+     */
+    public function getRdvStatusAttribute(): string
+    {
+        if (!$this->rdv) {
+            return 'non_planifie';
+        }
+
+        $today = Carbon::today();
+        $rdvDate = Carbon::parse($this->rdv);
+
+        if ($rdvDate->isBefore($today)) {
+            return 'en_retard';
+        } elseif ($rdvDate->isToday()) {
+            return 'aujourdhui';
+        } elseif ($rdvDate->diffInDays($today) <= 3) {
+            return 'bientot';
+        } else {
+            return 'a_venir';
+        }
+    }
+
+    /**
+     * Obtenir les entrées avec RDV à venir (pour alertes)
+     */
+    public static function getRdvsAvenir($jours = 7)
+    {
+        return self::whereNotNull('rdv')
+            ->where('rdv', '<=', Carbon::now()->addDays($jours))
+            ->where('rdv', '>=', Carbon::today())
+            ->orderBy('rdv')
+            ->get();
+    }
+
+    /**
+     * Obtenir les entrées avec RDV en retard
+     */
+    public static function getRdvsEnRetard()
+    {
+        return self::whereNotNull('rdv')
+            ->where('rdv', '<', Carbon::today())
+            ->orderBy('rdv', 'desc')
+            ->get();
+    }
+
+    /**
+     * Accesseur pour le statut formaté du RDV
+     */
+    public function getRdvStatusLabelAttribute(): string
+    {
+        return match($this->rdv_status) {
+            'en_retard' => 'En retard',
+            'aujourdhui' => "Aujourd'hui",
+            'bientot' => 'Bientôt',
+            'a_venir' => 'À venir',
+            'non_planifie' => 'Non planifié',
+            default => 'Inconnu'
+        };
+    }
+}

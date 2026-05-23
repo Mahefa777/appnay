@@ -1,0 +1,390 @@
+import { useState, useEffect, useCallback } from 'react';
+import { 
+  Plus, 
+  Edit, 
+  Trash2, 
+  Search, 
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  User,
+  Phone,
+  MapPin,
+  CheckCircle,
+  Clock,
+  XCircle
+} from 'lucide-react';
+import { Button } from '../components/ui/Button.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table.jsx';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/Select.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
+import AnalyseRegistreModal from '../components/AnalyseRegistreModal.jsx';
+import apiService from '../services/apiService.js';
+
+export default function AnalysesRegistrePage() {
+  // États
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [date, setDate] = useState('');
+  const [statutPaiement, setStatutPaiement] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingAnalyse, setEditingAnalyse] = useState(null);
+  const [stats, setStats] = useState({ total: 0, paye: 0, recu: 0, non_paye: 0 });
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  // Debounce pour la recherche
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Charger les données
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const params = {
+        page: page,
+        per_page: 15,
+        search: debouncedSearch,
+        date: date,
+        statut_paiement: statutPaiement,
+      };
+      
+      const response = await apiService.getAnalysesRegistre(params);
+      
+      if (response.success) {
+        const d = response.data;
+        setData(d.data || []);
+        setTotalPages(d.last_page || 1);
+        setTotalItems(d.total || 0);
+      } else {
+        setError(`Erreur: ${response.message || 'chargement échoué'}`);
+      }
+    } catch (err) {
+      console.error('Fetch data error:', err);
+      setError(`Erreur de connexion: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, debouncedSearch, date, statutPaiement]);
+
+  // Charger les statistiques
+  const loadStats = useCallback(async () => {
+    try {
+      const response = await apiService.getAnalysesRegistreStats();
+      if (response.success) {
+        setStats(response.data);
+      }
+    } catch (err) {
+      console.error('Fetch stats error:', err);
+    }
+  }, []);
+
+  // Charger les données au montage
+  useEffect(() => {
+    loadData();
+    loadStats();
+  }, [loadData, loadStats]);
+
+  // Recharger les données au changement de filtres
+  useEffect(() => {
+    setPage(1);
+  }, [date, statutPaiement]);
+
+  // Ajouter une nouvelle analyse
+  const handleAddAnalyse = () => {
+    setEditingAnalyse(null);
+    setIsModalOpen(true);
+  };
+
+  // Modifier une analyse
+  const handleEditAnalyse = (analyse) => {
+    setEditingAnalyse(analyse);
+    setIsModalOpen(true);
+  };
+
+  // Supprimer une analyse
+  const handleDeleteAnalyse = async (analyse) => {
+    if (!window.confirm('Êtes-vous sûr de vouloir supprimer cette analyse ?')) {
+      return;
+    }
+
+    try {
+      const response = await apiService.deleteAnalyseRegistre(analyse.id);
+
+      if (response.success) {
+        loadData();
+        loadStats();
+      } else {
+        alert('Erreur lors de la suppression');
+      }
+    } catch (err) {
+      console.error('Delete error:', err);
+      alert('Erreur de connexion au serveur');
+    }
+  };
+
+  // Gérer le succès de la modal
+  const handleModalSuccess = () => {
+    setIsModalOpen(false);
+    setEditingAnalyse(null);
+    loadData();
+    loadStats();
+  };
+
+  // Obtenir la couleur du badge de statut
+  const getStatutBadge = (statut) => {
+    switch (statut) {
+      case 'paye':
+        return <Badge className="bg-green-100 text-green-800">Payé</Badge>;
+      case 'recu':
+        return <Badge className="bg-orange-100 text-orange-800">Reçu</Badge>;
+      case 'non_paye':
+      default:
+        return <Badge className="bg-red-100 text-red-800">Non payé</Badge>;
+    }
+  };
+
+  // Formater la date
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '-';
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('fr-FR');
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* En-tête */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Registre des Analyses</h1>
+          <p className="text-gray-600 mt-1">
+            Gestion du registre des analyses médicales
+          </p>
+        </div>
+        <Button onClick={handleAddAnalyse} className="flex items-center gap-2">
+          <Plus className="h-4 w-4" />
+          Nouvelle analyse
+        </Button>
+      </div>
+
+      {/* Cartes statistiques */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium text-gray-600">Total entrées</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+              <User className="h-8 w-8 text-blue-600" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium text-gray-600">Payé</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <p className="text-2xl font-bold text-gray-900">{stats.paye}</p>
+              <CheckCircle className="h-8 w-8 text-green-600" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium text-gray-600">Reçu</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <p className="text-2xl font-bold text-gray-900">{stats.recu}</p>
+              <Clock className="h-8 w-8 text-orange-600" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium text-gray-600">Non payé</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <p className="text-2xl font-bold text-gray-900">{stats.non_paye}</p>
+              <XCircle className="h-8 w-8 text-red-600" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filtres */}
+      <Card>
+        <CardContent className="p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <Input
+                placeholder="Rechercher par nom/prénom..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <div>
+              <Input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+            <div>
+              <Select value={statutPaiement} onValueChange={setStatutPaiement}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Statut paiement" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Tous les statuts</SelectItem>
+                  <SelectItem value="non_paye">Non payé</SelectItem>
+                  <SelectItem value="recu">Reçu</SelectItem>
+                  <SelectItem value="paye">Payé</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Tableau */}
+      <Card>
+        <CardContent className="p-6">
+          {loading ? (
+            <div className="text-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+              <p className="text-gray-600 mt-2">Chargement...</p>
+            </div>
+          ) : error ? (
+            <div className="text-center py-8">
+              <p className="text-red-600">{error}</p>
+            </div>
+          ) : data.length === 0 ? (
+            <div className="text-center py-8">
+              <User className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-600">Aucune analyse trouvée</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Nom Prénom</TableHead>
+                    <TableHead>Âge</TableHead>
+                    <TableHead>Adresse</TableHead>
+                    <TableHead>Téléphone</TableHead>
+                    <TableHead>Examens</TableHead>
+                    <TableHead>Statut</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>{formatDate(item.date_analyse)}</TableCell>
+                      <TableCell className="font-medium">
+                        {item.nom} {item.prenom}
+                      </TableCell>
+                      <TableCell>{item.age || '-'}</TableCell>
+                      <TableCell className="text-gray-500 text-sm">
+                        {item.adresse || '-'}
+                      </TableCell>
+                      <TableCell className="text-gray-500 text-sm">
+                        {item.telephone || '-'}
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm text-gray-600">
+                          {item.examens?.map(e => e.nom_examen).join(', ') || '-'}
+                        </span>
+                      </TableCell>
+                      <TableCell>{getStatutBadge(item.statut_paiement)}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEditAnalyse(item)}
+                            className="flex items-center gap-1"
+                          >
+                            <Edit className="h-3 w-3" />
+                            Modifier
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDeleteAnalyse(item)}
+                            className="flex items-center gap-1 text-red-600 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Supprimer
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-gray-600">
+            Affichage de {((page - 1) * 15) + 1} à {Math.min(page * 15, totalItems)} sur {totalItems} entrées
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage(page - 1)}
+              disabled={page === 1}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Précédent
+            </Button>
+            <span className="text-sm text-gray-600">
+              Page {page} sur {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage(page + 1)}
+              disabled={page === totalPages}
+            >
+              Suivant
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal */}
+      <AnalyseRegistreModal
+        isOpen={isModalOpen}
+        onClose={() => { setIsModalOpen(false); setEditingAnalyse(null); }}
+        onSuccess={handleModalSuccess}
+        editingAnalyse={editingAnalyse}
+      />
+    </div>
+  );
+}

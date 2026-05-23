@@ -1,0 +1,1003 @@
+import { apiClient } from './authService';
+
+// Service API principal pour toutes les opérations CRUD
+class ApiService {
+  // Gestion des erreurs générique
+  handleError(error) {
+    const message = error.response?.data?.message || error.message || 'Une erreur est survenue';
+    const errors = error.response?.data?.errors || {};
+    
+    return {
+      success: false,
+      message,
+      errors,
+      status: error.response?.status
+    };
+  }
+
+  // Gestion de la réponse générique
+  handleResponse(response) {
+    return {
+      success: true,
+      data: response.data.data || response.data, // Garder response.data pour la pagination
+      message: response.data.message
+    };
+  }
+
+  // ============= PATIENTS =============
+  
+  async getPatients(params = {}) {
+    try {
+      const response = await apiClient.get('/patients', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPatient(id) {
+    try {
+      const response = await apiClient.get(`/patients/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createPatient(data) {
+    try {
+      const response = await apiClient.post('/patients', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updatePatient(id, data) {
+    try {
+      const response = await apiClient.put(`/patients/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deletePatient(id) {
+    try {
+      const response = await apiClient.delete(`/patients/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPatientDossier(id) {
+    try {
+      const response = await apiClient.get(`/patients/${id}/dossier`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPatientStatistics() {
+    try {
+      const response = await apiClient.get('/patients/statistics');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async searchPatients(params = {}) {
+    try {
+      const response = await apiClient.get('/patients/search', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPatientAppointments(id) {
+    try {
+      const response = await apiClient.get(`/patients/${id}/appointments`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPatientMedicalSummary(id) {
+    try {
+      const response = await apiClient.get(`/patients/${id}/medical-summary`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPatientDossierMedical(id) {
+    try {
+      const response = await apiClient.get(`/patients/${id}/dossier-medical`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async bulkUpdatePatients(patientIds, updates) {
+    try {
+      const response = await apiClient.post('/patients/bulk-update', {
+        patient_ids: patientIds,
+        updates: updates
+      });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async exportPatients(params = {}) {
+    try {
+      const response = await apiClient.get('/patients/export', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= CONSULTATIONS =============
+  
+  async getConsultations(params = {}) {
+    try {
+      const response = await apiClient.get('/consultations', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getConsultation(id) {
+    try {
+      const response = await apiClient.get(`/consultations/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createConsultation(data) {
+    try {
+      const response = await apiClient.post('/consultations', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateConsultation(id, data) {
+    try {
+      const response = await apiClient.put(`/consultations/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteConsultation(id) {
+    try {
+      const response = await apiClient.delete(`/consultations/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getTodayConsultations() {
+    try {
+      const response = await apiClient.get('/consultations/today');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getConsultationsByPatient(patientId) {
+    try {
+      const response = await apiClient.get(`/consultations/patient/${patientId}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= ANALYSES =============
+  
+  async getAnalyses(params = {}) {
+    try {
+      const response = await apiClient.get('/analyses', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAnalyse(id) {
+    try {
+      const response = await apiClient.get(`/analyses/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createAnalyse(data) {
+    try {
+      const response = await apiClient.post('/analyses', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateAnalyse(id, data) {
+    try {
+      const response = await apiClient.put(`/analyses/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteAnalyse(id) {
+    try {
+      const response = await apiClient.delete(`/analyses/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateAnalyseStatut(id, statut) {
+    try {
+      const response = await apiClient.put(`/analyses/${id}/statut`, { statut });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async addAnalyseResultat(id, resultat) {
+    try {
+      const response = await apiClient.post(`/analyses/${id}/resultat`, { resultat });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAnalysesByPatient(patientId) {
+    try {
+      const response = await apiClient.get(`/analyses/patient/${patientId}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= TRAITEMENTS =============
+  
+  async getTraitements(params = {}) {
+    try {
+      const response = await apiClient.get('/traitements', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getTraitement(id) {
+    try {
+      const response = await apiClient.get(`/traitements/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createTraitement(data) {
+    try {
+      const response = await apiClient.post('/traitements', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateTraitement(id, data) {
+    try {
+      const response = await apiClient.put(`/traitements/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteTraitement(id) {
+    try {
+      const response = await apiClient.delete(`/traitements/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async markTraitementAsFait(id) {
+    try {
+      const response = await apiClient.put(`/traitements/${id}/fait`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getTraitementsActifs() {
+    try {
+      const response = await apiClient.get('/traitements/actifs');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getTraitementsByPatient(patientId) {
+    try {
+      const response = await apiClient.get(`/traitements/patient/${patientId}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= MÉDICAMENTS =============
+  
+  async getMedicaments(params = {}) {
+    try {
+      const response = await apiClient.get('/medicaments', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getMedicament(id) {
+    try {
+      const response = await apiClient.get(`/medicaments/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createMedicament(data) {
+    try {
+      const response = await apiClient.post('/medicaments', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateMedicament(id, data) {
+    try {
+      const response = await apiClient.put(`/medicaments/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteMedicament(id) {
+    try {
+      const response = await apiClient.delete(`/medicaments/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getMedicamentsStockAlerte() {
+    try {
+      const response = await apiClient.get('/medicaments/stock-alerte');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateMedicamentStock(id, stock) {
+    try {
+      const response = await apiClient.put(`/medicaments/${id}/stock`, { stock });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async searchMedicaments(query) {
+    try {
+      const response = await apiClient.get('/medicaments/search', { params: { q: query } });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getMedicamentsStatistics() {
+    try {
+      const response = await apiClient.get('/medicaments/statistics');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= RENDEZ-VOUS =============
+  
+  async getRdv(params = {}) {
+    try {
+      const response = await apiClient.get('/rdv', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getRdvAgenda(params = {}) {
+    try {
+      const response = await apiClient.get('/rdv/agenda', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createRdv(data) {
+    try {
+      const response = await apiClient.post('/rdv', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateRdv(id, data) {
+    try {
+      const response = await apiClient.put(`/rdv/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteRdv(id) {
+    try {
+      const response = await apiClient.delete(`/rdv/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async confirmRdv(id) {
+    try {
+      const response = await apiClient.put(`/rdv/${id}/confirm`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async cancelRdv(id) {
+    try {
+      const response = await apiClient.put(`/rdv/${id}/cancel`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async completeRdv(id) {
+    try {
+      const response = await apiClient.put(`/rdv/${id}/complete`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= STATISTIQUES =============
+  
+  async getStatsOverview() {
+    try {
+      const response = await apiClient.get('/stats/overview');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getStatsConsultations(params = {}) {
+    try {
+      const response = await apiClient.get('/stats/consultations', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getStatsRevenus(params = {}) {
+    try {
+      const response = await apiClient.get('/stats/revenus', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getStatsAnalysesTypes() {
+    try {
+      const response = await apiClient.get('/stats/analyses/types');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getStatsPatientsDemographie() {
+    try {
+      const response = await apiClient.get('/stats/patients/demographie');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= DASHBOARD =============
+  
+  async getDashboardStats() {
+    try {
+      const response = await apiClient.get('/dashboard/stats');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getMonthlyStats() {
+    try {
+      const response = await apiClient.get('/dashboard/monthly-stats');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getRecentConsultations(limit = 5) {
+    try {
+      const response = await apiClient.get('/consultations', { 
+        params: { limit, sort: 'created_at', order: 'desc' } 
+      });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= EXPORT PDF =============
+  
+  async exportPatientDossier(id) {
+    try {
+      const response = await apiClient.get(`/export/patients/${id}/dossier`, {
+        responseType: 'blob'
+      });
+      
+      // Créer un URL pour le blob et télécharger le fichier
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `dossier-patient-${id}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      
+      return { success: true };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async exportConsultationOrdonnance(id) {
+    try {
+      const response = await apiClient.get(`/export/consultations/${id}/ordonnance`, {
+        responseType: 'blob'
+      });
+      
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `ordonnance-${id}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      
+      return { success: true };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ===== MEDICINES =====
+
+  async getMedicines(params = {}) {
+    try {
+      const response = await apiClient.get('/medicines', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getMedicine(id) {
+    try {
+      const response = await apiClient.get(`/medicines/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createMedicine(data) {
+    try {
+      const response = await apiClient.post('/medicines', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateMedicine(id, data) {
+    try {
+      const response = await apiClient.put(`/medicines/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteMedicine(id) {
+    try {
+      const response = await apiClient.delete(`/medicines/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getStatistiquesMedicines() {
+    try {
+      const response = await apiClient.get('/medicines/statistiques');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= PERSONNEL =============
+  
+  async getStaff(params = {}) {
+    try {
+      const response = await apiClient.get('/staff', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async searchStaff(query) {
+    try {
+      const response = await apiClient.get('/staff/search', { 
+        params: { q: query } 
+      });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ===== REGISTRE CPN/ECHO (unifié) =====
+  async getRegistreCpnEcho(params = {}) {
+    try {
+      const response = await apiClient.get('/registre-cpn-echo', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createRegistreCpnEcho(data) {
+    try {
+      const response = await apiClient.post('/registre-cpn-echo', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateRegistreCpnEcho(id, data) {
+    try {
+      const response = await apiClient.put(`/registre-cpn-echo/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteRegistreCpnEcho(id) {
+    try {
+      const response = await apiClient.delete(`/registre-cpn-echo/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getStatistiquesCpnEcho() {
+    try {
+      const response = await apiClient.get('/registre-cpn-echo/statistiques');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAlertesCpnEcho() {
+    try {
+      const response = await apiClient.get('/registre-cpn-echo/alertes');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ===== MATÉRIEL (équipements médicaux) =====
+  async getMateriel(params = {}) {
+    try {
+      const response = await apiClient.get('/materiel', { params });
+      // Laravel paginate() renvoie { data:[...], last_page, total, ... }
+      // Selon la config du backend, soit dans response.data directement, soit dans response.data.data
+      const payload = response.data;
+      // Si le payload a lui-même une prop "data" qui est un tableau → wrapper double
+      const paginatedData = Array.isArray(payload.data)
+        ? payload          // response.data = { data:[...], last_page, total }
+        : (payload.data ?? payload); // response.data.data = { data:[...], last_page, total }
+      return {
+        success: true,
+        data: paginatedData,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createMateriel(data) {
+    try {
+      const response = await apiClient.post('/materiel', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateMateriel(id, data) {
+    try {
+      const response = await apiClient.put(`/materiel/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteMateriel(id) {
+    try {
+      const response = await apiClient.delete(`/materiel/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getMaterielCategories() {
+    try {
+      const response = await apiClient.get('/materiel/categories');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getMaterielStatistiques() {
+    try {
+      const response = await apiClient.get('/materiel/statistiques');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ===== ANALYSES REGISTRE =====
+  async getAnalysesRegistre(params = {}) {
+    try {
+      const response = await apiClient.get('/analyses-registre', { params });
+      const payload = response.data;
+      const paginatedData = Array.isArray(payload.data)
+        ? payload
+        : (payload.data ?? payload);
+      return {
+        success: true,
+        data: paginatedData,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createAnalyseRegistre(data) {
+    try {
+      const response = await apiClient.post('/analyses-registre', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateAnalyseRegistre(id, data) {
+    try {
+      const response = await apiClient.put(`/analyses-registre/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteAnalyseRegistre(id) {
+    try {
+      const response = await apiClient.delete(`/analyses-registre/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAnalysesRegistreStats() {
+    try {
+      const response = await apiClient.get('/analyses-registre/statistiques');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ===== TRAITEMENTS =====
+
+  async getTraitements(params = {}) {
+    try {
+      const response = await apiClient.get('/traitements', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getTraitement(id) {
+    try {
+      const response = await apiClient.get(`/traitements/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createTraitement(data) {
+    try {
+      const response = await apiClient.post('/traitements', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateTraitement(id, data) {
+    try {
+      const response = await apiClient.put(`/traitements/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteTraitement(id) {
+    try {
+      const response = await apiClient.delete(`/traitements/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getStatistiquesTraitements() {
+    try {
+      const response = await apiClient.get('/traitements/statistiques');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= MÉTHODES GÉNÉRIQUES =============
+  
+  async get(endpoint, params = {}) {
+    try {
+      const response = await apiClient.get(endpoint, { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async post(endpoint, data = {}) {
+    try {
+      const response = await apiClient.post(endpoint, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async put(endpoint, data = {}) {
+    try {
+      const response = await apiClient.put(endpoint, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async delete(endpoint) {
+    try {
+      const response = await apiClient.delete(endpoint);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= UTILITAIRES =============
+  
+  async healthCheck() {
+    try {
+      const response = await apiClient.get('/health');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+}
+
+// Créer une instance singleton du service API
+const apiService = new ApiService();
+
+export { apiService };
+export default apiService;

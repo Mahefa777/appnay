@@ -1,0 +1,365 @@
+<?php
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\RegistreCpnEchoController;
+use App\Http\Controllers\Api\MaterielController;
+use App\Http\Controllers\Api\AnalyseRegistreController;
+use App\Http\Controllers\Api\TraitementController;
+use App\Http\Controllers\Api\MedicineController;
+
+// API routes for medical center management
+
+// Patients
+Route::prefix('patients')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\PatientController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\PatientController::class, 'store']);
+    // Routes statiques AVANT /{id}
+    Route::get('/search', [App\Http\Controllers\Api\PatientController::class, 'search']);
+    Route::post('/bulk-update', [App\Http\Controllers\Api\PatientController::class, 'bulkUpdate']);
+    Route::get('/export', [App\Http\Controllers\Api\PatientController::class, 'export']);
+    Route::get('/statistics', [App\Http\Controllers\Api\PatientController::class, 'statistics']);
+    Route::get('/{id}', [App\Http\Controllers\Api\PatientController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\PatientController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\PatientController::class, 'destroy']);
+    Route::get('/{id}/appointments', [App\Http\Controllers\Api\PatientController::class, 'upcomingAppointments']);
+    Route::get('/{id}/medical-summary', [App\Http\Controllers\Api\PatientController::class, 'medicalSummary']);
+    Route::get('/{id}/dossier-medical', [App\Http\Controllers\Api\PatientController::class, 'dossierMedical']);
+});
+
+// Appointments
+Route::prefix('appointments')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\AppointmentController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\AppointmentController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\AppointmentController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\AppointmentController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\AppointmentController::class, 'destroy']);
+    Route::get('/patient/{patientId}', [App\Http\Controllers\Api\AppointmentController::class, 'getByPatient']);
+});
+
+// Doctors
+Route::prefix('doctors')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\DoctorController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\DoctorController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\DoctorController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\DoctorController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\DoctorController::class, 'destroy']);
+    
+    // Availability and schedule endpoints
+    Route::get('/{id}/availability', [App\Http\Controllers\Api\DoctorController::class, 'availability']);
+    Route::get('/{id}/weekly-schedule', [App\Http\Controllers\Api\DoctorController::class, 'weeklySchedule']);
+    Route::get('/{id}/statistics', [App\Http\Controllers\Api\DoctorController::class, 'statistics']);
+    Route::put('/{id}/availability', [App\Http\Controllers\Api\DoctorController::class, 'updateAvailability']);
+});
+
+// Medical Services
+Route::prefix('services')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\ServiceController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\ServiceController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\ServiceController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\ServiceController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\ServiceController::class, 'destroy']);
+});
+
+// Billing/Invoices
+Route::prefix('invoices')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\InvoiceController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\InvoiceController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\InvoiceController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\InvoiceController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\InvoiceController::class, 'destroy']);
+    Route::get('/patient/{patientId}', [App\Http\Controllers\Api\InvoiceController::class, 'getByPatient']);
+});
+
+// Consultations
+Route::prefix('consultations')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\ConsultationController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\ConsultationController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\ConsultationController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\ConsultationController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\ConsultationController::class, 'destroy']);
+    Route::get('/patient/{patientId}', [App\Http\Controllers\Api\ConsultationController::class, 'getByPatient']);
+    Route::get('/doctor/{doctorId}', [App\Http\Controllers\Api\ConsultationController::class, 'getByDoctor']);
+    Route::get('/by-date', [App\Http\Controllers\Api\ConsultationController::class, 'getByDateRange']);
+});
+
+// Registre PF (Planification Familiale)
+Route::prefix('registre-pf')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\RegistrePfController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\RegistrePfController::class, 'store']);
+    // Routes statiques AVANT /{id}
+    Route::get('/statistiques', [App\Http\Controllers\Api\RegistrePfController::class, 'statistiques']);
+    Route::get('/alertes', [App\Http\Controllers\Api\RegistrePfController::class, 'alertes']);
+    Route::get('/export', [App\Http\Controllers\Api\RegistrePfController::class, 'export']);
+    Route::get('/{id}', [App\Http\Controllers\Api\RegistrePfController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\RegistrePfController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\RegistrePfController::class, 'destroy']);
+});
+
+// Registre CPN/Echo (unifié)
+Route::prefix('registre-cpn-echo')->group(function () {
+    Route::get('/', [RegistreCpnEchoController::class, 'index']);
+    Route::post('/', [RegistreCpnEchoController::class, 'store']);
+    // Routes statiques AVANT /{id}
+    Route::get('/statistiques', [RegistreCpnEchoController::class, 'statistiques']);
+    Route::get('/alertes', [RegistreCpnEchoController::class, 'alertes']);
+    Route::get('/{id}', [RegistreCpnEchoController::class, 'show']);
+    Route::put('/{id}', [RegistreCpnEchoController::class, 'update']);
+    Route::delete('/{id}', [RegistreCpnEchoController::class, 'destroy']);
+});
+
+// Matériel (équipements médicaux)
+Route::prefix('materiel')->group(function () {
+    Route::get('/', [MaterielController::class, 'index']);
+    Route::post('/', [MaterielController::class, 'store']);
+    // Routes statiques AVANT /{id}
+    Route::get('/categories', [MaterielController::class, 'categories']);
+    Route::get('/statistiques', [MaterielController::class, 'statistiques']);
+    Route::get('/{id}', [MaterielController::class, 'show']);
+    Route::put('/{id}', [MaterielController::class, 'update']);
+    Route::delete('/{id}', [MaterielController::class, 'destroy']);
+});
+
+// Analyses Registre
+Route::prefix('analyses-registre')->group(function () {
+    Route::get('/', [AnalyseRegistreController::class, 'index']);
+    Route::post('/', [AnalyseRegistreController::class, 'store']);
+    // Routes statiques AVANT /{id}
+    Route::get('/statistiques', [AnalyseRegistreController::class, 'statistiques']);
+    Route::get('/{id}', [AnalyseRegistreController::class, 'show']);
+    Route::put('/{id}', [AnalyseRegistreController::class, 'update']);
+    Route::delete('/{id}', [AnalyseRegistreController::class, 'destroy']);
+});
+
+// Traitements
+Route::get('/traitements/statistiques', [TraitementController::class, 'statistiques']);
+Route::get('/traitements',              [TraitementController::class, 'index']);
+Route::post('/traitements',             [TraitementController::class, 'store']);
+Route::get('/traitements/{id}',         [TraitementController::class, 'show']);
+Route::put('/traitements/{id}',         [TraitementController::class, 'update']);
+Route::delete('/traitements/{id}',      [TraitementController::class, 'destroy']);
+
+// Routes alternatives pour statistiques et alertes (contournement)
+Route::get('/registre-pf-stats-simple', function() {
+    try {
+        $total = \App\Models\RegistrePf::count();
+        $rdvAujourdHui = \App\Models\RegistrePf::whereNotNull('rdv')->whereDate('rdv', \Carbon\Carbon::today())->count();
+        $rdvAvenir = \App\Models\RegistrePf::whereNotNull('rdv')
+            ->where('rdv', '>', \Carbon\Carbon::today())
+            ->where('rdv', '<=', \Carbon\Carbon::now()->addDays(7))
+            ->count();
+        $rdvEnRetard = \App\Models\RegistrePf::whereNotNull('rdv')
+            ->where('rdv', '<', \Carbon\Carbon::today())
+            ->count();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'total' => $total,
+                'rdv_aujourdhui' => $rdvAujourdHui,
+                'rdv_avenir' => $rdvAvenir,
+                'rdv_en_retard' => $rdvEnRetard,
+            ]
+        ]);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Erreur: ' . $e->getMessage(),
+            'data' => [
+                'total' => 0,
+                'rdv_aujourdhui' => 0,
+                'rdv_avenir' => 0,
+                'rdv_en_retard' => 0,
+            ]
+        ], 500);
+    }
+});
+
+Route::get('/registre-pf-alertes-simple', function() {
+    try {
+        $rdvAujourdHui = \App\Models\RegistrePf::whereNotNull('rdv')
+            ->whereDate('rdv', \Carbon\Carbon::today())
+            ->orderBy('rdv')
+            ->get();
+
+        $rdvBientot = \App\Models\RegistrePf::whereNotNull('rdv')
+            ->where('rdv', '>', \Carbon\Carbon::today())
+            ->where('rdv', '<=', \Carbon\Carbon::now()->addDays(3))
+            ->orderBy('rdv')
+            ->get();
+        
+        $rdvEnRetard = \App\Models\RegistrePf::whereNotNull('rdv')
+            ->where('rdv', '<', \Carbon\Carbon::today())
+            ->orderBy('rdv', 'desc')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'rdv_aujourdhui' => $rdvAujourdHui,
+                'rdv_bientot' => $rdvBientot,
+                'rdv_en_retard' => $rdvEnRetard,
+            ]
+        ]);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Erreur: ' . $e->getMessage(),
+            'data' => [
+                'rdv_aujourdhui' => collect(),
+                'rdv_bientot' => collect(),
+                'rdv_en_retard' => collect(),
+            ]
+        ], 500);
+    }
+});
+
+Route::get('/registre-pf-export-simple', function() {
+    try {
+        $registres = \App\Models\RegistrePf::orderBy('created_at', 'desc')->get();
+        
+        $exportData = $registres->map(function ($registre) {
+            return [
+                'Date Registre' => $registre->date_registre ?? $registre->created_at->format('Y-m-d'),
+                'Nom et Prénom' => $registre->nom_et_prenom,
+                'Âge' => $registre->age,
+                'ADD / Tel / Prof' => $registre->add_tel_prof,
+                'Produit / DDR' => $registre->produit_ddr,
+                'DDR %' => $registre->ddr_pourcent,
+                'RDV' => $registre->rdv,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $exportData,
+            'filename' => 'registre_pf_' . \Carbon\Carbon::now()->format('Y-m-d') . '.csv'
+        ]);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Erreur: ' . $e->getMessage(),
+            'data' => [],
+            'filename' => 'registre_pf_' . \Carbon\Carbon::now()->format('Y-m-d') . '.csv'
+        ], 500);
+    }
+});
+
+// Dashboard statistics
+Route::prefix('dashboard')->group(function () {
+    Route::get('/stats', [App\Http\Controllers\Api\DashboardController::class, 'stats']);
+    Route::get('/monthly-stats', [App\Http\Controllers\Api\DashboardController::class, 'monthlyStats']);
+    Route::post('/clear-cache', [App\Http\Controllers\Api\DashboardController::class, 'clearCache']);
+});
+
+// Prescriptions
+Route::prefix('prescriptions')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\PrescriptionController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\PrescriptionController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\PrescriptionController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\PrescriptionController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\PrescriptionController::class, 'destroy']);
+});
+
+// Vital Signs
+Route::prefix('vital-signs')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\VitalSignController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\VitalSignController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\VitalSignController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\VitalSignController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\VitalSignController::class, 'destroy']);
+});
+
+// Laboratory Tests
+Route::prefix('laboratory-tests')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\LaboratoryTestController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\LaboratoryTestController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\LaboratoryTestController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\LaboratoryTestController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\LaboratoryTestController::class, 'destroy']);
+});
+
+// Diagnoses
+Route::prefix('diagnoses')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\DiagnosisController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\DiagnosisController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\DiagnosisController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\DiagnosisController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\DiagnosisController::class, 'destroy']);
+});
+
+// Vaccinations
+Route::prefix('vaccinations')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\VaccinationController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\VaccinationController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\VaccinationController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\VaccinationController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\VaccinationController::class, 'destroy']);
+});
+
+// Medicines
+Route::get('/medicines/statistiques', [MedicineController::class, 'statistiques']);
+Route::get('/medicines',              [MedicineController::class, 'index']);
+Route::post('/medicines',             [MedicineController::class, 'store']);
+Route::get('/medicines/{id}',         [MedicineController::class, 'show']);
+Route::put('/medicines/{id}',         [MedicineController::class, 'update']);
+Route::delete('/medicines/{id}',      [MedicineController::class, 'destroy']);
+
+// Pharmacies
+Route::prefix('pharmacies')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\PharmacyController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\PharmacyController::class, 'store']);
+    // Routes statiques AVANT /{id} pour éviter le conflit de routing
+    Route::get('/pharmaciens', [App\Http\Controllers\Api\PharmacyController::class, 'getPharmaciens']);
+    Route::get('/{id}', [App\Http\Controllers\Api\PharmacyController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\PharmacyController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\PharmacyController::class, 'destroy']);
+    Route::get('/{id}/statistics', [App\Http\Controllers\Api\PharmacyController::class, 'statistics']);
+    Route::put('/{id}/toggle-status', [App\Http\Controllers\Api\PharmacyController::class, 'toggleStatus']);
+    Route::put('/{id}/assign-pharmacien', [App\Http\Controllers\Api\PharmacyController::class, 'assignPharmacien']);
+    Route::get('/{id}/medicines', [App\Http\Controllers\Api\PharmacyController::class, 'getMedicines']);
+});
+
+// Staff
+Route::prefix('staff')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\StaffController::class, 'index']);
+    Route::get('/search', [App\Http\Controllers\Api\StaffController::class, 'search']);
+    Route::post('/', [App\Http\Controllers\Api\StaffController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\StaffController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\StaffController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\StaffController::class, 'destroy']);
+});
+
+// Inventory
+Route::prefix('inventory')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\InventoryController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\InventoryController::class, 'store']);
+    // Routes statiques AVANT /{id}
+    Route::get('/low-stock', [App\Http\Controllers\Api\InventoryController::class, 'lowStock']);
+    Route::get('/out-of-stock', [App\Http\Controllers\Api\InventoryController::class, 'outOfStock']);
+    Route::get('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'destroy']);
+});
+
+// Authentication
+Route::prefix('auth')->group(function () {
+    Route::post('/login', [App\Http\Controllers\Api\AuthController::class, 'login']);
+    Route::post('/register', [App\Http\Controllers\Api\AuthController::class, 'register']);
+    Route::post('/forgot-password', [App\Http\Controllers\Api\AuthController::class, 'forgotPassword']);
+    Route::post('/reset-password', [App\Http\Controllers\Api\AuthController::class, 'resetPassword']);
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/logout', [App\Http\Controllers\Api\AuthController::class, 'logout']);
+        Route::post('/refresh', [App\Http\Controllers\Api\AuthController::class, 'refresh']);
+        Route::get('/user', [App\Http\Controllers\Api\AuthController::class, 'user']);
+        Route::post('/change-password', [App\Http\Controllers\Api\AuthController::class, 'changePassword']);
+        Route::post('/validate-token', [App\Http\Controllers\Api\AuthController::class, 'validateToken']);
+    });
+});
+
+// ---- Routes pour les nouvelles fonctionnalités (Centre Médical Complet) ----
+Route::apiResource('departments', App\Http\Controllers\DepartmentController::class);
+Route::apiResource('insurances', App\Http\Controllers\InsuranceController::class);
+Route::apiResource('payments', App\Http\Controllers\PaymentController::class);
+Route::apiResource('medical-documents', App\Http\Controllers\MedicalDocumentController::class);
+Route::apiResource('admissions', App\Http\Controllers\AdmissionController::class);

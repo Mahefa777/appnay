@@ -1,0 +1,506 @@
+import { useState, useEffect } from 'react';
+import { Heart, Activity, User } from 'lucide-react';
+import { Button } from './ui/Button.jsx';
+import { Input } from './ui/Input.jsx';
+import { Textarea } from './ui/Textarea.jsx';
+import { Label } from './ui/Label.jsx';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
+import apiService from '../services/apiService.js';
+import { toast } from 'sonner';
+
+// ─── Valeurs initiales ────────────────────────────────────────────────────────
+const today = () => new Date().toISOString().split('T')[0];
+
+const initialCpn = {
+  date_registre: today(), nom: '', prenom: '', age: '', telephone: '',
+  adresse: '', profession: '', rdv_cpn: '', ddr: '', dpa: '',
+  gestite: '', parite: '', avortement: '', sa: '', observations: '',
+};
+
+const initialEcho = {
+  date_registre: today(), nom: '', prenom: '', age: '', telephone: '',
+  adresse: '', profession: '', rdv_echo: '', ddr: '', dpa_echo: '',
+  gestite: '', parite: '', avortement: '', sa: '', presentation: '',
+  biometrie: '', placenta: '', liquide_amniotique: '', compte_rendu: '', observations: '',
+};
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const cleanDate = (val) => {
+  if (!val) return '';
+  // Enlever la partie heure si présente (ex: "2026-05-11T00:00:00.000000Z" → "2026-05-11")
+  return val.includes('T') ? val.split('T')[0] : val.split(' ')[0];
+};
+
+// ─── Composant ────────────────────────────────────────────────────────────────
+/**
+ * RegistreCpnEchoModal
+ * Props :
+ *  - isOpen        : boolean
+ *  - onClose       : () => void
+ *  - onSuccess     : () => void
+ *  - editingEntry  : object | null  (l'entrée à modifier)
+ *  - defaultTab    : 'cpn' | 'echo' (onglet ouvert par défaut, défaut 'cpn')
+ */
+export default function RegistreCpnEchoModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  editingEntry = null,
+  defaultTab = 'cpn',
+}) {
+  const [activeTab, setActiveTab] = useState(defaultTab);
+  const [formData, setFormData] = useState(initialCpn);
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+
+  // ── Synchroniser l'onglet par défaut ────────────────────────────────────────
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(defaultTab);
+    }
+  }, [isOpen, defaultTab]);
+
+  // ── Pré-remplir si modification ─────────────────────────────────────────────
+  useEffect(() => {
+    if (!isOpen) return;
+    setErrors({});
+
+    if (editingEntry) {
+      const base = {
+        date_registre: cleanDate(editingEntry.date_registre) || today(),
+        nom:        editingEntry.nom        || '',
+        prenom:     editingEntry.prenom     || '',
+        age:        editingEntry.age        || '',
+        telephone:  editingEntry.telephone  || '',
+        adresse:    editingEntry.adresse    || '',
+        profession: editingEntry.profession || '',
+        gestite:    editingEntry.gestite    || '',
+        parite:     editingEntry.parite     || '',
+        avortement: editingEntry.avortement || '',
+        sa:         editingEntry.sa         || '',
+        observations: editingEntry.observations || '',
+      };
+
+      if (activeTab === 'cpn') {
+        setFormData({
+          ...base,
+          rdv_cpn: cleanDate(editingEntry.rdv_cpn) || '',
+          ddr:     cleanDate(editingEntry.ddr)     || '',
+          dpa:     cleanDate(editingEntry.dpa)     || '',
+        });
+      } else {
+        setFormData({
+          ...base,
+          rdv_echo:          cleanDate(editingEntry.rdv_echo)  || '',
+          ddr:               cleanDate(editingEntry.ddr)       || '',
+          dpa_echo:          cleanDate(editingEntry.dpa_echo)  || '',
+          presentation:      editingEntry.presentation      || '',
+          biometrie:         editingEntry.biometrie         || '',
+          placenta:          editingEntry.placenta          || '',
+          liquide_amniotique: editingEntry.liquide_amniotique || '',
+          compte_rendu:      editingEntry.compte_rendu      || '',
+        });
+      }
+    } else {
+      setFormData(activeTab === 'cpn' ? initialCpn : initialEcho);
+    }
+  }, [isOpen, editingEntry, activeTab]);
+
+  // ── Changement d'onglet ─────────────────────────────────────────────────────
+  const handleTabChange = (tab) => {
+    if (loading) return;
+    setActiveTab(tab);
+    setErrors({});
+    // Réinitialiser si création (pas de modification en cours)
+    if (!editingEntry) {
+      setFormData(tab === 'cpn' ? initialCpn : initialEcho);
+    }
+  };
+
+  // ── Mise à jour d'un champ ───────────────────────────────────────────────────
+  const handleChange = (field, value) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    if (errors[field]) setErrors(prev => ({ ...prev, [field]: '' }));
+  };
+
+  // ── Validation ───────────────────────────────────────────────────────────────
+  const validate = () => {
+    const errs = {};
+    if (!formData.date_registre) errs.date_registre = 'La date est obligatoire';
+    if (!formData.nom.trim())    errs.nom    = 'Le nom est obligatoire';
+    if (!formData.prenom.trim()) errs.prenom = 'Le prénom est obligatoire';
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  // ── Soumission ───────────────────────────────────────────────────────────────
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+
+    setLoading(true);
+    try {
+      // Champs communs
+      const base = {
+        date_registre: formData.date_registre,
+        nom:        formData.nom.trim(),
+        prenom:     formData.prenom.trim(),
+        age:        formData.age        || null,
+        telephone:  formData.telephone  || null,
+        adresse:    formData.adresse    || null,
+        profession: formData.profession || null,
+        gestite:    formData.gestite    || null,
+        parite:     formData.parite     || null,
+        avortement: formData.avortement || null,
+        sa:         formData.sa         || null,
+        observations: formData.observations || null,
+      };
+
+      // Champs spécifiques selon l'onglet
+      const payload = activeTab === 'cpn'
+        ? { ...base, rdv_cpn: formData.rdv_cpn || null, ddr: formData.ddr || null, dpa: formData.dpa || null }
+        : {
+            ...base,
+            rdv_echo:          formData.rdv_echo          || null,
+            ddr:               formData.ddr               || null,
+            dpa_echo:          formData.dpa_echo          || null,
+            presentation:      formData.presentation      || null,
+            biometrie:         formData.biometrie         || null,
+            placenta:          formData.placenta          || null,
+            liquide_amniotique: formData.liquide_amniotique || null,
+            compte_rendu:      formData.compte_rendu      || null,
+          };
+
+      // Appel API unifié
+      const response = editingEntry
+        ? await apiService.updateRegistreCpnEcho(editingEntry.id, payload)
+        : await apiService.createRegistreCpnEcho(payload);
+
+      if (response.success) {
+        toast.success(editingEntry ? 'Entrée modifiée avec succès' : 'Entrée créée avec succès');
+        onSuccess();
+      } else {
+        toast.error(response.message || 'Erreur lors de la sauvegarde');
+        setErrors({ general: response.message || 'Erreur lors de la sauvegarde' });
+      }
+    } catch (error) {
+      console.error('Submit error:', error);
+      toast.error('Erreur de connexion au serveur');
+      setErrors({ general: 'Erreur de connexion au serveur' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClose = () => { if (!loading) onClose(); };
+  if (!isOpen) return null;
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  return (
+    <Dialog open={isOpen} onOpenChange={handleClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+
+        {/* En-tête */}
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
+            {activeTab === 'cpn'
+              ? <><Heart className="h-5 w-5 text-teal-600" /> {editingEntry ? 'Modifier — Registre CPN' : 'Nouveau — Registre CPN'}</>
+              : <><Activity className="h-5 w-5 text-purple-600" /> {editingEntry ? 'Modifier — Registre Echo' : 'Nouveau — Registre Echo'}</>
+            }
+          </DialogTitle>
+        </DialogHeader>
+
+        {/* Onglets CPN / Echo */}
+        <div className="flex gap-1 border-b mb-4">
+          <button
+            type="button"
+            onClick={() => handleTabChange('cpn')}
+            className={`px-5 py-2 text-sm font-medium rounded-t-lg transition-colors ${
+              activeTab === 'cpn'
+                ? 'bg-teal-600 text-white border-b-2 border-teal-600'
+                : 'text-gray-500 hover:text-teal-600 hover:bg-teal-50'
+            }`}
+          >
+            <Heart className="inline h-4 w-4 mr-1" />
+            CPN
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange('echo')}
+            className={`px-5 py-2 text-sm font-medium rounded-t-lg transition-colors ${
+              activeTab === 'echo'
+                ? 'bg-purple-600 text-white border-b-2 border-purple-600'
+                : 'text-gray-500 hover:text-purple-600 hover:bg-purple-50'
+            }`}
+          >
+            <Activity className="inline h-4 w-4 mr-1" />
+            Echo
+          </button>
+        </div>
+
+        {/* Formulaire */}
+        <form onSubmit={handleSubmit} className="space-y-6">
+
+          {/* ── Section patient (commune aux 2 onglets) ── */}
+          <div className="space-y-4">
+            <h3 className="text-base font-medium text-gray-800 flex items-center gap-2">
+              <User className="h-4 w-4" /> Informations patient
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+              {/* Date registre */}
+              <div>
+                <Label htmlFor="date_registre">Date registre *</Label>
+                <Input id="date_registre" type="date" className="mt-1"
+                  value={formData.date_registre}
+                  onChange={e => handleChange('date_registre', e.target.value)}
+                  disabled={loading} />
+                {errors.date_registre && <p className="text-red-500 text-xs mt-1">{errors.date_registre}</p>}
+              </div>
+
+              {/* Profession */}
+              <div>
+                <Label htmlFor="profession">Profession</Label>
+                <Input id="profession" placeholder="Ex: Ménagère" className="mt-1"
+                  value={formData.profession}
+                  onChange={e => handleChange('profession', e.target.value)}
+                  disabled={loading} />
+              </div>
+
+              {/* Nom */}
+              <div>
+                <Label htmlFor="nom">Nom *</Label>
+                <Input id="nom" placeholder="Ex: RAKOTO" className="mt-1"
+                  value={formData.nom}
+                  onChange={e => handleChange('nom', e.target.value)}
+                  disabled={loading} />
+                {errors.nom && <p className="text-red-500 text-xs mt-1">{errors.nom}</p>}
+              </div>
+
+              {/* Prénom */}
+              <div>
+                <Label htmlFor="prenom">Prénom *</Label>
+                <Input id="prenom" placeholder="Ex: Jeanne" className="mt-1"
+                  value={formData.prenom}
+                  onChange={e => handleChange('prenom', e.target.value)}
+                  disabled={loading} />
+                {errors.prenom && <p className="text-red-500 text-xs mt-1">{errors.prenom}</p>}
+              </div>
+
+              {/* Âge */}
+              <div>
+                <Label htmlFor="age">Âge</Label>
+                <Input id="age" placeholder="Ex: 23 ans" className="mt-1"
+                  value={formData.age}
+                  onChange={e => handleChange('age', e.target.value)}
+                  disabled={loading} />
+              </div>
+
+              {/* Téléphone */}
+              <div>
+                <Label htmlFor="telephone">Téléphone</Label>
+                <Input id="telephone" placeholder="Ex: 034 12 345 67 / 032 98 765 43" className="mt-1"
+                  value={formData.telephone}
+                  onChange={e => handleChange('telephone', e.target.value)}
+                  disabled={loading} />
+              </div>
+            </div>
+
+            {/* Adresse pleine largeur */}
+            <div>
+              <Label htmlFor="adresse">Adresse</Label>
+              <Input id="adresse" placeholder="Ex: Lot 12 Bis Antaninarenina" className="mt-1"
+                value={formData.adresse}
+                onChange={e => handleChange('adresse', e.target.value)}
+                disabled={loading} />
+            </div>
+          </div>
+
+          {/* ── Section CPN ── */}
+          {activeTab === 'cpn' && (
+            <div className="space-y-4 border-t pt-4">
+              <h3 className="text-base font-medium text-teal-700 flex items-center gap-2">
+                <Heart className="h-4 w-4" /> Informations CPN
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="ddr">DDR (Date Dernières Règles)</Label>
+                  <Input id="ddr" type="date" className="mt-1"
+                    value={formData.ddr}
+                    onChange={e => handleChange('ddr', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="dpa">DPA (Date Prévue Accouchement)</Label>
+                  <Input id="dpa" type="date" className="mt-1"
+                    value={formData.dpa}
+                    onChange={e => handleChange('dpa', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="sa">SA (Semaines d'Aménorrhée)</Label>
+                  <Input id="sa" placeholder="Ex: 37 SA" className="mt-1"
+                    value={formData.sa}
+                    onChange={e => handleChange('sa', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="rdv_cpn">RDV CPN</Label>
+                  <Input id="rdv_cpn" type="date" className="mt-1"
+                    value={formData.rdv_cpn}
+                    onChange={e => handleChange('rdv_cpn', e.target.value)}
+                    disabled={loading} />
+                </div>
+              </div>
+
+              {/* G / P / A */}
+              <div>
+                <Label>G / P / A (Gestité / Parité / Avortement)</Label>
+                <div className="grid grid-cols-3 gap-2 mt-1">
+                  <Input placeholder="G" value={formData.gestite}
+                    onChange={e => handleChange('gestite', e.target.value)} disabled={loading} />
+                  <Input placeholder="P" value={formData.parite}
+                    onChange={e => handleChange('parite', e.target.value)} disabled={loading} />
+                  <Input placeholder="A" value={formData.avortement}
+                    onChange={e => handleChange('avortement', e.target.value)} disabled={loading} />
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="observations_cpn">Observations</Label>
+                <Textarea id="observations_cpn" rows={3} placeholder="Observations médicales..." className="mt-1"
+                  value={formData.observations}
+                  onChange={e => handleChange('observations', e.target.value)}
+                  disabled={loading} />
+              </div>
+            </div>
+          )}
+
+          {/* ── Section Echo ── */}
+          {activeTab === 'echo' && (
+            <div className="space-y-4 border-t pt-4">
+              <h3 className="text-base font-medium text-purple-700 flex items-center gap-2">
+                <Activity className="h-4 w-4" /> Informations Echo
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="ddr_echo">DDR (Date Dernières Règles)</Label>
+                  <Input id="ddr_echo" type="date" className="mt-1"
+                    value={formData.ddr}
+                    onChange={e => handleChange('ddr', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="dpa_echo">DPA Echo</Label>
+                  <Input id="dpa_echo" type="date" className="mt-1"
+                    value={formData.dpa_echo}
+                    onChange={e => handleChange('dpa_echo', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="sa_echo">SA (Semaines d'Aménorrhée)</Label>
+                  <Input id="sa_echo" placeholder="Ex: 37 SA" className="mt-1"
+                    value={formData.sa}
+                    onChange={e => handleChange('sa', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="rdv_echo">RDV Echo</Label>
+                  <Input id="rdv_echo" type="date" className="mt-1"
+                    value={formData.rdv_echo}
+                    onChange={e => handleChange('rdv_echo', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="presentation">Présentation fœtale</Label>
+                  <Input id="presentation" placeholder="Ex: Céphalique" className="mt-1"
+                    value={formData.presentation}
+                    onChange={e => handleChange('presentation', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="biometrie">Biométrie fœtale</Label>
+                  <Input id="biometrie" placeholder="Ex: BIP 85mm" className="mt-1"
+                    value={formData.biometrie}
+                    onChange={e => handleChange('biometrie', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="placenta">Position du placenta</Label>
+                  <Input id="placenta" placeholder="Ex: Fundique antérieur" className="mt-1"
+                    value={formData.placenta}
+                    onChange={e => handleChange('placenta', e.target.value)}
+                    disabled={loading} />
+                </div>
+                <div>
+                  <Label htmlFor="liquide_amniotique">Liquide amniotique</Label>
+                  <Input id="liquide_amniotique" placeholder="Ex: Normal" className="mt-1"
+                    value={formData.liquide_amniotique}
+                    onChange={e => handleChange('liquide_amniotique', e.target.value)}
+                    disabled={loading} />
+                </div>
+              </div>
+
+              {/* G / P / A */}
+              <div>
+                <Label>G / P / A (Gestité / Parité / Avortement)</Label>
+                <div className="grid grid-cols-3 gap-2 mt-1">
+                  <Input placeholder="G" value={formData.gestite}
+                    onChange={e => handleChange('gestite', e.target.value)} disabled={loading} />
+                  <Input placeholder="P" value={formData.parite}
+                    onChange={e => handleChange('parite', e.target.value)} disabled={loading} />
+                  <Input placeholder="A" value={formData.avortement}
+                    onChange={e => handleChange('avortement', e.target.value)} disabled={loading} />
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="compte_rendu">Compte rendu de l'échographie</Label>
+                <Textarea id="compte_rendu" rows={3} placeholder="Compte rendu..." className="mt-1"
+                  value={formData.compte_rendu}
+                  onChange={e => handleChange('compte_rendu', e.target.value)}
+                  disabled={loading} />
+              </div>
+
+              <div>
+                <Label htmlFor="observations_echo">Observations</Label>
+                <Textarea id="observations_echo" rows={3} placeholder="Observations médicales..." className="mt-1"
+                  value={formData.observations}
+                  onChange={e => handleChange('observations', e.target.value)}
+                  disabled={loading} />
+              </div>
+            </div>
+          )}
+
+          {/* Erreur générale */}
+          {errors.general && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+              <p className="text-red-600 text-sm">{errors.general}</p>
+            </div>
+          )}
+
+          {/* Boutons */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t">
+            <Button type="button" variant="outline" onClick={handleClose} disabled={loading}>
+              Annuler
+            </Button>
+            <Button
+              type="submit"
+              disabled={loading}
+              className={`min-w-[130px] ${activeTab === 'cpn' ? 'bg-teal-600 hover:bg-teal-700' : 'bg-purple-600 hover:bg-purple-700'} text-white`}
+            >
+              {loading
+                ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mx-auto" />
+                : editingEntry ? 'Mettre à jour' : `Ajouter ${activeTab === 'cpn' ? 'CPN' : 'Echo'}`
+              }
+            </Button>
+          </div>
+
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

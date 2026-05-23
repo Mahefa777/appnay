@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\AnalyseRegistre;
+use App\Models\AnalyseRegistreExamen;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+
+class AnalyseRegistreController extends Controller
+{
+    /**
+     * Afficher la liste des analyses
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $query = AnalyseRegistre::with('examens');
+
+        // Recherche par nom/prénom
+        if ($request->has('search')) {
+            $search = $request->get('search');
+            $query->where(function($q) use ($search) {
+                $q->where('nom', 'LIKE', "%{$search}%")
+                  ->orWhere('prenom', 'LIKE', "%{$search}%");
+            });
+        }
+
+        // Filtrage par date
+        if ($request->filled('date')) {
+            $query->where('date_analyse', $request->get('date'));
+        }
+
+        // Filtrage par statut de paiement
+        if ($request->filled('statut_paiement')) {
+            $query->where('statut_paiement', $request->get('statut_paiement'));
+        }
+
+        // Tri
+        $sortBy = $request->get('sort_by', 'date_analyse');
+        $sortOrder = $request->get('sort_order', 'desc');
+        $query->orderBy($sortBy, $sortOrder);
+
+        // Pagination
+        $perPage = $request->get('per_page', 15);
+        $analyses = $query->paginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => $analyses
+        ]);
+    }
+
+    /**
+     * Créer une nouvelle analyse
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate(AnalyseRegistre::validationRules());
+
+        try {
+            // Ajouter automatiquement la date si non fournie
+            if (!isset($validated['date_analyse']) || empty($validated['date_analyse'])) {
+                $validated['date_analyse'] = \Carbon\Carbon::today()->format('Y-m-d');
+            }
+
+            // Définir le statut par défaut si non fourni
+            if (!isset($validated['statut_paiement']) || empty($validated['statut_paiement'])) {
+                $validated['statut_paiement'] = 'non_paye';
+            }
+
+            $analyse = AnalyseRegistre::create($validated);
+
+            // Ajouter les examens
+            if ($request->has('examens') && is_array($request->get('examens'))) {
+                foreach ($request->get('examens') as $examenData) {
+                    if (!empty($examenData['nom_examen'])) {
+                        $examenData['analyse_registre_id'] = $analyse->id;
+                        AnalyseRegistreExamen::create($examenData);
+                    }
+                }
+            }
+
+            // Recharger avec les examens
+            $analyse->load('examens');
+
+            return response()->json([
+                'success' => true,
+                'data' => $analyse,
+                'message' => 'Analyse créée avec succès'
+            ], 201);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la création: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Afficher une analyse spécifique
+     */
+    public function show($id): JsonResponse
+    {
+        $analyse = AnalyseRegistre::with('examens')->findOrFail($id);
+
+        return response()->json([
+            'success' => true,
+            'data' => $analyse
+        ]);
+    }
+
+    /**
+     * Mettre à jour une analyse
+     */
+    public function update(Request $request, $id): JsonResponse
+    {
+        $analyse = AnalyseRegistre::findOrFail($id);
+        
+        $validated = $request->validate(AnalyseRegistre::validationRulesUpdate());
+
+        try {
+            $analyse->update($validated);
+
+            // Gestion des examens (sync)
+            $analyse->examens()->delete();
+
+            if ($request->has('examens') && is_array($request->get('examens'))) {
+                foreach ($request->get('examens') as $examenData) {
+                    if (!empty($examenData['nom_examen'])) {
+                        $examenData['analyse_registre_id'] = $analyse->id;
+                        AnalyseRegistreExamen::create($examenData);
+                    }
+                }
+            }
+
+            // Recharger avec les examens
+            $analyse->load('examens');
+
+            return response()->json([
+                'success' => true,
+                'data' => $analyse,
+                'message' => 'Analyse mise à jour avec succès'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la mise à jour: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Supprimer une analyse
+     */
+    public function destroy($id): JsonResponse
+    {
+        $analyse = AnalyseRegistre::findOrFail($id);
+
+        try {
+            $analyse->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Analyse supprimée avec succès'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la suppression: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Obtenir les statistiques
+     */
+    public function statistiques(): JsonResponse
+    {
+        try {
+            $total = AnalyseRegistre::count();
+            $paye = AnalyseRegistre::where('statut_paiement', 'paye')->count();
+            $recu = AnalyseRegistre::where('statut_paiement', 'recu')->count();
+            $nonPaye = AnalyseRegistre::where('statut_paiement', 'non_paye')->count();
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'total' => $total,
+                    'paye' => $paye,
+                    'recu' => $recu,
+                    'non_paye' => $nonPaye,
+                ]
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la récupération des statistiques: ' . $e->getMessage(),
+                'data' => [
+                    'total' => 0,
+                    'paye' => 0,
+                    'recu' => 0,
+                    'non_paye' => 0,
+                ]
+            ], 500);
+        }
+    }
+}

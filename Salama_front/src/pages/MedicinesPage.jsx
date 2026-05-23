@@ -1,0 +1,507 @@
+import { useState, useEffect } from 'react';
+import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X } from 'lucide-react';
+import { Button } from '../components/ui/Button.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/Dialog.jsx';
+import apiService from '../services/apiService.js';
+import { toast } from 'sonner';
+
+export default function MedicinesPage() {
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [stats, setStats] = useState({ total: 0, stock_bas: 0, expires: 0, expire_bientot: 0 });
+  const [search, setSearch] = useState('');
+  const [filtre, setFiltre] = useState('tous');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [editingMedicine, setEditingMedicine] = useState(null);
+  const [viewingMedicine, setViewingMedicine] = useState(null);
+
+  const [formData, setFormData] = useState({
+    nom: '',
+    prix: '',
+    quantite: '',
+    seuil_alerte: '10',
+    date_expiration: '',
+    description: ''
+  });
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const params = { page, per_page: 15, search };
+      if (filtre === 'stock_bas') params.stock_bas = 'true';
+      if (filtre === 'expire') params.expire = 'true';
+      if (filtre === 'expire_bientot') params.expire_bientot = 'true';
+
+      const [dataRes, statsRes] = await Promise.all([
+        apiService.getMedicines(params),
+        apiService.getStatistiquesMedicines()
+      ]);
+
+      if (dataRes.success) {
+        setData(dataRes.data.data || []);
+        setTotalPages(dataRes.data.last_page || 1);
+      }
+      if (statsRes.success) setStats(statsRes.data);
+    } catch (err) {
+      console.error('Fetch data error:', err);
+      toast.error('Erreur de connexion au serveur');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [page, search, filtre]);
+
+  const handleAdd = () => {
+    setEditingMedicine(null);
+    setFormData({
+      nom: '',
+      prix: '',
+      quantite: '',
+      seuil_alerte: '10',
+      date_expiration: '',
+      description: ''
+    });
+    setIsModalOpen(true);
+  };
+
+  // Nettoyer le format de date venant du backend (enlever la partie heure)
+  const cleanDate = (val) => {
+    if (!val) return '';
+    return val.includes('T') ? val.split('T')[0] : val.split(' ')[0];
+  };
+
+  const handleEdit = (medicine) => {
+    setEditingMedicine(medicine);
+    setFormData({
+      nom: medicine.nom || '',
+      prix: medicine.prix || '',
+      quantite: medicine.quantite || '',
+      seuil_alerte: medicine.seuil_alerte || '10',
+      date_expiration: cleanDate(medicine.date_expiration),
+      description: medicine.description || ''
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleView = (medicine) => {
+    setViewingMedicine(medicine);
+    setIsDetailOpen(true);
+  };
+
+  const handleSave = async () => {
+    if (!formData.nom || !formData.prix || !formData.quantite || !formData.seuil_alerte) {
+      toast.error('Les champs obligatoires doivent être remplis');
+      return;
+    }
+
+    try {
+      const payload = {
+        nom: formData.nom,
+        prix: parseFloat(formData.prix),
+        quantite: parseInt(formData.quantite),
+        seuil_alerte: parseInt(formData.seuil_alerte),
+        date_expiration: formData.date_expiration || null,
+        description: formData.description || null
+      };
+
+      const res = editingMedicine
+        ? await apiService.updateMedicine(editingMedicine.id, payload)
+        : await apiService.createMedicine(payload);
+
+      if (res.success) {
+        toast.success(editingMedicine ? 'Médicament modifié' : 'Médicament créé');
+        setIsModalOpen(false);
+        loadData();
+      } else {
+        toast.error('Erreur lors de l\'opération');
+      }
+    } catch (err) {
+      console.error('Save error:', err);
+      toast.error('Erreur de connexion au serveur');
+    }
+  };
+
+  const handleDelete = async (medicine) => {
+    if (!window.confirm(`Supprimer "${medicine.nom}" ?`)) return;
+    try {
+      const res = await apiService.deleteMedicine(medicine.id);
+      if (res.success) {
+        toast.success('Supprimé');
+        loadData();
+      } else {
+        toast.error('Erreur lors de la suppression');
+      }
+    } catch (err) {
+      console.error('Delete error:', err);
+      toast.error('Erreur de connexion au serveur');
+    }
+  };
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '-';
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('fr-FR');
+  };
+
+  const getStockBadge = (medicine) => {
+    if (medicine.quantite <= medicine.seuil_alerte) {
+      return <Badge className="bg-red-100 text-red-800 border-red-200">{medicine.quantite}</Badge>;
+    }
+    return <Badge className="bg-green-100 text-green-800 border-green-200">{medicine.quantite}</Badge>;
+  };
+
+  const getExpirationBadge = (medicine) => {
+    if (!medicine.date_expiration) return <span>-</span>;
+    const expDate = new Date(medicine.date_expiration);
+    const now = new Date();
+    const daysUntilExpiry = Math.ceil((expDate - now) / (1000 * 60 * 60 * 24));
+
+    if (expDate < now) {
+      return <Badge className="bg-red-100 text-red-800 border-red-200">Expiré</Badge>;
+    }
+    if (daysUntilExpiry <= 30) {
+      return <Badge className="bg-orange-100 text-orange-800 border-orange-200">Expire bientôt</Badge>;
+    }
+    return <span>{formatDate(medicine.date_expiration)}</span>;
+  };
+
+  const getStockStatusBadge = (medicine) => {
+    if (medicine.quantite === 0) {
+      return <Badge className="bg-red-100 text-red-800 border-red-200">Rupture</Badge>;
+    }
+    if (medicine.quantite <= medicine.seuil_alerte) {
+      return <Badge className="bg-orange-100 text-orange-800 border-orange-200">Stock bas</Badge>;
+    }
+    return <Badge className="bg-green-100 text-green-800 border-green-200">En stock</Badge>;
+  };
+
+  const getExpirationStatusBadge = (medicine) => {
+    if (!medicine.date_expiration) {
+      return <Badge className="bg-gray-100 text-gray-800 border-gray-200">Non définie</Badge>;
+    }
+    const expDate = new Date(medicine.date_expiration);
+    const now = new Date();
+    const daysUntilExpiry = Math.ceil((expDate - now) / (1000 * 60 * 60 * 24));
+
+    if (expDate < now) {
+      return <Badge className="bg-red-100 text-red-800 border-red-200">Expiré</Badge>;
+    }
+    if (daysUntilExpiry <= 30) {
+      return <Badge className="bg-orange-100 text-orange-800 border-orange-200">Expire bientôt</Badge>;
+    }
+    return <Badge className="bg-green-100 text-green-800 border-green-200">Valide</Badge>;
+  };
+
+  const handleEditFromDetail = () => {
+    setIsDetailOpen(false);
+    handleEdit(viewingMedicine);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Médicaments</h1>
+          <p className="text-gray-600 mt-1">Gestion du stock des médicaments</p>
+        </div>
+        <Button onClick={handleAdd} className="flex items-center gap-2">
+          <Plus className="h-4 w-4" />
+          Ajouter
+        </Button>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium text-gray-600">Total</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+              <Package className="h-8 w-8 text-blue-600" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium text-gray-600">Stock bas</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <p className={`text-2xl font-bold ${stats.stock_bas > 0 ? 'text-red-600' : 'text-gray-900'}`}>
+                {stats.stock_bas}
+              </p>
+              <AlertTriangle className={`h-8 w-8 ${stats.stock_bas > 0 ? 'text-orange-600' : 'text-gray-400'}`} />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium text-gray-600">Expirés</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <p className="text-2xl font-bold text-gray-900">{stats.expires}</p>
+              <XCircle className="h-8 w-8 text-red-600" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium text-gray-600">Expirent bientôt</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <p className="text-2xl font-bold text-gray-900">{stats.expire_bientot}</p>
+              <Clock className="h-8 w-8 text-yellow-600" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Filters */}
+      <Card>
+        <CardContent className="p-6">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Input
+                placeholder="Rechercher..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <select
+              value={filtre}
+              onChange={(e) => setFiltre(e.target.value)}
+              className="h-10 px-3 rounded-md border border-input bg-background text-sm"
+            >
+              <option value="tous">Tous</option>
+              <option value="stock_bas">Stock bas</option>
+              <option value="expire">Expirés</option>
+              <option value="expire_bientot">Expirent bientôt</option>
+            </select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Table */}
+      <Card>
+        <CardContent className="p-6">
+          {loading ? (
+            <div className="text-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
+              <p className="text-gray-600 mt-2">Chargement...</p>
+            </div>
+          ) : data.length === 0 ? (
+            <div className="text-center py-12 text-gray-400">
+              <Package className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p>Aucun médicament trouvé</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Nom</th>
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Prix (Ar)</th>
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Quantité</th>
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Seuil</th>
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Date expiration</th>
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Date ajout</th>
+                    <th className="text-right py-3 px-4 text-sm font-medium text-gray-700">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.map((medicine) => (
+                    <tr key={medicine.id} className="border-b hover:bg-gray-50">
+                      <td className="py-3 px-4 font-medium">{medicine.nom}</td>
+                      <td className="py-3 px-4">{medicine.prix?.toLocaleString() || 0}</td>
+                      <td className="py-3 px-4">{getStockBadge(medicine)}</td>
+                      <td className="py-3 px-4">{medicine.seuil_alerte}</td>
+                      <td className="py-3 px-4">{getExpirationBadge(medicine)}</td>
+                      <td className="py-3 px-4">{formatDate(medicine.created_at)}</td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button variant="outline" size="sm" onClick={() => handleView(medicine)} className="flex items-center gap-1">
+                            <Eye className="h-3 w-3" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => handleEdit(medicine)} className="flex items-center gap-1">
+                            <Edit className="h-3 w-3" />
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => handleDelete(medicine)} className="flex items-center gap-1 text-red-600 hover:text-red-700">
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-gray-600">
+            Page {page} sur {totalPages}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setPage(page - 1)} disabled={page === 1}>
+              <ChevronLeft className="h-4 w-4" />
+              Précédent
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setPage(page + 1)} disabled={page === totalPages}>
+              Suivant
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Add/Edit */}
+      {isModalOpen && (
+        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>{editingMedicine ? 'Modifier le médicament' : 'Ajouter un médicament'}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div>
+                <label className="text-sm font-medium">Nom *</label>
+                <Input
+                  value={formData.nom}
+                  onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
+                  placeholder="Nom du médicament"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Prix (Ar) *</label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formData.prix}
+                  onChange={(e) => setFormData({ ...formData, prix: e.target.value })}
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Quantité *</label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={formData.quantite}
+                  onChange={(e) => setFormData({ ...formData, quantite: e.target.value })}
+                  placeholder="0"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Seuil d'alerte *</label>
+                <Input
+                  type="number"
+                  min="0"
+                  value={formData.seuil_alerte}
+                  onChange={(e) => setFormData({ ...formData, seuil_alerte: e.target.value })}
+                  placeholder="10"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Date expiration</label>
+                <Input
+                  type="date"
+                  value={formData.date_expiration}
+                  onChange={(e) => setFormData({ ...formData, date_expiration: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Description</label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Description..."
+                  className="w-full h-20 px-3 py-2 border border-input rounded-md bg-background text-sm"
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setIsModalOpen(false)}>Annuler</Button>
+                <Button onClick={handleSave}>{editingMedicine ? 'Mettre à jour' : 'Enregistrer'}</Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Modal Detail */}
+      {isDetailOpen && viewingMedicine && (
+        <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center justify-between">
+                <span className="flex-1">{viewingMedicine.nom}</span>
+                <button onClick={() => setIsDetailOpen(false)} className="text-gray-400 hover:text-gray-600">
+                  <X className="h-5 w-5" />
+                </button>
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="flex gap-2">
+                {getStockStatusBadge(viewingMedicine)}
+                {getExpirationStatusBadge(viewingMedicine)}
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Prix :</span>
+                  <span className="font-medium">{viewingMedicine.prix?.toLocaleString() || 0} Ar</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Quantité :</span>
+                  <span className="font-medium">{viewingMedicine.quantite} unités</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Seuil d'alerte :</span>
+                  <span className="font-medium">{viewingMedicine.seuil_alerte}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Date d'ajout :</span>
+                  <span className="font-medium">{formatDate(viewingMedicine.created_at)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Date expiration :</span>
+                  <span className="font-medium">{formatDate(viewingMedicine.date_expiration)}</span>
+                </div>
+              </div>
+              {viewingMedicine.description && (
+                <div>
+                  <span className="text-gray-600">Description :</span>
+                  <p className="mt-1 text-sm">{viewingMedicine.description}</p>
+                </div>
+              )}
+              <div className="flex gap-2 justify-end">
+                <Button onClick={handleEditFromDetail}>Modifier</Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
