@@ -38,16 +38,23 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
 
   // Pour un médicament et une date donnée, trouver la dose correspondante
   const getDoseForDate = (traitement, targetDateRaw) => {
-    for (let i = 1; i <= 5; i++) {
-      const raw = traitement[`date_${i}`];
-      if (!raw) continue;
-      const clean = raw.includes('T') ? raw.split('T')[0] : raw.split(' ')[0];
-      if (clean === targetDateRaw) {
-        return traitement[`dose_${i}`] || '✓';
-      }
+  for (let i = 1; i <= 5; i++) {
+    const raw = traitement[`date_${i}`];
+    const dose = traitement[`dose_${i}`];
+
+    if (!raw || !dose?.trim()) continue;
+
+    const clean = raw.includes('T')
+      ? raw.split('T')[0]
+      : raw.split(' ')[0];
+
+    if (clean === targetDateRaw) {
+      return dose;
     }
-    return ''; // pas de dose pour cette date
-  };
+  }
+
+  return '';
+};
 
   const dateColumns = buildDateColumns(entry.traitements);
 
@@ -77,7 +84,7 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
               <div className="flex items-center gap-2">
                 <User className="h-4 w-4 text-gray-400 shrink-0" />
                 <span className="font-semibold">{entry.nom} {entry.prenom}</span>
-                {entry.age && <span className="text-gray-500">· {entry.age}</span>}
+                {entry.age && <span className="text-gray-500">- {entry.age} ans</span>}
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-gray-400 shrink-0" />

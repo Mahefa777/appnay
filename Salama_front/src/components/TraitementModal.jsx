@@ -13,18 +13,15 @@ const MEDICAMENTS_SUGGESTIONS = [
   'Charbon actif cp', 'Cipro inj', 'Cipro cp'
 ];
 
-// Ligne vide avec nbDates = 3 par défaut
+// Ligne vide avec 3 dates par défaut — sans limite
 const newLigneVide = () => ({
   medicament: '',
   type: '',
   date_1: '', dose_1: '',
   date_2: '', dose_2: '',
   date_3: '', dose_3: '',
-  date_4: '', dose_4: '',
-  date_5: '', dose_5: '',
   notes: '',
-  // Nombre de colonnes de dates affichées pour cette ligne (3 par défaut, max 5)
-  _nbDates: 3,
+  _nbDates: 3, // croît dynamiquement sans limite
 });
 
 const initialFormData = {
@@ -38,11 +35,13 @@ const cleanDate = (val) => {
   return val.includes('T') ? val.split('T')[0] : val.split(' ')[0];
 };
 
-// Calculer combien de dates sont remplies pour une ligne
+// Calculer combien de dates sont remplies pour une ligne (sans limite)
 const getNbDatesRemplies = (ligne) => {
-  let max = 3; // minimum 3
-  for (let i = 4; i <= 5; i++) {
-    if (ligne[`date_${i}`] || ligne[`dose_${i}`]) max = i;
+  let max = 3;
+  let i = 4;
+  while (ligne[`date_${i}`] || ligne[`dose_${i}`]) {
+    max = i;
+    i++;
   }
   return max;
 };
@@ -112,20 +111,48 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
     if (lignes.length > 1) setLignes(prev => prev.filter((_, i) => i !== index));
   };
 
-  // Ajouter une date supplémentaire à une ligne spécifique (max 5)
+  // Ajouter une date à une ligne — sans limite
   const addDateToLigne = (index) => {
     setLignes(prev => prev.map((ligne, i) => {
       if (i !== index) return ligne;
       const next = ligne._nbDates + 1;
-      if (next > 5) return ligne; // déjà au max
-      return { ...ligne, _nbDates: next };
+      // Auto-incrémenter la date : prendre la dernière date saisie + 1 jour
+      const lastDate = ligne[`date_${ligne._nbDates}`];
+      let nextDate = '';
+      if (lastDate) {
+        const d = new Date(lastDate);
+        d.setDate(d.getDate() + 1);
+        nextDate = d.toISOString().split('T')[0];
+      }
+      return { ...ligne, _nbDates: next, [`date_${next}`]: nextDate, [`dose_${next}`]: '' };
     }));
   };
 
   const handleLigneChange = (index, field, value) => {
-    setLignes(prev => prev.map((ligne, i) =>
-      i === index ? { ...ligne, [field]: value } : ligne
-    ));
+    setLignes(prev =>
+      prev.map((ligne, i) => {
+        if (i !== index) return ligne;
+
+        const updated = { ...ligne, [field]: value };
+
+        // Si on modifie une date
+        if (field.startsWith('date_')) {
+          const currentIndex = parseInt(field.split('_')[1]);
+
+          // Auto-incrémenter toutes les dates suivantes
+          if (value) {
+            for (let n = currentIndex + 1; n <= ligne._nbDates; n++) {
+              const d = new Date(value);
+              d.setDate(d.getDate() + (n - currentIndex));
+
+              updated[`date_${n}`] = d.toISOString().split('T')[0];
+            }
+          }
+        }
+
+        return updated;
+      })
+    );
   };
 
   const selectMedicamentSuggestion = (index, medicament) => {
@@ -160,16 +187,19 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         fc:          formData.fc.trim()          || null,
         traitements: lignes
           .filter(l => l.medicament.trim() !== '')
-          .map(l => ({
-            medicament: l.medicament.trim(),
-            type:  l.type?.trim()  || null,
-            date_1: l.date_1 || null, dose_1: l.dose_1?.trim() || null,
-            date_2: l.date_2 || null, dose_2: l.dose_2?.trim() || null,
-            date_3: l.date_3 || null, dose_3: l.dose_3?.trim() || null,
-            date_4: l.date_4 || null, dose_4: l.dose_4?.trim() || null,
-            date_5: l.date_5 || null, dose_5: l.dose_5?.trim() || null,
-            notes:  l.notes?.trim()  || null,
-          })),
+          .map(l => {
+            const t = {
+              medicament: l.medicament.trim(),
+              type:  l.type?.trim()  || null,
+              notes: l.notes?.trim() || null,
+            };
+            // Envoyer toutes les dates dynamiquement (sans limite)
+            for (let n = 1; n <= l._nbDates; n++) {
+              t[`date_${n}`] = l[`date_${n}`] || null;
+              t[`dose_${n}`] = l[`dose_${n}`]?.trim() || null;
+            }
+            return t;
+          }),
       };
       const response = editingEntry
         ? await apiService.updateTraitement(editingEntry.id, payload)
@@ -406,18 +436,16 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
                       {/* Actions : + date et supprimer ligne */}
                       <td className="border-b border-gray-200 px-2 py-1 text-center align-middle">
                         <div className="flex items-center justify-center gap-1">
-                          {/* Bouton + date — visible si < 5 dates */}
-                          {ligne._nbDates < 5 && (
-                            <button
-                              type="button"
-                              onClick={() => addDateToLigne(index)}
-                              disabled={loading}
-                              title="Ajouter une date"
-                              className="p-1 text-teal-600 hover:text-teal-800 hover:bg-teal-50 rounded transition-colors"
-                            >
-                              <PlusCircle className="h-4 w-4" />
-                            </button>
-                          )}
+                          {/* Bouton + date — sans limite */}
+                          <button
+                            type="button"
+                            onClick={() => addDateToLigne(index)}
+                            disabled={loading}
+                            title="Ajouter une date (auto-incrémentée)"
+                            className="p-1 text-teal-600 hover:text-teal-800 hover:bg-teal-50 rounded transition-colors"
+                          >
+                            <PlusCircle className="h-4 w-4" />
+                          </button>
                           {/* Bouton supprimer ligne */}
                           <button
                             type="button"

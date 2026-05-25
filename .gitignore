@@ -1,6 +1,13 @@
-/_ARCHIVED_FILES
-deploy.sh
-/Salama_back
-DOCUMENTATION_PARTIE_3_FRONTEND.md
+# =========================
+# Dependencies
+# =========================
+node_modules/
+vendor/
 
-/node_modules
+# =========================
+# Personal / archived
+# =========================
+_ARCHIVED_FILES/
+deploy.sh
+DOCUMENTATION_PARTIE_3_FRONTEND.md
+SYNTHESE_FILTRES_TEMPS_REEL.md

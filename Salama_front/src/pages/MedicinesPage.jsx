@@ -79,6 +79,12 @@ export default function MedicinesPage() {
     return val.includes('T') ? val.split('T')[0] : val.split(' ')[0];
   };
 
+  // Formatage des montants
+  const formatNumber = (value) => {
+    if (value === null || value === undefined || value === '') return '0';
+    return Number(value).toLocaleString('fr-FR');
+  };
+
   const handleEdit = (medicine) => {
     setEditingMedicine(medicine);
     setFormData({
@@ -228,7 +234,7 @@ export default function MedicinesPage() {
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+              <p className="text-2xl font-bold text-gray-900">{formatNumber(stats.total)}</p>
               <Package className="h-8 w-8 text-blue-600" />
             </div>
           </CardContent>
@@ -241,7 +247,7 @@ export default function MedicinesPage() {
           <CardContent>
             <div className="flex items-center justify-between">
               <p className={`text-2xl font-bold ${stats.stock_bas > 0 ? 'text-red-600' : 'text-gray-900'}`}>
-                {stats.stock_bas}
+                {formatNumber(stats.stock_bas)}
               </p>
               <AlertTriangle className={`h-8 w-8 ${stats.stock_bas > 0 ? 'text-orange-600' : 'text-gray-400'}`} />
             </div>
@@ -254,7 +260,7 @@ export default function MedicinesPage() {
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.expires}</p>
+              <p className="text-2xl font-bold text-gray-900">{formatNumber(stats.expires)}</p>
               <XCircle className="h-8 w-8 text-red-600" />
             </div>
           </CardContent>
@@ -266,7 +272,7 @@ export default function MedicinesPage() {
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.expire_bientot}</p>
+              <p className="text-2xl font-bold text-gray-900">{formatNumber(stats.expire_bientot)}</p>
               <Clock className="h-8 w-8 text-yellow-600" />
             </div>
           </CardContent>
@@ -331,7 +337,7 @@ export default function MedicinesPage() {
                   {data.map((medicine) => (
                     <tr key={medicine.id} className="border-b hover:bg-gray-50">
                       <td className="py-3 px-4 font-medium">{medicine.nom}</td>
-                      <td className="py-3 px-4">{medicine.prix?.toLocaleString() || 0}</td>
+                      <td className="py-3 px-4">{formatNumber(medicine.prix)}</td>
                       <td className="py-3 px-4">{getStockBadge(medicine)}</td>
                       <td className="py-3 px-4">{medicine.seuil_alerte}</td>
                       <td className="py-3 px-4">{getExpirationBadge(medicine)}</td>
@@ -470,7 +476,7 @@ export default function MedicinesPage() {
               <div className="space-y-2">
                 <div className="flex justify-between">
                   <span className="text-gray-600">Prix :</span>
-                  <span className="font-medium">{viewingMedicine.prix?.toLocaleString() || 0} Ar</span>
+                  <span className="font-medium">{formatNumber(viewingMedicine.prix)} Ar Ar</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Quantité :</span>

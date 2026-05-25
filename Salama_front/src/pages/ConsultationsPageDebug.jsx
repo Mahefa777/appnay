@@ -153,6 +153,13 @@ export default function ConsultationsPageDebug() {
     });
   }, []);
 
+  const formatPhoneMG = (phone) => {
+    if (!phone) return 'N/A';
+
+    const clean = phone.toString().replace(/\D/g, '');
+
+    return clean.replace(/(\d{3})(\d{2})(\d{3})(\d{2})/, '$1 $2 $3 $4');
+  };
 
   return (
     <div className="p-6 space-y-6">
@@ -349,7 +356,7 @@ export default function ConsultationsPageDebug() {
                                  'Patient inconnu'}
                             </div>
                             <div className="text-sm text-gray-500">
-                              {consultation.telephone || consultation.patient?.telephone || 'N/A'}
+                              {formatPhoneMG(consultation.telephone || consultation.patient?.telephone)}
                             </div>
                           </div>
                         </div>
@@ -424,7 +431,7 @@ export default function ConsultationsPageDebug() {
 
       {/* Modal de confirmation de suppression */}
       {deleteConfirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">

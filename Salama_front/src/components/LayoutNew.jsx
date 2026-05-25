@@ -67,12 +67,12 @@ const navigation = [
     icon: Pill,
     permission: 'traitements.view',
   },
-  {
-    name: 'Pharmacies',
-    href: '/pharmacies',
-    icon: Building2,
-    permission: 'medicaments.view',
-  },
+  // {
+  //   name: 'Pharmacies',
+  //   href: '/pharmacies',
+  //   icon: Building2,
+  //   permission: 'medicaments.view',
+  // },
   {
     name: 'Médicaments',
     href: '/medicaments',
