@@ -710,6 +710,15 @@ class ApiService {
     }
   }
 
+  async createEtablissement(data) {
+    try {
+      const response = await apiClient.post('/etablissement/create', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   async verifyEtablissementToken(token) {
     try {
       const response = await apiClient.get('/etablissement/verify-token', {

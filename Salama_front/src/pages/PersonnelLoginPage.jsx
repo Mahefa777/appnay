@@ -40,7 +40,7 @@ export default function PersonnelLoginPage() {
       <div className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold text-gray-900">
-            {etablissement?.nom || 'Centre Médical'}
+            Établissement: <b>{etablissement ? etablissement.nom : 'Chargement...'}</b>
           </h1>
           <p className="text-gray-500 mt-1">Connexion personnel</p>
         </div>

@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { EtablissementProvider, useEtablissement } from './contexts/EtablissementContext.jsx';
 import { PersonnelProvider, usePersonnel } from './contexts/PersonnelContext.jsx';
 import { PatientTransferProvider } from './contexts/PatientTransferContext.jsx';
@@ -9,6 +10,7 @@ import LayoutNew from './components/LayoutNew';
 import EtablissementLoginPage from './pages/EtablissementLoginPage.jsx';
 import PersonnelLoginPage from './pages/PersonnelLoginPage.jsx';
 import PersonnelRegisterPage from './pages/PersonnelRegisterPage.jsx';
+import SuperadminEtablissementCreatePage from './pages/SuperadminEtablissementCreatePage.jsx';
 
 // Pages existantes
 import DashboardPageWorking from './pages/DashboardPageWorking';
@@ -116,11 +118,68 @@ function PersonnelGuard() {
 
 function AppRouter() {
   const { isAuthenticated: etablissementAuth } = useEtablissement();
-  const { isAuthenticated: personnelAuth } = usePersonnel();
+  const { isAuthenticated: personnelAuth, personnel } = usePersonnel();
+  const navigate = useNavigate();
+  const [secretRouteEnabled, setSecretRouteEnabled] = useState(false);
+
+  useEffect(() => {
+    let awaitingA = false;
+    let timer = null;
+
+    const handleKeyDown = (event) => {
+      const key = event.key;
+
+      // Step 1: detect Ctrl+Tab
+      if (event.ctrlKey && key === 'Tab') {
+        awaitingA = true;
+        // prevent browser tab switch when possible
+        try { event.preventDefault(); } catch (e) {}
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { awaitingA = false; }, 1500);
+        return;
+      }
+
+      // Step 2: if we are awaiting 'a' and the user presses 'a', activate
+      if (awaitingA && key && key.toLowerCase() === 'a') {
+        awaitingA = false;
+        window.clearTimeout(timer);
+        setSecretRouteEnabled(true);
+
+        if (personnel && ['admin', 'gerant', 'superadmin'].includes(personnel.poste)) {
+          // build a small prefill object with available personnel info
+          const prefill = {
+            nom: personnel.nom || personnel.name || personnel.fullname || '',
+            email: personnel.email || '',
+            personnel_id: personnel.id || personnel.personnel_id || null,
+          };
+
+          // navigate and pass the prefill data in navigation state
+          navigate('/tritor52', { state: { prefill } });
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.clearTimeout(timer);
+    };
+  }, [navigate, personnel]);
+
+  const personnelPrefill = personnel ? {
+    nom: personnel.nom || personnel.name || personnel.fullname || '',
+    email: personnel.email || '',
+    personnel_id: personnel.id || personnel.personnel_id || null,
+  } : null;
 
   return (
-    <BrowserRouter>
       <Routes>
+
+        {/* Hidden creation page accessible without établissement login */}
+        <Route
+          path="/tritor52"
+          element={<SuperadminEtablissementCreatePage enabled={secretRouteEnabled} prefill={personnelPrefill} />}
+        />
 
         {/* Login personnel */}
         <Route
@@ -238,6 +297,12 @@ function AppRouter() {
                 element={<UsersPage />}
               />
 
+              {/* Hidden creation page accessible without établissement login */}
+              <Route
+                path="/tritor52"
+                element={<SuperadminEtablissementCreatePage enabled={secretRouteEnabled} />}
+              />
+
               <Route
                 path="/"
                 element={<Navigate to="/dashboard" replace />}
@@ -248,7 +313,6 @@ function AppRouter() {
         </Route>
 
       </Routes>
-    </BrowserRouter>
   );
 }
 
@@ -261,8 +325,10 @@ export default function App() {
     <PatientTransferProvider>
       <EtablissementProvider>
       <PersonnelProvider>
-        <Toaster position="top-right" />
-        <AppRouter />
+        <BrowserRouter>
+          <Toaster position="top-right" />
+          <AppRouter />
+        </BrowserRouter>
       </PersonnelProvider>
     </EtablissementProvider>
     </PatientTransferProvider>

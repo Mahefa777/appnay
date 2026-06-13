@@ -25,6 +25,7 @@ import { Select, SelectOption } from '../components/ui/Select.jsx';
 import { Modal, ModalBody, ModalFooter, ModalHeader, ConfirmModal } from '../components/ui/Modal.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { useAuth } from '../contexts/AuthContext';
+import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { usePermissions } from '../hooks/usePermissions.jsx';
 import apiService from '../services/apiService';
 import { toast } from 'sonner';
@@ -32,6 +33,8 @@ import { formatCurrency, formatDate, formatTime } from '../lib/utils';
 
 export default function ConsultationsPage() {
   const { user } = useAuth();
+  const { etablissement } = useEtablissement();
+  const etablissementId = (etablissement && etablissement.id) || (localStorage.getItem('etablissement_data') ? JSON.parse(localStorage.getItem('etablissement_data')).id : null);
   const { canAccessConsultations, canCreateConsultations, canEditConsultations, canDeleteConsultations } = usePermissions();
   
   // États
@@ -61,6 +64,7 @@ export default function ConsultationsPage() {
     diagnostic: '',
     traitement: '',
     observations: '',
+    equipe_garde: user?.nom_complet || '',
     montant: '',
     statut_paiement: 'non_paye',
     medecin_id: user?.id || ''
@@ -139,6 +143,7 @@ export default function ConsultationsPage() {
       diagnostic: '',
       traitement: '',
       observations: '',
+      equipe_garde: user?.nom_complet || '',
       montant: '',
       statut_paiement: 'non_paye',
       medecin_id: user?.id || ''
@@ -155,7 +160,12 @@ export default function ConsultationsPage() {
       heure: formData.heure_consultation,
       observations: `Motif: ${formData.motif}\nType: ${formData.type_consultation}\nSymptômes: ${formData.symptomes}\nDiagnostic: ${formData.diagnostic}\nNotes: ${formData.observations}`,
       prescription: formData.traitement || 'Aucune prescription',
-      equipe_garde: user?.nom_complet || 'Médecin',
+      equipe_garde: (formData.equipe_garde || user?.nom_complet || 'Médecin')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .join(', '),
+        etablissement_id: etablissementId,
       actif: 1
     };
     
@@ -185,7 +195,12 @@ export default function ConsultationsPage() {
       heure: formData.heure_consultation,
       observations: `Motif: ${formData.motif}\nType: ${formData.type_consultation}\nSymptômes: ${formData.symptomes}\nDiagnostic: ${formData.diagnostic}\nNotes: ${formData.observations}`,
       prescription: formData.traitement || 'Aucune prescription',
-      equipe_garde: user?.nom_complet || 'Médecin',
+      equipe_garde: (formData.equipe_garde || user?.nom_complet || 'Médecin')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .join(', '),
+      etablissement_id: etablissementId,
       actif: 1
     };
     
@@ -573,6 +588,17 @@ export default function ConsultationsPage() {
                   className="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-teal-500 focus:border-transparent"
                   placeholder="Observations supplémentaires..."
                 />
+              </div>
+              <div>
+                <Label htmlFor="equipe_garde">Équipe de garde</Label>
+                <Input
+                  id="equipe_garde"
+                  name="equipe_garde"
+                  value={formData.equipe_garde}
+                  onChange={handleInputChange}
+                  placeholder="Ex: Dr A, Dr B (séparez par des virgules)"
+                />
+                <p className="text-xs text-gray-500 mt-1">Séparez les membres par des virgules</p>
               </div>
               <div>
                 <Label htmlFor="montant">Montant (Ar)</Label>

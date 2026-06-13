@@ -22,6 +22,7 @@ import { Label } from './ui/Label.jsx';
 import { Badge } from './ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { apiService } from '../services/apiService.js';
 import { toast } from 'sonner';
@@ -71,7 +72,7 @@ const initialNewPatientData = {
   observations: ''
 };
 
-const buildInitialFormData = (userId) => ({
+const buildInitialFormData = (userId, userName) => ({
   patient_id: '',
   date_consultation: new Date().toISOString().split('T')[0],
   heure_consultation: new Date().toTimeString().slice(0, 5),
@@ -79,7 +80,7 @@ const buildInitialFormData = (userId) => ({
   autre_motif: '',
   type_consultation: 'consultation_generale',
   statut: 'consultation_generale',
-  equipe_garde: '',
+  equipe_garde: userName || '',
   hdm: '',
   cat: '',
   tension: '',
@@ -98,19 +99,21 @@ const buildInitialFormData = (userId) => ({
 
 export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, editingConsultation }) {
   const { personnel } = usePersonnel();
+  const { etablissement } = useEtablissement();
+  const etablissementId = (etablissement && etablissement.id) || (localStorage.getItem('etablissement_data') ? JSON.parse(localStorage.getItem('etablissement_data')).id : null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
-  const [formData, setFormData] = useState(() => buildInitialFormData(personnel?.id));
+  const [formData, setFormData] = useState(() => buildInitialFormData(personnel?.id, personnel?.nom_complet));
 
   // FIX 1: useRef to track if editingConsultation has already been applied,
   // avoiding an infinite loop caused by formData being in the dependency array.
   const editingAppliedRef = useRef(null);
 
   const resetForm = useCallback(() => {
-    setFormData(buildInitialFormData(personnel?.id));
+    setFormData(buildInitialFormData(personnel?.id, personnel?.nom_complet));
     setErrors({});
     editingAppliedRef.current = null;
-  }, [personnel?.id]);
+  }, [personnel?.id, personnel?.nom_complet]);
 
   // FIX 2: Removed formData from the dependency array; used editingAppliedRef
   // to guarantee the effect only runs once per distinct editingConsultation object.
@@ -226,7 +229,12 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
         autre_motif: formData.autre_motif,
         type_consultation: formData.type_consultation,
         statut: formData.statut || 'consultation_generale',
-        equipe_garde: formData.equipe_garde,
+        equipe_garde: (formData.equipe_garde || personnel?.nom_complet || '')
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean)
+          .join(', '),
+        etablissement_id: etablissementId,
         hdm: formData.hdm,
         cat: formData.cat,
         consultation_fee: formData.montant ? Number(formData.montant) : null,
@@ -728,19 +736,15 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                     <Label htmlFor="equipe_garde" className="text-sm font-medium text-gray-700">
                       Équipe de garde
                     </Label>
-                    <Autocomplete
-                      value={formData.equipe_garde ? { name: formData.equipe_garde } : null}
-                      onChange={(selected) => handleInputChange('equipe_garde', selected ? selected.name : '')}
-                      onSearch={async (query) => {
-                        const result = await apiService.searchStaff(query);
-                        return result;
-                      }}
-                      placeholder="Rechercher un personnel..."
-                      disabled={loading}
-                      displayField="name"
-                      valueField="id"
+                    <Input
+                      id="equipe_garde"
+                      value={formData.equipe_garde || ''}
+                      onChange={(e) => handleInputChange('equipe_garde', e.target.value)}
+                      placeholder="Chercher ou taper plusieurs noms, séparés par des virgules"
                       className="mt-1"
+                      disabled={loading}
                     />
+                    <p className="text-xs text-gray-500 mt-1">Séparez les membres par des virgules</p>
                   </div>
 
                   <div>
