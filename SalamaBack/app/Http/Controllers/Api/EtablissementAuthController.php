@@ -1,0 +1,94 @@
+<?php
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Etablissement;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+class EtablissementAuthController extends Controller
+{
+    public function login(Request $request)
+    {
+        try {
+            $request->validate([
+                'email'    => 'required|email',
+                'password' => 'required|string',
+            ]);
+
+            $etablissement = Etablissement::where('email', $request->email)->first();
+
+            if (!$etablissement) {
+                return response()->json(['success' => false, 'message' => 'Email introuvable'], 401);
+            }
+
+            if (!Hash::check($request->password, $etablissement->password)) {
+                return response()->json(['success' => false, 'message' => 'Mot de passe incorrect'], 401);
+            }
+
+            if (!$etablissement->is_active) {
+                return response()->json(['success' => false, 'message' => 'Accès désactivé'], 403);
+            }
+
+            // Générer token simple sans Sanctum
+            if (!$etablissement->token_permanent) {
+                $token = bin2hex(random_bytes(40));
+                $etablissement->update([
+                    'token_permanent' => $token,
+                    'premier_acces'   => true,
+                ]);
+            } else {
+                $token = $etablissement->token_permanent;
+                if (!$etablissement->premier_acces) {
+                    $etablissement->update(['premier_acces' => true]);
+                }
+            }
+
+            return response()->json([
+                'success'       => true,
+                'token'         => $token,
+                'etablissement' => [
+                    'id'    => $etablissement->id,
+                    'nom'   => $etablissement->nom,
+                    'email' => $etablissement->email,
+                    'ville' => $etablissement->ville,
+                ],
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()  // Affiche l'erreur exacte
+            ], 500);
+        }
+    }
+
+    public function verifyToken(Request $request)
+    {
+        $token = $request->bearerToken()
+            ?? $request->header('X-Etablissement-Token')
+            ?? $request->get('token');
+
+        if (!$token) {
+            return response()->json(['success' => false, 'message' => 'Token manquant'], 401);
+        }
+
+        $etablissement = Etablissement::where('token_permanent', $token)
+            ->where('is_active', true)
+            ->first();
+
+        if (!$etablissement) {
+            return response()->json(['success' => false, 'message' => 'Token invalide'], 401);
+        }
+
+        return response()->json([
+            'success'       => true,
+            'etablissement' => [
+                'id'    => $etablissement->id,
+                'nom'   => $etablissement->nom,
+                'email' => $etablissement->email,
+                'ville' => $etablissement->ville,
+            ]
+        ]);
+    }
+}

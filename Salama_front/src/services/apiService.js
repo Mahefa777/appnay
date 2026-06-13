@@ -17,10 +17,16 @@ class ApiService {
 
   // Gestion de la réponse générique
   handleResponse(response) {
+    const data = response.data;
+    // Pour les endpoints qui retournent success directement (comme etablissement login)
+    if (data.success !== undefined) {
+      return data;
+    }
+    // Pour les endpoints qui encapsulent dans data
     return {
       success: true,
-      data: response.data.data || response.data, // Garder response.data pour la pagination
-      message: response.data.message
+      data: data.data || data,
+      message: data.message
     };
   }
 
@@ -687,6 +693,57 @@ class ApiService {
   async getStatistiquesMedicines() {
     try {
       const response = await apiClient.get('/medicines/statistiques');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ===== ETABLISSEMENT AUTH =====
+
+  async loginEtablissement(data) {
+    try {
+      const response = await apiClient.post('/etablissement/login', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async verifyEtablissementToken(token) {
+    try {
+      const response = await apiClient.get('/etablissement/verify-token', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ===== PERSONNEL AUTH =====
+
+  async registerPersonnel(data) {
+    try {
+      const response = await apiClient.post('/personnel/register', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async loginPersonnel(data) {
+    try {
+      const response = await apiClient.post('/personnel/login', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async logoutPersonnel() {
+    try {
+      const response = await apiClient.post('/personnel/logout');
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);

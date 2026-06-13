@@ -236,7 +236,7 @@ class AuthService {
     if (!user) return false;
     
     // Les admins ont toutes les permissions
-    if (user.role === 'admin') return true;
+    if (personnel.role === 'admin') return true;
     
     // Vérifier les permissions de l'utilisateur
     const permissions = user.permissions || [];

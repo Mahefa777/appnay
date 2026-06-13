@@ -33,7 +33,7 @@ export default function SecurityPage() {
   const filteredUsers = employees.filter(user => 
     user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.role.toLowerCase().includes(searchTerm.toLowerCase())
+    personnel.role.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleAddUser = () => {
@@ -244,7 +244,7 @@ export default function SecurityPage() {
                       <CardTitle className="text-lg">{user.name}</CardTitle>
                       <div className="flex gap-4 text-sm text-gray-500 mt-1">
                         <span>{user.email}</span>
-                        {getRoleBadge(user.role)}
+                        {getRoleBadge(personnel.role)}
                       </div>
                     </div>
                   </div>
@@ -264,11 +264,11 @@ export default function SecurityPage() {
                       {Object.entries(permissionLabels).map(([key, label]) => (
                         <div key={key} className="flex items-center gap-2 text-sm">
                           <div className={`w-2 h-2 rounded-full ${
-                            user.role === 'admin' || user.permissions?.[key] 
+                            personnel.role === 'admin' || user.permissions?.[key] 
                               ? 'bg-green-500' 
                               : 'bg-gray-300'
                           }`} />
-                          <span className={user.role === 'admin' || user.permissions?.[key] ? 'text-gray-700' : 'text-gray-400'}>
+                          <span className={personnel.role === 'admin' || user.permissions?.[key] ? 'text-gray-700' : 'text-gray-400'}>
                             {label}
                           </span>
                         </div>

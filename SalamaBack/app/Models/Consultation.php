@@ -74,6 +74,7 @@ class Consultation extends Model
         'cat',
         'consultation_fee', // montant
         'payment_status', // statut_paiement
+        'statut', // statut consultation
         // Nouveaux champs médicaux
         'glycemie',
         'tdr',
@@ -266,6 +267,7 @@ class Consultation extends Model
             'cat' => 'nullable|string|max:1000',
             'consultation_fee' => 'nullable|numeric|min:0',
             'payment_status' => 'nullable|in:paye,pending,impaye',
+            'statut' => 'nullable|in:consultation_generale,hospitalise,traitement_continue,echographie,analyses,planification_familiale,consultation_prenatale',
             
             // Champs patient (maintenant requis pour les consultations)
             'nom' => 'required|string|max:255',

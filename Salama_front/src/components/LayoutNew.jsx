@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { 
   LayoutDashboard, 
   Users, 
@@ -26,7 +27,7 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
-import { useAuth } from '../contexts/AuthContext';
+// import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions.jsx';
 import { toast } from 'sonner';
 
@@ -113,7 +114,7 @@ const navigation = [
 
 export default function LayoutNew() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user, logout, isAdmin } = useAuth();
+  const { personnel, logout } = usePersonnel();
   const { 
     canAccessConsultations, 
     canAccessPatients, 
@@ -121,7 +122,8 @@ export default function LayoutNew() {
     canAccessTraitements, 
     canAccessMedicaments, 
     canAccessRDV, 
-    canAccessUsers 
+    canAccessPesonnels,
+    isAdmin
   } = usePermissions();
   const location = useLocation();
   const navigate = useNavigate();
@@ -145,7 +147,7 @@ export default function LayoutNew() {
     if (item.permission === 'traitements.view') return canAccessTraitements();
     if (item.permission === 'medicaments.view') return canAccessMedicaments();
     if (item.permission === 'rdv.view') return canAccessRDV();
-    if (item.permission === 'admin') return canAccessUsers();
+    if (item.permission === 'personnels.view') return canAccessPesonnels();
     return true;
   });
 
@@ -216,16 +218,16 @@ export default function LayoutNew() {
             <div className="flex-shrink-0">
               <div className="h-8 w-8 rounded-full bg-teal-100 flex items-center justify-center">
                 <span className="text-sm font-medium text-teal-700">
-                  {user?.nom?.charAt(0)?.toUpperCase() || 'U'}
+                  {personnel?.nom_complet?.charAt(0)?.toUpperCase() || 'U'}
                 </span>
               </div>
             </div>
             <div className="ml-3">
               <p className="text-sm font-medium text-gray-900">
-                {user?.nom_complet || 'Utilisateur'}
+                {personnel?.nom_complet || 'Utilisateur'}
               </p>
               <p className="text-xs text-gray-500">
-                {user?.role_libelle || 'Rôle'}
+                {personnel?.poste || 'Rôle'}
               </p>
             </div>
           </div>

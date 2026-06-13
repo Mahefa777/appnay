@@ -64,7 +64,7 @@ const getRdvStatusColor = (status) => {
   }
 };
 
-export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingRegistre }) {
+export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingRegistre, defaultValues }) {
   const [formData, setFormData] = useState(initialFormData);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -82,12 +82,20 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
           ddr_pourcent: editingRegistre.ddr_pourcent || '',
           rdv: editingRegistre.rdv || '',
         });
+      } else if (defaultValues) {
+        setFormData(prev => ({
+          ...prev,
+          date_registre: defaultValues.date_registre || new Date().toISOString().split('T')[0],
+          nom_et_prenom: defaultValues.nom_et_prenom || '',
+          age:           defaultValues.age           || '',
+          add_tel_prof:  defaultValues.add_tel_prof  || '',
+        }));
       } else {
         setFormData(initialFormData);
       }
       setErrors({});
     }
-  }, [isOpen, editingRegistre]);
+  }, [isOpen, editingRegistre, defaultValues]);
 
   // Gérer les changements dans le formulaire
   const handleInputChange = (field, value) => {

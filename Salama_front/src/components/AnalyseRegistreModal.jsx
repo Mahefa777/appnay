@@ -39,6 +39,7 @@ export default function AnalyseRegistreModal({
   onClose,
   onSuccess,
   editingAnalyse = null,
+  defaultValues = null,
 }) {
   const [formData, setFormData] = useState(initialFormData);
   const [loading, setLoading] = useState(false);
@@ -66,10 +67,19 @@ export default function AnalyseRegistreModal({
           nom_examen: e.nom_examen || '',
         })) || [],
       });
+    } else if (defaultValues) {
+      setFormData({
+        ...initialFormData,
+        nom: defaultValues.nom || '',
+        prenom: defaultValues.prenom || '',
+        age: defaultValues.age || '',
+        telephone: defaultValues.telephone || '',
+        adresse: defaultValues.adresse || '',
+      });
     } else {
       setFormData(initialFormData);
     }
-  }, [isOpen, editingAnalyse]);
+  }, [isOpen, editingAnalyse, defaultValues]);
 
   // ── Mise à jour d'un champ ───────────────────────────────────────────────────
   const handleChange = (field, value) => {

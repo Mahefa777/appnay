@@ -47,6 +47,7 @@ export default function RegistreCpnEchoModal({
   onSuccess,
   editingEntry = null,
   defaultTab = 'cpn',
+  defaultValues = null,
 }) {
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [formData, setFormData] = useState(initialCpn);
@@ -101,10 +102,21 @@ export default function RegistreCpnEchoModal({
           compte_rendu:      editingEntry.compte_rendu      || '',
         });
       }
+    } else if (defaultValues) {
+      setFormData({
+        ...initialCpn,
+        date_registre: new Date().toISOString().split('T')[0],
+        nom:        defaultValues.nom        || '',
+        prenom:     defaultValues.prenom     || '',
+        age:        defaultValues.age        || '',
+        telephone:  defaultValues.telephone  || '',
+        adresse:    defaultValues.adresse    || '',
+        profession: defaultValues.profession || '',
+      });
     } else {
       setFormData(activeTab === 'cpn' ? initialCpn : initialEcho);
     }
-  }, [isOpen, editingEntry, activeTab]);
+  }, [isOpen, editingEntry, activeTab, defaultValues]);
 
   // ── Changement d'onglet ─────────────────────────────────────────────────────
   const handleTabChange = (tab) => {

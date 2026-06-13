@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Plus, 
   Edit, 
@@ -25,13 +26,16 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';
 import ConsultationDetailsModal from '../components/ConsultationDetailsModal.jsx';
-import { useAuth } from '../contexts/AuthContext.jsx';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { useSimpleConsultationsDebug } from '../hooks/useSimpleConsultationsDebug.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
 import { getStatusLabel, getStatusColor, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
 
 export default function ConsultationsPageDebug() {
-  const { user } = useAuth();
+  const { personnel } = usePersonnel();
+  const navigate = useNavigate();
+  const { setTransfer } = usePatientTransfer();
   
   // Hook pour la gestion des consultations
   const {
@@ -101,11 +105,48 @@ export default function ConsultationsPageDebug() {
     }
   }, [consultationToDelete, deleteConsultation]);
 
-  const handleModalSuccess = useCallback(() => {
+  const handleConsultationSuccess = useCallback((responseData) => {
+    // responseData contient : { data: consultation, statut, patient }
     setIsModalOpen(false);
     setEditingConsultation(null);
-    refetch();
-  }, [refetch]);
+
+    const statut  = responseData?.statut  || 'consultation_generale';
+    const patient = responseData?.patient || null;
+    const consultation = responseData?.data || null;
+
+    // Extraire les signes vitaux de la consultation
+    const signesVitaux = {
+      tension:     consultation?.tension     || '',
+      temperature: consultation?.temperature || '',
+      spo2:        consultation?.spo2        || '',
+      fc:          consultation?.fc          || '',
+      poids:       consultation?.poids       || '',
+      taille:      consultation?.taille      || '',
+    };
+
+    // Stocker les données de transfert
+    if (statut !== 'consultation_generale' && patient) {
+      setTransfer(statut, patient, signesVitaux, consultation?.id);
+    }
+
+    // Table de redirection selon le statut
+    const redirections = {
+      'consultation_generale':   null,                    // pas de redirection
+      'hospitalise':             '/traitements',
+      'traitement_continue':     '/traitements',
+      'echographie':             '/registre-cpn-echo-pf',
+      'consultation_prenatale':  '/registre-cpn-echo-pf',
+      'analyses':                '/analyses',
+      'planification_familiale': '/registre-pf',
+    };
+
+    const cible = redirections[statut];
+    if (cible) {
+      navigate(cible);
+    } else {
+      refetch(); // consultation_generale : juste recharger la liste
+    }
+  }, [navigate, setTransfer, refetch]);
 
   // Gestion des changements de filtres avec debouncing pour le temps réel
   const [debouncedFilters, setDebouncedFilters] = useState(filters);
@@ -425,7 +466,7 @@ export default function ConsultationsPageDebug() {
       <SimpleConsultationModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSuccess={handleModalSuccess}
+        onSuccess={handleConsultationSuccess}
         editingConsultation={editingConsultation}
       />
 

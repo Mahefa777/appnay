@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Plus, 
   Edit, 
@@ -24,15 +24,20 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import RegistreCpnEchoModal from '../components/RegistreCpnEchoModal.jsx';
 import RegistrePfModal from '../components/RegistrePfModal.jsx';
-import { useAuth } from '../contexts/AuthContext.jsx';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import apiService from '../services/apiService.js';
 import { formatDate } from '../lib/utils.js';
 
 export default function RegistreCpnEchoPfPage() {
-  const { user } = useAuth();
+  const { personnel } = usePersonnel();
+  const { transferData, clearTransfer } = usePatientTransfer();
+  const transferHandled = useRef(false);
   
   // États
   const [activeTab, setActiveTab] = useState('cpn'); // 'cpn' | 'echo' | 'pf'
+  const [defaultValues, setDefaultValues] = useState(null);
+  const [defaultTab, setDefaultTab] = useState('cpn');
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -127,6 +132,27 @@ export default function RegistreCpnEchoPfPage() {
     loadData();
     loadStats();
   }, [activeTab, loadData, loadStats]);
+
+  // Détecter les données de transfert au montage
+  useEffect(() => {
+    if (
+      !transferHandled.current &&
+      (transferData?.statut === 'echographie' || transferData?.statut === 'consultation_prenatale')
+    ) {
+      transferHandled.current = true;
+      setDefaultValues({
+        nom:         transferData.patient?.nom         || '',
+        prenom:      transferData.patient?.prenom      || '',
+        age:         transferData.patient?.age         || '',
+        adresse:     transferData.patient?.adresse     || '',
+        profession:  transferData.patient?.profession  || '',
+        telephone:   transferData.patient?.telephone   || '',
+      });
+      setDefaultTab(transferData.statut === 'echographie' ? 'echo' : 'cpn');
+      setIsModalOpen(true);
+      clearTransfer();
+    }
+  }, [transferData]);
 
   // Gérer le changement d'onglet
   const handleTabChange = (tab) => {
@@ -576,10 +602,12 @@ export default function RegistreCpnEchoPfPage() {
       {/* Modals */}
       <RegistreCpnEchoModal
         isOpen={isModalOpen}
-        onClose={() => { setIsModalOpen(false); setEditingEntry(null); }}
-        onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); loadData(); }}
+        onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
+        onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); loadData(); }}
         editingEntry={editingEntry}
-        defaultTab={activeTab === 'echo' ? 'echo' : 'cpn'}
+        defaultValues={defaultValues}
+        defaultTab={defaultTab}
+        mode={defaultTab}
       />
       {activeTab === 'pf' && (
         <RegistrePfModal

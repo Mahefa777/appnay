@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\MaterielController;
 use App\Http\Controllers\Api\AnalyseRegistreController;
 use App\Http\Controllers\Api\TraitementController;
 use App\Http\Controllers\Api\MedicineController;
+use App\Http\Controllers\Api\EtablissementAuthController;
+use App\Http\Controllers\Api\PersonnelAuthController;
 
 // API routes for medical center management
 
@@ -341,6 +343,19 @@ Route::prefix('inventory')->group(function () {
     Route::put('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'update']);
     Route::delete('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'destroy']);
 });
+
+// ── Auth Établissement (public — pas besoin d'être connecté) ──
+Route::post('/etablissement/login',        [EtablissementAuthController::class, 'login']);
+Route::get('/etablissement/verify-token',  [EtablissementAuthController::class, 'verifyToken']);
+
+// ── Créer un établissement (sécurisé par clé secrète) ──
+Route::post('/etablissement/create', [EtablissementAuthController::class, 'create'])
+     ->middleware('throttle:5,1'); // max 5 créations par minute
+
+// ── Auth Personnel ──
+Route::post('/personnel/register', [PersonnelAuthController::class, 'register']);
+Route::post('/personnel/login',    [PersonnelAuthController::class, 'login']);
+Route::post('/personnel/logout',   [PersonnelAuthController::class, 'logout']);
 
 // Authentication
 Route::prefix('auth')->group(function () {

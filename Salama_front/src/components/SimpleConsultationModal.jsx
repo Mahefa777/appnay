@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Label } from './ui/Label.jsx';
 import { Badge } from './ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
-import { useAuth } from '../contexts/AuthContext.jsx';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { apiService } from '../services/apiService.js';
 import { toast } from 'sonner';
@@ -78,6 +78,7 @@ const buildInitialFormData = (userId) => ({
   motif: '',  // Ajouter cette ligne
   autre_motif: '',
   type_consultation: 'consultation_generale',
+  statut: 'consultation_generale',
   equipe_garde: '',
   hdm: '',
   cat: '',
@@ -96,20 +97,20 @@ const buildInitialFormData = (userId) => ({
 });
 
 export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, editingConsultation }) {
-  const { user } = useAuth();
+  const { personnel } = usePersonnel();
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
-  const [formData, setFormData] = useState(() => buildInitialFormData(user?.id));
+  const [formData, setFormData] = useState(() => buildInitialFormData(personnel?.id));
 
   // FIX 1: useRef to track if editingConsultation has already been applied,
   // avoiding an infinite loop caused by formData being in the dependency array.
   const editingAppliedRef = useRef(null);
 
   const resetForm = useCallback(() => {
-    setFormData(buildInitialFormData(user?.id));
+    setFormData(buildInitialFormData(personnel?.id));
     setErrors({});
     editingAppliedRef.current = null;
-  }, [user?.id]);
+  }, [personnel?.id]);
 
   // FIX 2: Removed formData from the dependency array; used editingAppliedRef
   // to guarantee the effect only runs once per distinct editingConsultation object.
@@ -224,6 +225,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
         reason: formData.motif,
         autre_motif: formData.autre_motif,
         type_consultation: formData.type_consultation,
+        statut: formData.statut || 'consultation_generale',
         equipe_garde: formData.equipe_garde,
         hdm: formData.hdm,
         cat: formData.cat,
@@ -237,7 +239,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
         traitement_recu: formData.traitement_recu || null,
         
         // Champs automatiques
-        doctor_id: user?.id || 1,
+        doctor_id: personnel?.id || 1,
         consultation_date: formData.date_consultation || new Date().toISOString().split('T')[0],
         consultation_time: formData.heure_consultation
           ? `${formData.heure_consultation}:00`
@@ -260,7 +262,12 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
       }
 
       if (response?.success) {
-        onSuccess?.(response.data);
+        const responseData = {
+          statut:  response.data?.statut  || response.statut  || 'consultation_generale',
+          patient: response.data?.patient || response.patient || null,
+          data:    response.data?.data    || response.data    || null,
+        };
+        onSuccess?.(responseData);
         onClose();
         resetForm();
       } else {
@@ -277,7 +284,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
     } finally {
       setLoading(false);
     }
-  }, [formData, editingConsultation, onSuccess, onClose, resetForm, user?.id]);
+  }, [formData, editingConsultation, onSuccess, onClose, resetForm, personnel?.id]);
 
   const handleInputChange = useCallback((field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -696,6 +703,26 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                       )}
                     </div>
                   )}
+
+                  {/* Statut du patient */}
+                  <div>
+                    <Label htmlFor="statut">Statut du patient *</Label>
+                    <select
+                      id="statut"
+                      value={formData.statut}
+                      onChange={e => handleInputChange('statut', e.target.value)}
+                      disabled={loading}
+                      className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    >
+                      <option value="consultation_generale">Consultation générale</option>
+                      <option value="hospitalise">Hospitalisé</option>
+                      <option value="traitement_continue">Traitement continue</option>
+                      <option value="echographie">Échographie</option>
+                      <option value="analyses">Analyses</option>
+                      <option value="planification_familiale">Planification familiale</option>
+                      <option value="consultation_prenatale">Consultation prénatale (CPN)</option>
+                    </select>
+                  </div>
 
                   <div>
                     <Label htmlFor="equipe_garde" className="text-sm font-medium text-gray-700">

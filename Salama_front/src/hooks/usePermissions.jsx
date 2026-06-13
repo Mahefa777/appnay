@@ -1,125 +1,189 @@
-import { useAuth } from '../contexts/AuthContext';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 
 export function usePermissions() {
-  const { user, hasPermission, hasRole, isAdmin, isMedecin, isInfirmier, isSecretaire, isLaborantin } = useAuth();
+  const { personnel, hasPermission, hasRole, isAdmin, isMedecin, isInfirmier, isSecretaire, isLaborantin } = usePersonnel();
+
+  // Safe wrappers that handle null/undefined
+  const safeHasPermission = (permission) => {
+    if (!hasPermission || typeof hasPermission !== 'function') return false;
+    try {
+      return hasPermission(permission);
+    } catch {
+      return false;
+    }
+  };
+
+  const safeHasRole = (role) => {
+    if (!hasRole || typeof hasRole !== 'function') return false;
+    try {
+      return hasRole(role);
+    } catch {
+      return false;
+    }
+  };
+
+  const safeIsAdmin = () => {
+    if (!isAdmin || typeof isAdmin !== 'function') return false;
+    try {
+      return isAdmin();
+    } catch {
+      return false;
+    }
+  };
+
+  const safeIsMedecin = () => {
+    if (!isMedecin || typeof isMedecin !== 'function') return false;
+    try {
+      return isMedecin();
+    } catch {
+      return false;
+    }
+  };
+
+  const safeIsInfirmier = () => {
+    if (!isInfirmier || typeof isInfirmier !== 'function') return false;
+    try {
+      return isInfirmier();
+    } catch {
+      return false;
+    }
+  };
+
+  const safeIsSecretaire = () => {
+    if (!isSecretaire || typeof isSecretaire !== 'function') return false;
+    try {
+      return isSecretaire();
+    } catch {
+      return false;
+    }
+  };
+
+  const safeIsLaborantin = () => {
+    if (!isLaborantin || typeof isLaborantin !== 'function') return false;
+    try {
+      return isLaborantin();
+    } catch {
+      return false;
+    }
+  };
 
   // Permissions pour les consultations
   const canAccessConsultations = () => {
-    return hasPermission('consultations.view') || isAdmin() || isMedecin() || isInfirmier() || isSecretaire();
+    return safeHasPermission('consultations.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire();
   };
 
   const canCreateConsultations = () => {
-    return hasPermission('consultations.create') || isAdmin() || isMedecin();
+    return safeHasPermission('consultations.create') || safeIsAdmin() || safeIsMedecin();
   };
 
   const canEditConsultations = () => {
-    return hasPermission('consultations.edit') || isAdmin() || isMedecin();
+    return safeHasPermission('consultations.edit') || safeIsAdmin() || safeIsMedecin();
   };
 
   const canDeleteConsultations = () => {
-    return hasPermission('consultations.delete') || isAdmin();
+    return safeHasPermission('consultations.delete') || safeIsAdmin();
   };
 
   // Permissions pour les patients
   const canAccessPatients = () => {
-    return hasPermission('patients.view') || isAdmin() || isMedecin() || isInfirmier() || isSecretaire() || isLaborantin();
+    return safeHasPermission('patients.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire() || safeIsLaborantin();
   };
 
   const canCreatePatients = () => {
-    return hasPermission('patients.create') || isAdmin() || isSecretaire();
+    return safeHasPermission('patients.create') || safeIsAdmin() || safeIsSecretaire();
   };
 
   const canEditPatients = () => {
-    return hasPermission('patients.edit') || isAdmin() || isSecretaire();
+    return safeHasPermission('patients.edit') || safeIsAdmin() || safeIsSecretaire();
   };
 
   const canDeletePatients = () => {
-    return hasPermission('patients.delete') || isAdmin();
+    return safeHasPermission('patients.delete') || safeIsAdmin();
   };
 
   // Permissions pour les analyses
   const canAccessAnalyses = () => {
-    return hasPermission('analyses.view') || isAdmin() || isMedecin() || isInfirmier() || isSecretaire() || isLaborantin();
+    return safeHasPermission('analyses.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire() || safeIsLaborantin();
   };
 
   const canCreateAnalyses = () => {
-    return hasPermission('analyses.create') || isAdmin() || isMedecin() || isLaborantin();
+    return safeHasPermission('analyses.create') || safeIsAdmin() || safeIsMedecin() || safeIsLaborantin();
   };
 
   const canEditAnalyses = () => {
-    return hasPermission('analyses.edit') || isAdmin() || isMedecin() || isLaborantin();
+    return safeHasPermission('analyses.edit') || safeIsAdmin() || safeIsMedecin() || safeIsLaborantin();
   };
 
   const canDeleteAnalyses = () => {
-    return hasPermission('analyses.delete') || isAdmin();
+    return safeHasPermission('analyses.delete') || safeIsAdmin();
   };
 
   // Permissions pour les traitements
   const canAccessTraitements = () => {
-    return hasPermission('traitements.view') || isAdmin() || isMedecin() || isInfirmier() || isSecretaire();
+    return safeHasPermission('traitements.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire();
   };
 
   const canCreateTraitements = () => {
-    return hasPermission('traitements.create') || isAdmin() || isMedecin() || isInfirmier();
+    return safeHasPermission('traitements.create') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier();
   };
 
   const canEditTraitements = () => {
-    return hasPermission('traitements.edit') || isAdmin() || isMedecin() || isInfirmier();
+    return safeHasPermission('traitements.edit') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier();
   };
 
   const canDeleteTraitements = () => {
-    return hasPermission('traitements.delete') || isAdmin();
+    return safeHasPermission('traitements.delete') || safeIsAdmin();
   };
 
   // Permissions pour les médicaments
   const canAccessMedicaments = () => {
-    return hasPermission('medicaments.view') || isAdmin() || isMedecin() || isInfirmier() || isSecretaire() || isLaborantin();
+    return safeHasPermission('medicaments.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire() || safeIsLaborantin();
   };
 
   const canCreateMedicaments = () => {
-    return hasPermission('medicaments.create') || isAdmin() || isSecretaire();
+    return safeHasPermission('medicaments.create') || safeIsAdmin() || safeIsSecretaire();
   };
 
   const canEditMedicaments = () => {
-    return hasPermission('medicaments.edit') || isAdmin() || isSecretaire();
+    return safeHasPermission('medicaments.edit') || safeIsAdmin() || safeIsSecretaire();
   };
 
   const canDeleteMedicaments = () => {
-    return hasPermission('medicaments.delete') || isAdmin();
+    return safeHasPermission('medicaments.delete') || safeIsAdmin();
   };
 
   // Permissions pour les rendez-vous
   const canAccessRDV = () => {
-    return hasPermission('rdv.view') || isAdmin() || isMedecin() || isInfirmier() || isSecretaire();
+    return safeHasPermission('rdv.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire();
   };
 
   const canCreateRDV = () => {
-    return hasPermission('rdv.create') || isAdmin() || isMedecin() || isSecretaire();
+    return safeHasPermission('rdv.create') || safeIsAdmin() || safeIsMedecin() || safeIsSecretaire();
   };
 
   const canEditRDV = () => {
-    return hasPermission('rdv.edit') || isAdmin() || isMedecin() || isSecretaire();
+    return safeHasPermission('rdv.edit') || safeIsAdmin() || safeIsMedecin() || safeIsSecretaire();
   };
 
   const canDeleteRDV = () => {
-    return hasPermission('rdv.delete') || isAdmin();
+    return safeHasPermission('rdv.delete') || safeIsAdmin();
   };
 
   // Permissions pour les utilisateurs
-  const canAccessUsers = () => {
-    return hasPermission('users.view') || isAdmin();
+  const canAccessPesonnels = () => {
+    return safeHasPermission('personnels.view') || safeIsAdmin();
   };
 
-  const canCreateUsers = () => {
-    return hasPermission('users.create') || isAdmin();
+  const canCreatePesonnels = () => {
+    return safeHasPermission('personnels.create') || safeIsAdmin();
   };
 
-  const canEditUsers = () => {
-    return hasPermission('users.edit') || isAdmin();
+  const canEditPesonnels = () => {
+    return safeHasPermission('personnels.edit') || safeIsAdmin();
   };
 
-  const canDeleteUsers = () => {
-    return hasPermission('users.delete') || isAdmin();
+  const canDeletePesonnels = () => {
+    return safeHasPermission('personnels.delete') || safeIsAdmin();
   };
 
   return {
@@ -128,51 +192,51 @@ export function usePermissions() {
     canCreateConsultations,
     canEditConsultations,
     canDeleteConsultations,
-    
+
     // Patients
     canAccessPatients,
     canCreatePatients,
     canEditPatients,
     canDeletePatients,
-    
+
     // Analyses
     canAccessAnalyses,
     canCreateAnalyses,
     canEditAnalyses,
     canDeleteAnalyses,
-    
+
     // Traitements
     canAccessTraitements,
     canCreateTraitements,
     canEditTraitements,
     canDeleteTraitements,
-    
+
     // Médicaments
     canAccessMedicaments,
     canCreateMedicaments,
     canEditMedicaments,
     canDeleteMedicaments,
-    
+
     // Rendez-vous
     canAccessRDV,
     canCreateRDV,
     canEditRDV,
     canDeleteRDV,
-    
+
     // Utilisateurs
-    canAccessUsers,
-    canCreateUsers,
-    canEditUsers,
-    canDeleteUsers,
-    
+    canAccessPesonnels,
+    canCreatePesonnels,
+    canEditPesonnels,
+    canDeletePesonnels,
+
     // Rôles
-    isAdmin,
-    isMedecin,
-    isInfirmier,
-    isSecretaire,
-    isLaborantin,
-    
+    isAdmin: safeIsAdmin,
+    isMedecin: safeIsMedecin,
+    isInfirmier: safeIsInfirmier,
+    isSecretaire: safeIsSecretaire,
+    isLaborantin: safeIsLaborantin,
+
     // Utilisateur connecté
-    user
+    personnel
   };
 }

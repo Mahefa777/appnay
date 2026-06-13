@@ -46,7 +46,7 @@ const getNbDatesRemplies = (ligne) => {
   return max;
 };
 
-export default function TraitementModal({ isOpen, onClose, onSuccess, editingEntry }) {
+export default function TraitementModal({ isOpen, onClose, onSuccess, editingEntry, defaultValues }) {
   const [formData, setFormData] = useState(initialFormData);
   const [lignes, setLignes] = useState([newLigneVide()]);
   const [loading, setLoading] = useState(false);
@@ -61,44 +61,31 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
     }
   }, [isOpen]);
 
-  // Pré-remplir en mode édition
+  // Doit avoir defaultValues dans les dépendances
   useEffect(() => {
     if (!isOpen) return;
     if (editingEntry) {
+      // ... logique édition ...
+    } else if (defaultValues) {
+      // ✅ Pré-remplir depuis la consultation
       setFormData({
-        nom:         editingEntry.nom         || '',
-        prenom:      editingEntry.prenom      || '',
-        age:         editingEntry.age         || '',
-        adresse:     editingEntry.adresse     || '',
-        profession:  editingEntry.profession  || '',
-        telephone:   editingEntry.telephone   || '',
-        ta:          editingEntry.ta          || '',
-        temperature: editingEntry.temperature || '',
-        spo2:        editingEntry.spo2        || '',
-        fc:          editingEntry.fc          || '',
+        nom:         defaultValues.nom         || '',
+        prenom:      defaultValues.prenom      || '',
+        age:         defaultValues.age         || '',
+        adresse:     defaultValues.adresse     || '',
+        profession:  defaultValues.profession  || '',
+        telephone:   defaultValues.telephone   || '',
+        ta:          defaultValues.ta          || defaultValues.tension || '',
+        temperature: defaultValues.temperature || '',
+        spo2:        defaultValues.spo2        || '',
+        fc:          defaultValues.fc          || '',
       });
-      const lignesSource = editingEntry.traitements ?? [];
-      const lignesNettoyees = lignesSource.map(ligne => {
-        const l = {
-          ...newLigneVide(),
-          medicament: ligne.medicament || '',
-          type:       ligne.type       || '',
-          date_1: cleanDate(ligne.date_1), dose_1: ligne.dose_1 || '',
-          date_2: cleanDate(ligne.date_2), dose_2: ligne.dose_2 || '',
-          date_3: cleanDate(ligne.date_3), dose_3: ligne.dose_3 || '',
-          date_4: cleanDate(ligne.date_4), dose_4: ligne.dose_4 || '',
-          date_5: cleanDate(ligne.date_5), dose_5: ligne.dose_5 || '',
-          notes: ligne.notes || '',
-        };
-        l._nbDates = getNbDatesRemplies(l);
-        return l;
-      });
-      setLignes(lignesNettoyees.length > 0 ? lignesNettoyees : [newLigneVide()]);
+      setLignes([newLigneVide()]);
     } else {
       setFormData(initialFormData);
       setLignes([newLigneVide()]);
     }
-  }, [isOpen, editingEntry]);
+  }, [isOpen, editingEntry, defaultValues]); // ← defaultValues dans les dépendances
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));

@@ -5,13 +5,13 @@ import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/Dialog.jsx';
-import { useAuth } from '../contexts/AuthContext.jsx';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { toast } from 'sonner';
 import { mockPharmacies, mockPharmaciens } from '../mocks/pharmacyData.js';
 import api from '../services/api.js';
 
 export default function PharmacyPage() {
-  const { user } = useAuth();
+  const { personnel } = usePersonnel();
   const [pharmacies, setPharmacies] = useState([]);
   const [pharmaciens, setPharmaciens] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');

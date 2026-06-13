@@ -1,0 +1,28 @@
+<?php
+namespace App\Models;
+
+use Illuminate\Foundation\Auth\User as Authenticatable;
+
+class Personnel extends Authenticatable
+{
+    protected $table = 'personnel';
+
+    protected $fillable = [
+        'etablissement_id', 'nom', 'prenom',
+        'poste', 'password', 'is_active',
+    ];
+
+    protected $hidden = ['password'];
+
+    protected $casts = ['is_active' => 'boolean'];
+
+    public function getNomCompletAttribute(): string
+    {
+        return $this->prenom . ' ' . $this->nom;
+    }
+
+    public function etablissement()
+    {
+        return $this->belongsTo(Etablissement::class);
+    }
+}

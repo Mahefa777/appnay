@@ -13,13 +13,13 @@ import {
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
-import { useAuth } from '../contexts/AuthContext.jsx';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { useState, useEffect } from 'react';
 
 export default function DashboardPageWorking() {
-  const { user } = useAuth();
+  const { personnel } = usePersonnel();
   const [stats, setStats] = useState(null);
   const [recentConsultations, setRecentConsultations] = useState([]);
   const [loading, setLoading] = useState(true);

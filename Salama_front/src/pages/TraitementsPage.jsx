@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Plus, 
   Edit, 
@@ -20,8 +20,11 @@ import TraitementModal from '../components/TraitementModal.jsx';
 import TraitementDetailModal from '../components/TraitementDetailModal.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
+import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 
 export default function TraitementsPage() {
+  const { transferData, clearTransfer } = usePatientTransfer();
+  const transferHandled = useRef(false);
   // États
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -35,6 +38,7 @@ export default function TraitementsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
   const [viewingEntry, setViewingEntry] = useState(null);
+  const [defaultValues, setDefaultValues] = useState(null);
   const [stats, setStats] = useState({ total: 0, ce_mois: 0, cette_semaine: 0 });
 
   // Charger les données
@@ -75,6 +79,31 @@ export default function TraitementsPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Détecter les données de transfert au montage
+  useEffect(() => {
+    if (
+      !transferHandled.current &&
+      (transferData?.statut === 'hospitalise' || transferData?.statut === 'traitement_continue')
+    ) {
+      transferHandled.current = true;
+      setDefaultValues({
+        nom:         transferData.patient?.nom         || '',
+        prenom:      transferData.patient?.prenom      || '',
+        age:         transferData.patient?.age         || '',
+        adresse:     transferData.patient?.adresse     || '',
+        profession:  transferData.patient?.profession  || '',
+        telephone:   transferData.patient?.telephone   || '',
+        ta:          transferData.signes_vitaux?.ta          || '',
+        temperature: transferData.signes_vitaux?.temperature || '',
+        spo2:        transferData.signes_vitaux?.spo2        || '',
+        fc:          transferData.signes_vitaux?.fc          || '',
+      });
+      setEditingEntry(null);
+      setIsModalOpen(true);
+      clearTransfer();
+    }
+  }, [transferData]);
 
   // Gestion du modal
   const handleAddEntry = () => {
@@ -340,8 +369,9 @@ export default function TraitementsPage() {
         <TraitementModal
           isOpen={isModalOpen}
           editingEntry={editingEntry}
-          onClose={() => { setIsModalOpen(false); setEditingEntry(null); }}
-          onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); loadData(); }}
+          defaultValues={defaultValues}
+          onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
+          onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); loadData(); }}
         />
       )}
 

@@ -90,24 +90,51 @@ class ConsultationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate(Consultation::validationRules());
-        
-        $validated['doctor_id'] = auth()->id() ?? 1; // Default to 1 if no auth
-        
+
+        $validated['doctor_id'] = auth()->id() ?? 1;
+
         if (isset($validated['consultation_time']) && strlen($validated['consultation_time']) == 5) {
             $validated['consultation_time'] .= ':00';
         }
 
+        // ── Créer le patient sans bloquer si colonnes différentes ──
+        try {
+            $patientData = array_filter([
+                'phone'      => $validated['telephone'] ?? null,
+                'profession' => $validated['profession'] ?? null,
+                'age'        => $validated['age'] ?? null,
+                'sexe'       => $validated['sexe'] ?? null,
+                'adresse'    => $validated['adresse'] ?? null,
+            ]);
+
+            $patient = \App\Models\Patient::firstOrCreate(
+                ['phone' => $validated['telephone'] ?? null],
+                $patientData
+            );
+
+            $validated['patient_id'] = $patient->id;
+
+        } catch (\Exception $e) {
+            // Ne pas bloquer — créer la consultation sans patient_id
+            \Log::warning('Patient creation failed: ' . $e->getMessage());
+        }
+
         $consultation = Consultation::create($validated);
-        
-        // Recharger la consultation complète avec toutes ses données
-        $consultation = Consultation::with([
-            'patient', 
-            'doctor'
-        ])->find($consultation->id);
+        $consultation = Consultation::with(['patient', 'doctor'])->find($consultation->id);
 
         return response()->json([
             'success' => true,
-            'data' => $consultation,
+            'data'    => $consultation,
+            'statut'  => $consultation->statut ?? 'consultation_generale',
+            'patient' => [
+                'nom'        => $validated['nom']        ?? '',
+                'prenom'     => $validated['prenom']     ?? '',
+                'age'        => $validated['age']        ?? null,
+                'sexe'       => $validated['sexe']       ?? null,
+                'adresse'    => $validated['adresse']    ?? null,
+                'telephone'  => $validated['telephone']  ?? null,
+                'profession' => $validated['profession'] ?? null,
+            ],
             'message' => 'Consultation créée avec succès'
         ], 201);
     }

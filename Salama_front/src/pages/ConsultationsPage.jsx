@@ -31,6 +31,8 @@ import { useAuth } from '../contexts/AuthContext.jsx';
 import apiService from '../services/apiService.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
 import { getStatusLabel, getStatusColor, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
+import { useNavigate } from 'react-router-dom';
+import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 
 export default function ConsultationsPage() {
   const { user } = useAuth();
@@ -49,6 +51,10 @@ export default function ConsultationsPage() {
   const [editingConsultation, setEditingConsultation] = useState(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [consultationToDelete, setConsultationToDelete] = useState(null);
+
+// Dans le composant, ajouter :
+  const navigate = useNavigate();
+  const { setTransfer } = usePatientTransfer();
 
   // Optimisation: useCallback pour les actions
   const handleAddConsultation = useCallback(() => {
@@ -79,11 +85,41 @@ export default function ConsultationsPage() {
     }
   }, [consultationToDelete]);
 
-  const handleModalSuccess = useCallback(() => {
-    setIsModalOpen(false);
-    setEditingConsultation(null);
-    fetchConsultations(); // Recharger les données
-  }, []);
+  const handleModalSuccess = (responseData) => {
+  setIsModalOpen(false);
+  setEditingConsultation(null);
+
+  const statut       = responseData?.statut  || 'consultation_generale';
+  const patient      = responseData?.patient;
+  const consultation = responseData?.data;
+
+  const signesVitaux = {
+    ta:          consultation?.tension     || '',
+    tension:     consultation?.tension     || '',
+    temperature: consultation?.temperature || '',
+    spo2:        consultation?.spo2        || '',
+    fc:          consultation?.fc          || '',
+    poids:       consultation?.poids       || '',
+    taille:      consultation?.taille      || '',
+  };
+
+  const redirections = {
+    'hospitalise':             '/traitements',
+    'traitement_continue':     '/traitements',
+    'echographie':             '/registre-cpn-echo-pf',
+    'consultation_prenatale':  '/registre-cpn-echo-pf',
+    'analyses':                '/analyses',
+    'planification_familiale': '/registre-pf',
+  };
+
+  const cible = redirections[statut];
+
+  if (cible && patient) {
+    setTransfer(statut, patient, signesVitaux, consultation?.id);
+    navigate(cible);
+  } else {
+    loadData();
+  }
 
   // Optimisation: useMemo pour les options de statut
   const statusOptions = useMemo(() => [

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Plus, 
   Edit, 
@@ -22,14 +22,18 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import RegistrePfModal from '../components/RegistrePfModal.jsx';
 import RegistrePfDetailsModal from '../components/RegistrePfDetailsModal.jsx';
-import { useAuth } from '../contexts/AuthContext.jsx';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import registrePfService from '../services/registrePfService.js';
 import { formatDate } from '../lib/utils.js';
 
 export default function RegistrePfPage() {
-  const { user } = useAuth();
+  const { personnel } = usePersonnel();
+  const { transferData, clearTransfer } = usePatientTransfer();
+  const transferHandled = useRef(false);
   
   // États
+  const [defaultValues, setDefaultValues] = useState(null);
   const [registres, setRegistres] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -106,6 +110,21 @@ export default function RegistrePfPage() {
     fetchStatistiques();
     fetchAlertes();
   }, [fetchRegistres, fetchStatistiques, fetchAlertes]);
+
+  // Détecter les données de transfert au montage
+  useEffect(() => {
+    if (!transferHandled.current && transferData?.statut === 'planification_familiale') {
+      transferHandled.current = true;
+      setDefaultValues({
+        nom_et_prenom: `${transferData.patient?.prenom || ''} ${transferData.patient?.nom || ''}`.trim(),
+        age:           transferData.patient?.age       || '',
+        add_tel_prof:  transferData.patient?.telephone || '',
+        date_registre: new Date().toISOString().split('T')[0],
+      });
+      setIsModalOpen(true);
+      clearTransfer();
+    }
+  }, [transferData]);
 
   // Gestion du modal
   const handleAddRegistre = () => {
@@ -494,9 +513,10 @@ export default function RegistrePfPage() {
       {/* Modal */}
       <RegistrePfModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSuccess={handleModalSuccess}
+        onClose={() => { setIsModalOpen(false); setDefaultValues(null); }}
+        onSuccess={() => { setIsModalOpen(false); setDefaultValues(null); fetchRegistres(); }}
         editingRegistre={editingRegistre}
+        defaultValues={defaultValues}
       />
 
       {/* Modal de détails du registre PF */}

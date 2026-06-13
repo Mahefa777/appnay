@@ -1,0 +1,123 @@
+<?php
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Personnel;
+use App\Models\Etablissement;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+class PersonnelAuthController extends Controller
+{
+    public function register(Request $request)
+    {
+        try {
+            $request->validate([
+                'etablissement_id' => 'required|exists:etablissements,id',
+                'nom'              => 'required|string|max:100',
+                'prenom'           => 'required|string|max:100',
+                'poste'            => 'required|in:admin,gerant,medecin,docteur,infirmiere,pharmacien',
+                'password'         => 'required|string|min:6|confirmed',
+            ]);
+
+            $etablissement = Etablissement::where('id', $request->etablissement_id)
+                ->where('is_active', true)->first();
+
+            if (!$etablissement) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Établissement invalide ou inactif'
+                ], 403);
+            }
+
+            $personnel = Personnel::create([
+                'etablissement_id' => $request->etablissement_id,
+                'nom'              => strtoupper(trim($request->nom)),
+                'prenom'           => ucfirst(strtolower(trim($request->prenom))),
+                'poste'            => $request->poste,
+                'password'         => bcrypt($request->password),
+                'is_active'        => true,
+            ]);
+
+            return response()->json([
+                'success'   => true,
+                'message'   => 'Inscription réussie. Vous pouvez maintenant vous connecter.',
+                'personnel' => [
+                    'id'         => $personnel->id,
+                    'nom_complet'=> $personnel->nom_complet,
+                    'poste'      => $personnel->poste,
+                ]
+            ], 201);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function login(Request $request)
+    {
+        try {
+            $request->validate([
+                'etablissement_id' => 'required|integer',
+                'nom_complet'      => 'required|string',
+                'password'         => 'required|string',
+            ]);
+
+            $parts  = explode(' ', trim($request->nom_complet), 2);
+            $prenom = $parts[0] ?? '';
+            $nom    = $parts[1] ?? '';
+
+            $personnel = Personnel::where('etablissement_id', $request->etablissement_id)
+                ->where('is_active', true)
+                ->where(function($q) use ($prenom, $nom) {
+                    $q->where(function($q2) use ($prenom, $nom) {
+                        $q2->whereRaw('LOWER(prenom) = ?', [strtolower($prenom)])
+                           ->whereRaw('UPPER(nom) = ?', [strtoupper($nom)]);
+                    });
+                })
+                ->first();
+
+            if (!$personnel) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Personnel introuvable dans cet établissement'
+                ], 401);
+            }
+
+            if (!Hash::check($request->password, $personnel->password)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Mot de passe incorrect'
+                ], 401);
+            }
+
+            $token = bin2hex(random_bytes(40));
+
+            return response()->json([
+                'success'   => true,
+                'token'     => $token,
+                'personnel' => [
+                    'id'               => $personnel->id,
+                    'nom_complet'      => $personnel->nom_complet,
+                    'poste'            => $personnel->poste,
+                    'etablissement_id' => $personnel->etablissement_id,
+                ],
+                'message' => 'Connexion réussie'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function logout(Request $request)
+    {
+        return response()->json(['success' => true, 'message' => 'Déconnecté']);
+    }
+}
