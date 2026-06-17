@@ -27,6 +27,7 @@ import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useConsultationsDebug } from '../hooks/useConsultationsDebug.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
+import { getConsultationStatutLabel, getPaymentStatusLabel } from '../lib/statusUtils.js';
 
 export default function ConsultationsPageOptimized() {
   const { user } = useAuth();
@@ -293,14 +294,12 @@ export default function ConsultationsPageOptimized() {
                         </TableCell>
                         <TableCell>
                           <Badge className={getStatusColor(consultation.statut)}>
-                            {consultation.statut === 'completed' ? 'Complétée' : 
-                             consultation.statut === 'pending' ? 'En attente' : 'Annulée'}
+                            {getConsultationStatutLabel(consultation.statut)}
                           </Badge>
                         </TableCell>
                         <TableCell>
                           <Badge className={getPaymentStatusColor(consultation.statut_paiement)}>
-                            {consultation.statut_paiement === 'paye' ? 'Payée' : 
-                             consultation.statut_paiement === 'pending' ? 'En attente' : 'Impayée'}
+                            {getPaymentStatusLabel(consultation.statut_paiement)}
                           </Badge>
                         </TableCell>
                         <TableCell>

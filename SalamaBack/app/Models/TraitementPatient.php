@@ -5,7 +5,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TraitementPatient extends Model
 {
     use HasFactory, SoftDeletes;
@@ -13,34 +13,22 @@ class TraitementPatient extends Model
     protected $table = 'traitements_patients';
 
     protected $fillable = [
-        'nom', 'prenom', 'age', 'adresse', 'profession', 'telephone',
+        'patient_id', 'personnel_id', 'etablissement_id',
+        'nom', 'prenom', 'age', 'sexe', 'adresse', 'profession', 'telephone',
         'ta', 'temperature', 'spo2', 'fc',
     ];
 
-    // Relation : un patient peut avoir plusieurs lignes de médicaments
+    protected $casts = [
+        'age' => 'string',
+    ];
+
     public function traitements(): HasMany
     {
-        return $this->hasMany(TraitementLigne::class, 'traitement_patient_id')->orderBy('ordre');
+        return $this->hasMany(TraitementLigne::class, 'traitement_patient_id', 'id');
     }
 
-    public static function validationRules(): array
+    public function patient(): BelongsTo
     {
-        return [
-            'nom'         => 'required|string|max:100',
-            'prenom'      => 'required|string|max:100',
-            'age'         => 'nullable|string|max:10',
-            'adresse'     => 'nullable|string|max:255',
-            'profession'  => 'nullable|string|max:100',
-            'telephone'   => 'nullable|string|max:100',
-            'ta'          => 'nullable|string|max:20',
-            'temperature' => 'nullable|string|max:10',
-            'spo2'        => 'nullable|string|max:10',
-            'fc'          => 'nullable|string|max:10',
-        ];
-    }
-
-    public static function validationRulesUpdate(): array
-    {
-        return array_map(fn($rule) => 'sometimes|' . $rule, self::validationRules());
+        return $this->belongsTo(Patient::class, 'patient_id');
     }
 }

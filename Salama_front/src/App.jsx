@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { EtablissementProvider, useEtablissement } from './contexts/EtablissementContext.jsx';
 import { PersonnelProvider, usePersonnel } from './contexts/PersonnelContext.jsx';
 import { PatientTransferProvider } from './contexts/PatientTransferContext.jsx';
+import { AuthProvider } from './contexts/AuthContext.jsx';
 import { Toaster } from 'sonner';
 
 import LayoutNew from './components/LayoutNew';
@@ -20,21 +21,11 @@ import RegistreCpnEchoPfPage from './pages/RegistreCpnEchoPfPage';
 import MaterielPage from './pages/MaterielPage';
 import AnalysesRegistrePage from './pages/AnalysesRegistrePage';
 import TraitementsPage from './pages/TraitementsPage';
+import PatientsPage from './pages/PatientsPage';
 
 // Module pharmacie
 import PharmacyPage from './pages/PharmacyPage';
 import MedicinesPage from './pages/MedicinesPage';
-
-// ─────────────────────────────────────────────────────────────
-// Pages temporaires
-// ─────────────────────────────────────────────────────────────
-
-const PatientsPage = () => (
-  <div className="p-6">
-    <h1 className="text-2xl font-bold mb-4">Patients</h1>
-    <p className="text-gray-600">Page Patients en cours de développement...</p>
-  </div>
-);
 
 const RdvPage = () => (
   <div className="p-6">
@@ -117,8 +108,15 @@ function PersonnelGuard() {
 // ─────────────────────────────────────────────────────────────
 
 function AppRouter() {
-  const { isAuthenticated: etablissementAuth } = useEtablissement();
-  const { isAuthenticated: personnelAuth, personnel } = usePersonnel();
+  const etablissementCtx = useEtablissement();
+  const personnelCtx = usePersonnel();
+
+  if (!etablissementCtx || !personnelCtx) {
+    return <div className="min-h-screen flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
+  }
+
+  const { isAuthenticated: etablissementAuth } = etablissementCtx;
+  const { isAuthenticated: personnelAuth, personnel } = personnelCtx;
   const navigate = useNavigate();
   const [secretRouteEnabled, setSecretRouteEnabled] = useState(false);
 
@@ -322,6 +320,7 @@ function AppRouter() {
 
 export default function App() {
   return (
+    <AuthProvider>
     <PatientTransferProvider>
       <EtablissementProvider>
       <PersonnelProvider>
@@ -332,5 +331,6 @@ export default function App() {
       </PersonnelProvider>
     </EtablissementProvider>
     </PatientTransferProvider>
+    </AuthProvider>
   );
 }

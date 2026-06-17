@@ -44,6 +44,7 @@ class Consultation extends Model
         'equipe_garde',
         'treatment', // prescription
         'doctor_id',
+        'etablissement_id',
         // Champs patient (stockés directement dans consultations)
         'nom',
         'prenom',
@@ -72,7 +73,8 @@ class Consultation extends Model
         'treatment', // traitement
         'hdm',
         'cat',
-        'consultation_fee', // montant
+        'consultation_fee', // montant (alias)
+        'montant',
         'payment_status', // statut_paiement
         'statut', // statut consultation
         // Nouveaux champs médicaux
@@ -95,8 +97,41 @@ class Consultation extends Model
         'poids' => 'decimal:2',
         'taille' => 'decimal:2',
         'temperature' => 'decimal:2',
+        'montant' => 'decimal:2',
         'consultation_fee' => 'decimal:2',
     ];
+
+    /**
+     * Mutator: map `payment_status` attribute to `statut_paiement` DB column.
+     */
+    public function setPaymentStatusAttribute($value)
+    {
+        $this->attributes['statut_paiement'] = $value;
+    }
+
+    /**
+     * Accessor: return `statut_paiement` when reading `payment_status`.
+     */
+    public function getPaymentStatusAttribute()
+    {
+        return $this->attributes['statut_paiement'] ?? null;
+    }
+
+    /**
+     * Mutator: map `consultation_fee` attribute to `montant` DB column.
+     */
+    public function setConsultationFeeAttribute($value)
+    {
+        $this->attributes['montant'] = $value;
+    }
+
+    /**
+     * Accessor: return `montant` when reading `consultation_fee`.
+     */
+    public function getConsultationFeeAttribute()
+    {
+        return $this->attributes['montant'] ?? null;
+    }
 
     /**
      * Obtenir le patient de la consultation
@@ -112,6 +147,14 @@ class Consultation extends Model
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class, 'doctor_id');
+    }
+
+    /**
+     * Utilisateur qui a créé la consultation
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(Utilisateur::class, 'created_by');
     }
 
     

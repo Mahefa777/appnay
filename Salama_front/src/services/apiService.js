@@ -131,6 +131,15 @@ class ApiService {
     }
   }
 
+  async togglePatientUrgence(id) {
+    try {
+      const response = await apiClient.put(`/patients/${id}/toggle-urgence`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   async bulkUpdatePatients(patientIds, updates) {
     try {
       const response = await apiClient.post('/patients/bulk-update', {

@@ -64,7 +64,38 @@ class DashboardController extends Controller
         // Get recent data with optimized queries
         $recentData = $this->getRecentData($sevenDaysAgo, $today);
 
-        return array_merge($patientStats, $doctorStats, $consultationStats, $registrePfStats, $revenueStats, $recentData);
+        // Map to frontend-friendly keys used by Salama_front
+        $monthlyPatients = Patient::whereMonth('created_at', Carbon::now()->month)
+            ->whereYear('created_at', Carbon::now()->year)
+            ->count();
+
+        $monthlyConsultations = Consultation::whereMonth('created_at', Carbon::now()->month)
+            ->whereYear('created_at', Carbon::now()->year)
+            ->count();
+
+        $totalRevenue = $revenueStats['monthly_revenue'] ?? 0;
+
+        $paymentRate = 0;
+        $paid = $consultationStats['paid_consultations'] ?? 0;
+        $unpaid = $consultationStats['unpaid_consultations'] ?? 0;
+        $totalForRate = $paid + $unpaid;
+        if ($totalForRate > 0) {
+            $paymentRate = (int) round(($paid / $totalForRate) * 100);
+        }
+
+        $mapped = [
+            'total_patients' => (int) ($patientStats['patients_count'] ?? 0),
+            'patients_actifs' => (int) ($patientStats['patients_actifs'] ?? 0),
+            'new_patients_this_month' => (int) $monthlyPatients,
+            'total_consultations' => (int) ($consultationStats['consultations_count'] ?? 0),
+            'consultations_this_month' => (int) $monthlyConsultations,
+            'total_revenue' => (float) $totalRevenue,
+            'revenue_this_month' => (float) $totalRevenue,
+            'payment_rate' => $paymentRate,
+            'paid_consultations' => (int) $paid,
+        ];
+
+        return array_merge($mapped, $doctorStats, $registrePfStats, $recentData);
     }
 
     /**
@@ -76,8 +107,7 @@ class DashboardController extends Controller
             COUNT(*) as patients_count,
             SUM(CASE WHEN gender = "male" OR gender = "M" THEN 1 ELSE 0 END) as patients_hommes,
             SUM(CASE WHEN gender = "female" OR gender = "F" THEN 1 ELSE 0 END) as patients_femmes,
-            SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) as patients_today,
-            SUM(CASE WHEN actif = 1 THEN 1 ELSE 0 END) as patients_actifs
+            SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) as patients_today
         ')->first();
 
         return [
@@ -85,7 +115,7 @@ class DashboardController extends Controller
             'patients_hommes' => (int) $stats->patients_hommes,
             'patients_femmes' => (int) $stats->patients_femmes,
             'patients_today' => (int) $stats->patients_today,
-            'patients_actifs' => (int) $stats->patients_actifs,
+            'patients_actifs' => (int) $stats->patients_count,
         ];
     }
 
@@ -96,13 +126,13 @@ class DashboardController extends Controller
     {
         $stats = Doctor::selectRaw('
             COUNT(*) as doctors_count,
-            SUM(CASE WHEN status = "active" THEN 1 ELSE 0 END) as doctors_actifs,
+            0 as doctors_actifs,
             SUM(CASE WHEN JSON_EXTRACT(availability, "$.days") LIKE ? THEN 1 ELSE 0 END) as doctors_disponibles_aujourdhui
         ', [ '%' . Carbon::now()->format('l') . '%' ])->first();
 
         return [
             'doctors_count' => (int) $stats->doctors_count,
-            'doctors_actifs' => (int) $stats->doctors_actifs,
+            'doctors_actifs' => 0,
             'doctors_disponibles_aujourdhui' => (int) $stats->doctors_disponibles_aujourdhui,
         ];
     }
@@ -115,13 +145,13 @@ class DashboardController extends Controller
         $stats = Consultation::selectRaw('
             COUNT(*) as consultations_count,
             SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END) as consultations_today,
-            SUM(CASE WHEN status = "completed" THEN 1 ELSE 0 END) as completed_consultations,
-            SUM(CASE WHEN status = "pending" THEN 1 ELSE 0 END) as pending_consultations,
-            SUM(CASE WHEN status = "cancelled" THEN 1 ELSE 0 END) as cancelled_consultations,
-            SUM(CASE WHEN payment_status = "paid" THEN 1 ELSE 0 END) as paid_consultations,
-            SUM(CASE WHEN payment_status = "unpaid" THEN 1 ELSE 0 END) as unpaid_consultations,
-            SUM(CASE WHEN payment_status = "pending" THEN 1 ELSE 0 END) as pending_payments,
-            COALESCE(SUM(CASE WHEN payment_status = "paid" AND consultation_fee IS NOT NULL THEN consultation_fee ELSE 0 END), 0) as total_revenue
+            SUM(CASE WHEN statut = "completed" THEN 1 ELSE 0 END) as completed_consultations,
+            SUM(CASE WHEN statut = "pending" THEN 1 ELSE 0 END) as pending_consultations,
+            SUM(CASE WHEN statut = "cancelled" THEN 1 ELSE 0 END) as cancelled_consultations,
+            SUM(CASE WHEN statut_paiement = "paid" THEN 1 ELSE 0 END) as paid_consultations,
+            SUM(CASE WHEN statut_paiement = "unpaid" THEN 1 ELSE 0 END) as unpaid_consultations,
+            SUM(CASE WHEN statut_paiement = "pending" THEN 1 ELSE 0 END) as pending_payments,
+            COALESCE(SUM(CASE WHEN statut_paiement = "paid" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as total_revenue
         ', [$today->format('Y-m-d')])->first();
 
         return [
@@ -165,8 +195,8 @@ class DashboardController extends Controller
     private function getRevenueStats(): array
     {
         $monthlyRevenue = Consultation::selectRaw('
-            COALESCE(SUM(CASE WHEN payment_status = "paid" AND consultation_fee IS NOT NULL THEN consultation_fee ELSE 0 END), 0) as monthly_revenue,
-            COUNT(CASE WHEN payment_status = "paid" AND consultation_fee IS NOT NULL THEN 1 END) as paid_consultations_with_fee
+            COALESCE(SUM(CASE WHEN statut_paiement = "paid" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as monthly_revenue,
+            COUNT(CASE WHEN statut_paiement = "paid" AND montant IS NOT NULL THEN 1 END) as paid_consultations_with_fee
         ')
         ->whereMonth('created_at', Carbon::now()->month)
         ->whereYear('created_at', Carbon::now()->year)
@@ -200,7 +230,7 @@ class DashboardController extends Controller
                     'date' => $consultation->created_at->format('Y-m-d'),
                     'time' => $consultation->created_at->format('H:i'),
                     'reason' => $consultation->motif ?? 'Consultation générale',
-                    'status' => $consultation->status ?? 'completed'
+                    'status' => $consultation->statut ?? 'completed'
                 ];
             });
 
@@ -220,7 +250,7 @@ class DashboardController extends Controller
                     'date' => $consultation->created_at->format('Y-m-d'),
                     'time' => $consultation->created_at->format('H:i'),
                     'reason' => $consultation->motif ?? 'Consultation générale',
-                    'status' => $consultation->status ?? 'completed',
+                    'status' => $consultation->statut ?? 'completed',
                     'payment_status' => $consultation->payment_status ?? 'paid',
                     'consultation_fee' => $consultation->consultation_fee ?? 0
                 ];
@@ -228,9 +258,9 @@ class DashboardController extends Controller
 
         // Get upcoming appointments
         $upcomingAppointments = Appointment::with(['patient:id,nom,prenom'])
-            ->where('date', '>', $today)
-            ->where('date', '<=', Carbon::now()->addDays(7))
-            ->orderBy('date')
+            ->where('appointment_date', '>', $today)
+            ->where('appointment_date', '<=', Carbon::now()->addDays(7))
+            ->orderBy('appointment_date')
             ->take(5)
             ->get()
             ->map(function ($appointment) {
@@ -240,8 +270,8 @@ class DashboardController extends Controller
                         ? ($appointment->patient->nom . ' ' . $appointment->patient->prenom)
                         : 'Patient inconnu',
                     'doctor_name' => 'Dr. ' . ($appointment->doctor_id ?? 'Non assigné'),
-                    'date' => $appointment->date,
-                    'time' => $appointment->time ?? '00:00',
+                    'date' => $appointment->appointment_date,
+                    'time' => $appointment->appointment_time ?? '00:00',
                     'type' => 'Rendez-vous'
                 ];
             });
@@ -320,11 +350,11 @@ class DashboardController extends Controller
             $cacheKey = 'dashboard_monthly_stats_' . date('Y-m');
             
             $stats = Cache::remember($cacheKey, 60 * 60, function () {
-                return Consultation::selectRaw('
-                    DATE_FORMAT(created_at, "%Y-%m") as month,
-                    COUNT(*) as consultations_count,
-                    SUM(CASE WHEN payment_status = "paid" THEN consultation_fee ELSE 0 END) as revenue
-                ')
+                    return Consultation::selectRaw('
+                        DATE_FORMAT(created_at, "%Y-%m") as month,
+                        COUNT(*) as consultations_count,
+                        SUM(CASE WHEN statut_paiement = "paid" THEN montant ELSE 0 END) as revenue
+                    ')
                 ->where('created_at', '>=', Carbon::now()->subMonths(12))
                 ->groupBy('month')
                 ->orderBy('month')

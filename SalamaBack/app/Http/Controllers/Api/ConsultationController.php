@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Consultation;
+use App\Models\Etablissement;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -97,25 +98,61 @@ class ConsultationController extends Controller
             $validated['consultation_time'] .= ':00';
         }
 
-        // ── Créer le patient sans bloquer si colonnes différentes ──
+        // ── Déterminer l'etablissement_id AVANT de créer le patient (nécessaire pour le patient aussi) ──
+        if (empty($validated['etablissement_id'])) {
+            $etabId = null;
+            if ($request->header('X-Etablissement-Id')) {
+                $etabId = $request->header('X-Etablissement-Id');
+            } elseif ($request->header('X-Etablissement-Token')) {
+                $token = $request->header('X-Etablissement-Token');
+                $et = Etablissement::where('token_permanent', $token)->first();
+                if ($et) $etabId = $et->id;
+            } elseif (auth('etablissement')->check()) {
+                $etabId = auth('etablissement')->id();
+            } elseif (auth()->check() && auth()->user()->etablissement_id) {
+                $etabId = auth()->user()->etablissement_id;
+            }
+            if ($etabId) {
+                $validated['etablissement_id'] = $etabId;
+            }
+        }
+
+        if (empty($validated['etablissement_id'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Etablissement non spécifié. Veuillez fournir `etablissement_id` ou le token d\'établissement dans l\'en-tête.'
+            ], 422);
+        }
+
+        // ── Créer/retrouver le patient dans la table `patients` ──
         try {
             $patientData = array_filter([
-                'phone'      => $validated['telephone'] ?? null,
-                'profession' => $validated['profession'] ?? null,
-                'age'        => $validated['age'] ?? null,
-                'sexe'       => $validated['sexe'] ?? null,
-                'adresse'    => $validated['adresse'] ?? null,
-            ]);
+                'nom'              => $validated['nom']        ?? null,
+                'prenom'           => $validated['prenom']     ?? null,
+                'age'              => $validated['age']        ?? null,
+                'sexe'             => $validated['sexe']       ?? null,
+                'gender'           => $validated['sexe']       ?? null,
+                'phone'            => $validated['telephone']  ?? null,
+                'address'          => $validated['adresse']    ?? null,
+                'profession'       => $validated['profession'] ?? null,
+                'poids'            => $validated['poids']      ?? null,
+                'taille'           => $validated['taille']     ?? null,
+                'tension'          => $validated['tension']    ?? null,
+                'temperature'      => $validated['temperature']?? null,
+                'spo2'             => $validated['spo2']       ?? null,
+                'fc'               => $validated['fc']         ?? null,
+                'etablissement_id' => $validated['etablissement_id'] ?? null,
+                'personnel_id'     => $validated['doctor_id']  ?? null,
+            ], function ($v) { return $v !== null; });
 
             $patient = \App\Models\Patient::firstOrCreate(
-                ['phone' => $validated['telephone'] ?? null],
+                ['nom' => $validated['nom'] ?? null, 'prenom' => $validated['prenom'] ?? null],
                 $patientData
             );
 
             $validated['patient_id'] = $patient->id;
 
         } catch (\Exception $e) {
-            // Ne pas bloquer — créer la consultation sans patient_id
             \Log::warning('Patient creation failed: ' . $e->getMessage());
         }
 
@@ -176,6 +213,33 @@ class ConsultationController extends Controller
                 $validated[$dateField] = null;
             }
         }
+    }
+
+    // ── Mettre à jour aussi le patient ──
+    try {
+        if ($consultation->patient_id) {
+            $patient = \App\Models\Patient::find($consultation->patient_id);
+            if ($patient) {
+                $patientData = array_filter([
+                    'nom'        => $validated['nom']        ?? null,
+                    'prenom'     => $validated['prenom']     ?? null,
+                    'age'        => $validated['age']        ?? null,
+                    'sexe'       => $validated['sexe']       ?? null,
+                    'phone'      => $validated['telephone']  ?? null,
+                    'address'    => $validated['adresse']    ?? null,
+                    'profession' => $validated['profession'] ?? null,
+                    'poids'      => $validated['poids']      ?? null,
+                    'taille'     => $validated['taille']     ?? null,
+                    'tension'    => $validated['tension']    ?? null,
+                    'temperature'=> $validated['temperature']?? null,
+                    'spo2'       => $validated['spo2']       ?? null,
+                    'fc'         => $validated['fc']         ?? null,
+                ]);
+                $patient->update($patientData);
+            }
+        }
+    } catch (\Exception $e) {
+        \Log::warning('Patient update failed: ' . $e->getMessage());
     }
 
     $consultation->update($validated);

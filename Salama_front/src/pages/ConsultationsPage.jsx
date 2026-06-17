@@ -30,7 +30,7 @@ import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import apiService from '../services/apiService.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
-import { getStatusLabel, getStatusColor, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
+import { getStatusLabel, getStatusColor, getPaymentStatusLabel, getPaymentStatusColor, getSexeLabel, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
 import { useNavigate } from 'react-router-dom';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 
@@ -334,7 +334,7 @@ export default function ConsultationsPage() {
                         </div>
                         <div className="flex items-center gap-2 text-gray-600">
                           <Users className="h-4 w-4" />
-                          {consultation.patient?.age || '--'} ans, {consultation.patient?.sexe || '--'}
+                          {consultation.patient?.age || '--'} ans, {getSexeLabel(consultation.patient?.sexe)}
                         </div>
                         <div className="flex items-center gap-2 text-gray-600">
                           <Stethoscope className="h-4 w-4" />

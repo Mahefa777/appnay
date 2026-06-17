@@ -37,6 +37,7 @@ import { Select, SelectOption, SelectGroup } from '../components/ui/Select.jsx';
 import { Modal, ModalBody, ModalFooter, ModalHeader, ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { useAuth } from '../contexts/AuthContext';
+import { getPaymentStatusLabel, getPaymentStatusColor, getTypeConsultationLabel } from '../lib/statusUtils';
 import { usePermissions } from '../hooks/usePermissions.jsx';
 import apiService from '../services/apiService';
 import { toast } from 'sonner';
@@ -364,7 +365,7 @@ export default function ConsultationsPage() {
                       <TableCell>{consultation.motif}</TableCell>
                       <TableCell>
                         <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">
-                          {getTypeLabel(consultation.type_consultation)}
+                          {getTypeConsultationLabel(consultation.type_consultation)}
                         </span>
                       </TableCell>
                       <TableCell>
@@ -823,7 +824,7 @@ export default function ConsultationsPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Type de consultation</h3>
-                  <p className="text-lg font-semibold">{getTypeLabel(selectedConsultation.type_consultation)}</p>
+                  <p className="text-lg font-semibold">{getTypeConsultationLabel(selectedConsultation.type_consultation)}</p>
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Statut</h3>
@@ -885,7 +886,7 @@ export default function ConsultationsPage() {
                   <div>
                     <h4 className="text-sm font-medium text-gray-500">Statut de paiement</h4>
                     <p className="text-lg font-semibold capitalize">
-                      {selectedConsultation.statut_paiement?.replace('_', ' ') || 'Non défini'}
+                      {getPaymentStatusLabel(selectedConsultation.statut_paiement)}
                     </p>
                   </div>
                 </div>

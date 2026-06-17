@@ -28,6 +28,8 @@ class EchoCpn extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected $table = 'echo_cpn';
+
     /**
      * Les attributs qui sont mass assignable.
      *

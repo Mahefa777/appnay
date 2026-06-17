@@ -37,40 +37,14 @@ class Patient extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-        // Champs standards du modèle
-        'name',
-        'email',
-        'phone',
-        'date_of_birth',
-        'address',
-        'emergency_contact',
-        'medical_history',
-        'allergies',
-        'blood_type',
-        'gender',
-        // Champs du frontend pour compatibilité directe
-        'nom',
-        'prenom',
-        'age',
-        'sexe',
-        'adresse',
-        'profession',
-        'groupe_sanguin',
-        'telephone',
-        'poids',
-        'taille',
-        'tension',
-        'temperature',
-        'spo2',
-        'fc',
-        'ddr',
-        'dpa',
-        'antecedents_medicaux',
-        'contact_urgence',
-        'created_by'
+        'nom', 'prenom', 'sexe', 'age', 'email', 'profession',
+        'poids', 'taille', 'phone', 'date_of_birth', 'address',
+        'emergency_contact', 'medical_history', 'allergies', 'blood_type', 'gender',
+        'tension', 'temperature', 'spo2', 'fc', 'urgence',
+        'etablissement_id', 'personnel_id',
     ];
 
-    protected $appends = ['nom', 'prenom', 'age', 'sexe', 'adresse', 'motif', 'nom_complet'];
+    protected $appends = ['nom_complet'];
 
     /**
      * Les attributs qui doivent être castés.
@@ -79,22 +53,10 @@ class Patient extends Model
      */
     protected $casts = [
         'date_of_birth' => 'date',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
+        'created_at'    => 'datetime',
+        'updated_at'    => 'datetime',
     ];
 
-    public function getNomAttribute() { return explode(' ', $this->name)[1] ?? $this->name; }
-    public function getPrenomAttribute() { return explode(' ', $this->name)[0] ?? ''; }
-    public function getAgeAttribute() { return $this->date_of_birth ? \Carbon\Carbon::parse($this->date_of_birth)->age : 0; }
-    public function getSexeAttribute() { return $this->gender === 'male' ? 'M' : ($this->gender === 'female' ? 'F' : $this->gender); }
-    public function getAdresseAttribute() { return $this->address; }
-    public function getMotifAttribute() { return $this->medical_history; }
-
-    /**
-     * Obtenir le nom complet du patient
-     *
-     * @return string
-     */
     public function getNomCompletAttribute(): string
     {
         return trim("{$this->prenom} {$this->nom}");
@@ -113,7 +75,7 @@ class Patient extends Model
      */
     public function analyses(): HasMany
     {
-        return $this->hasMany(Analyse::class, 'patient_id');
+        return $this->hasMany(Analyse::class, 'id_patient');
     }
 
     /**
@@ -121,7 +83,7 @@ class Patient extends Model
      */
     public function traitements(): HasMany
     {
-        return $this->hasMany(Traitement::class, 'patient_id');
+        return $this->hasMany(Traitement::class, 'id_patient');
     }
 
     /**
@@ -129,7 +91,7 @@ class Patient extends Model
      */
     public function echoCpn(): HasMany
     {
-        return $this->hasMany(EchoCpn::class, 'patient_id');
+        return $this->hasMany(EchoCpn::class, 'id_patient');
     }
 
     /**
@@ -196,62 +158,56 @@ class Patient extends Model
         return $this->traitements()->count();
     }
 
-    /**
-     * Règles de validation pour le modèle
-     *
-     * @return array
-     */
     public static function validationRules(): array
     {
         return [
-            // Champs standards du modèle
-            'name' => 'nullable|string|max:255',
-            'email' => 'nullable|email|max:255',
-            'phone' => 'nullable|string|max:20',
-            'date_of_birth' => 'nullable|date',
-            'address' => 'nullable|string|max:500',
-            'gender' => 'nullable|in:male,female,other',
-            'emergency_contact' => 'nullable|string|max:255',
-            'medical_history' => 'nullable|string|max:1000',
-            'allergies' => 'nullable|string|max:500',
-            'blood_type' => 'nullable|string|max:10',
-            
-            // Champs du frontend pour compatibilité directe
-            'nom' => 'required|string|max:255',
-            'prenom' => 'required|string|max:255',
-            'age' => 'nullable|integer|min:0|max:150',
-            'sexe' => 'required|in:M,F,Autre',
-            'adresse' => 'nullable|string|max:500',
-            'profession' => 'nullable|string|max:255',
-            'groupe_sanguin' => 'nullable|string|max:10',
-            'telephone' => 'required|string|max:20',
-            'poids' => 'nullable|numeric|min:0|max:500',
-            'taille' => 'nullable|numeric|min:0|max:300',
-            'tension' => 'nullable|string|max:50',
-            'temperature' => 'nullable|numeric|min:0|max:45',
-            'spo2' => 'nullable|integer|min:0|max:100',
-            'fc' => 'nullable|integer|min:0|max:300',
-            'ddr' => 'nullable|date',
-            'dpa' => 'nullable|date|after_or_equal:ddr',
-            'antecedents_medicaux' => 'nullable|string|max:1000',
-            'contact_urgence' => 'nullable|string|max:255',
+            'nom'              => 'required|string|max:255',
+            'prenom'           => 'required|string|max:255',
+            'sexe'             => 'required|in:M,F,Autre',
+            'age'              => 'required|integer|min:0|max:150',
+            'phone'            => 'required|string|max:255',
+            'email'            => 'nullable|email|max:255',
+            'profession'       => 'nullable|string|max:255',
+            'address'          => 'nullable|string',
+            'date_of_birth'    => 'nullable|date',
+            'emergency_contact'=> 'nullable|string|max:255',
+            'medical_history'  => 'nullable|string',
+            'allergies'        => 'nullable|string',
+            'blood_type'       => 'nullable|string|max:10',
+            'gender'           => 'nullable|in:M,F,male,female,other',
+            'poids'            => 'nullable|numeric|min:0|max:500',
+            'taille'           => 'nullable|numeric|min:0|max:300',
+            'tension'          => 'nullable|string|max:50',
+            'temperature'      => 'nullable|numeric|min:0|max:45',
+            'spo2'             => 'nullable|numeric|min:0|max:100',
+            'fc'               => 'nullable|integer|min:0|max:300',
+            'urgence'          => 'nullable|boolean',
         ];
     }
 
-    /**
-     * Règles de validation pour la mise à jour
-     *
-     * @return array
-     */
     public static function validationRulesUpdate(): array
     {
         return [
-            'name' => 'sometimes|string|max:255',
-            'email' => 'nullable|email|max:255',
-            'phone' => 'nullable|string|max:20',
-            'date_of_birth' => 'nullable|date',
-            'address' => 'nullable|string|max:500',
-            'gender' => 'nullable|in:male,female,other',
+            'nom'              => 'sometimes|required|string|max:255',
+            'prenom'           => 'sometimes|required|string|max:255',
+            'sexe'             => 'sometimes|required|in:M,F,Autre',
+            'age'              => 'sometimes|required|integer|min:0|max:150',
+            'phone'            => 'sometimes|required|string|max:255',
+            'email'            => 'nullable|email|max:255',
+            'profession'       => 'nullable|string|max:255',
+            'address'          => 'nullable|string',
+            'date_of_birth'    => 'nullable|date',
+            'emergency_contact'=> 'nullable|string|max:255',
+            'medical_history'  => 'nullable|string',
+            'allergies'        => 'nullable|string',
+            'blood_type'       => 'nullable|string|max:10',
+            'gender'           => 'nullable|in:M,F,male,female,other',
+            'poids'            => 'nullable|numeric|min:0|max:500',
+            'taille'           => 'nullable|numeric|min:0|max:300',
+            'tension'          => 'nullable|string|max:50',
+            'temperature'      => 'nullable|numeric|min:0|max:45',
+            'spo2'             => 'nullable|numeric|min:0|max:100',
+            'fc'               => 'nullable|integer|min:0|max:300',
         ];
     }
 }

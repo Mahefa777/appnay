@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Patient;
 use App\Models\TraitementPatient;
 use App\Models\TraitementLigne;
 use Illuminate\Http\Request;
@@ -10,14 +11,10 @@ use Illuminate\Http\JsonResponse;
 
 class TraitementController extends Controller
 {
-    /**
-     * Afficher la liste des dossiers de traitements
-     */
     public function index(Request $request): JsonResponse
     {
         $query = TraitementPatient::with('traitements');
 
-        // Recherche par nom, prénom, téléphone
         if ($request->has('search')) {
             $search = $request->get('search');
             $query->where(function($q) use ($search) {
@@ -27,20 +24,16 @@ class TraitementController extends Controller
             });
         }
 
-        // Filtrage par date de début
         if ($request->filled('date_debut')) {
             $query->whereDate('created_at', '>=', $request->get('date_debut'));
         }
 
-        // Filtrage par date de fin
         if ($request->filled('date_fin')) {
             $query->whereDate('created_at', '<=', $request->get('date_fin'));
         }
 
-        // Tri par created_at desc
         $query->orderBy('created_at', 'desc');
 
-        // Pagination
         $perPage = $request->get('per_page', 15);
         $dossiers = $query->paginate($perPage);
 
@@ -50,9 +43,6 @@ class TraitementController extends Controller
         ]);
     }
 
-    /**
-     * Créer un nouveau dossier de traitement complet
-     */
     public function store(Request $request): JsonResponse
     {
         $request->validate([
@@ -66,33 +56,89 @@ class TraitementController extends Controller
             'temperature'  => 'nullable|string|max:10',
             'spo2'         => 'nullable|string|max:10',
             'fc'           => 'nullable|string|max:10',
-            'traitements'              => 'nullable|array',
-            'traitements.*.medicament' => 'required|string|max:150',
-            'traitements.*.type'       => 'nullable|string|max:50',
-            'traitements.*.date_1'     => 'nullable|date',
-            'traitements.*.dose_1'     => 'nullable|string|max:50',
-            'traitements.*.date_2'     => 'nullable|date',
-            'traitements.*.dose_2'     => 'nullable|string|max:50',
-            'traitements.*.date_3'     => 'nullable|date',
-            'traitements.*.dose_3'     => 'nullable|string|max:50',
-            'traitements.*.date_4'     => 'nullable|date',
-            'traitements.*.dose_4'     => 'nullable|string|max:50',
-            'traitements.*.date_5'     => 'nullable|date',
-            'traitements.*.dose_5'     => 'nullable|string|max:50',
-            'traitements.*.notes'      => 'nullable|string',
+            'traitements'                   => 'nullable|array',
+            'traitements.*.medicament'      => 'required|string|max:255',
+            'traitements.*.date'            => 'required|date',
+            'traitements.*.qte'            => 'nullable|integer',
+            'traitements.*.heure_prise'     => 'nullable|string|max:100',
+            'traitements.*.type_traitement' => 'nullable|string|max:50',
+            'traitements.*.nbr_jours'       => 'nullable|integer',
+            'traitements.*.fait'            => 'nullable|boolean',
+            'traitements.*.actif'           => 'nullable|boolean',
         ]);
 
         try {
-            // Créer le patient
-            $patient = TraitementPatient::create($request->only([
-                'nom','prenom','age','adresse','profession','telephone',
-                'ta','temperature','spo2','fc'
-            ]));
+            $personnel = $request->user();
 
-            // Créer les lignes de médicaments
+            // 1. Find or create patient in the `patients` table (FK target)
+            $patientMaster = Patient::firstOrCreate(
+                ['nom' => $request->nom, 'prenom' => $request->prenom],
+                [
+                    'nom'        => $request->nom,
+                    'prenom'     => $request->prenom,
+                    'sexe'       => $request->sexe ?? 'M',
+                    'age'        => $request->age,
+                    'phone'      => $request->telephone,
+                    'address'    => $request->adresse,
+                    'profession' => $request->profession,
+                    'tension'    => $request->ta,
+                    'temperature'=> $request->temperature,
+                    'spo2'       => $request->spo2,
+                    'fc'         => $request->fc,
+                ]
+            );
+
+            // 2. Create TraitementPatient (dossier de traitement)
+            $patientData = $request->only([
+                'nom','prenom','age','sexe','adresse','profession','telephone',
+                'ta','temperature','spo2','fc'
+            ]);
+
+            if ($personnel) {
+                $patientData['patient_id'] = $patientMaster->id;
+                $patientData['personnel_id'] = $personnel->id;
+                $patientData['etablissement_id'] = $personnel->etablissement_id ?? $request->header('X-Etablissement');
+            }
+
+            $patient = TraitementPatient::create($patientData);
+
+            // 3. Create medication lines (group administrations by medication)
             if ($request->filled('traitements')) {
-                foreach ($request->traitements as $index => $ligne) {
-                    $patient->traitements()->create([...$ligne, 'ordre' => $index]);
+                $grouped = [];
+                foreach ($request->traitements as $ligne) {
+                    $med = trim($ligne['medicament'] ?? '');
+                    if ($med === '') continue;
+                    $grouped[$med][] = [
+                        'date' => $ligne['date'] ?? null,
+                        'dose' => $ligne['qte'] ?? null,
+                        'type' => $ligne['type_traitement'] ?? null,
+                        'notes' => $ligne['notes'] ?? null,
+                    ];
+                }
+
+                foreach ($grouped as $medName => $entries) {
+                    $data = [
+                        'traitement_patient_id' => $patient->id,
+                        'medicament' => $medName,
+                        'type' => $entries[0]['type'] ?? null,
+                        'notes' => $entries[0]['notes'] ?? null,
+                        'ordre' => 0,
+                    ];
+
+                    // Fill up to 5 date/dose columns
+                    for ($i = 0; $i < 5; $i++) {
+                        $idx = $i;
+                        $data['date_' . ($i + 1)] = isset($entries[$idx]['date']) ? $entries[$idx]['date'] : null;
+                        $data['dose_' . ($i + 1)] = isset($entries[$idx]['dose']) ? (string)$entries[$idx]['dose'] : null;
+                    }
+
+                    if ($personnel) {
+                        $data['created_by'] = $personnel->id;
+                        $data['personnel_id'] = $personnel->id;
+                        $data['etablissement_id'] = $personnel->etablissement_id ?? $request->header('X-Etablissement');
+                    }
+
+                    TraitementLigne::create($data);
                 }
             }
 
@@ -110,9 +156,6 @@ class TraitementController extends Controller
         }
     }
 
-    /**
-     * Afficher un dossier de traitement complet
-     */
     public function show($id): JsonResponse
     {
         $dossier = TraitementPatient::with('traitements')->findOrFail($id);
@@ -123,9 +166,6 @@ class TraitementController extends Controller
         ]);
     }
 
-    /**
-     * Mettre à jour un dossier de traitement
-     */
     public function update(Request $request, $id): JsonResponse
     {
         $dossier = TraitementPatient::findOrFail($id);
@@ -141,35 +181,62 @@ class TraitementController extends Controller
             'temperature'  => 'nullable|string|max:10',
             'spo2'         => 'nullable|string|max:10',
             'fc'           => 'nullable|string|max:10',
-            'traitements'              => 'nullable|array',
-            'traitements.*.medicament' => 'required|string|max:150',
-            'traitements.*.type'       => 'nullable|string|max:50',
-            'traitements.*.date_1'     => 'nullable|date',
-            'traitements.*.dose_1'     => 'nullable|string|max:50',
-            'traitements.*.date_2'     => 'nullable|date',
-            'traitements.*.dose_2'     => 'nullable|string|max:50',
-            'traitements.*.date_3'     => 'nullable|date',
-            'traitements.*.dose_3'     => 'nullable|string|max:50',
-            'traitements.*.date_4'     => 'nullable|date',
-            'traitements.*.dose_4'     => 'nullable|string|max:50',
-            'traitements.*.date_5'     => 'nullable|date',
-            'traitements.*.dose_5'     => 'nullable|string|max:50',
-            'traitements.*.notes'      => 'nullable|string',
+            'traitements'                   => 'nullable|array',
+            'traitements.*.medicament'      => 'required|string|max:255',
+            'traitements.*.date'            => 'required|date',
+            'traitements.*.qte'            => 'nullable|integer',
+            'traitements.*.heure_prise'     => 'nullable|string|max:100',
+            'traitements.*.type_traitement' => 'nullable|string|max:50',
+            'traitements.*.nbr_jours'       => 'nullable|integer',
+            'traitements.*.fait'            => 'nullable|boolean',
+            'traitements.*.actif'           => 'nullable|boolean',
         ]);
 
         try {
-            // Mettre à jour le patient
             $dossier->update($request->only([
-                'nom','prenom','age','adresse','profession','telephone',
+                'nom','prenom','age','sexe','adresse','profession','telephone',
                 'ta','temperature','spo2','fc'
             ]));
 
-            // Supprimer les anciennes lignes et recréer
-            $dossier->traitements()->delete();
+            // Delete old medication lines for this dossier
+            TraitementLigne::where('traitement_patient_id', $dossier->id)->delete();
 
             if ($request->filled('traitements')) {
-                foreach ($request->traitements as $index => $ligne) {
-                    $dossier->traitements()->create([...$ligne, 'ordre' => $index]);
+                $personnel = $request->user();
+                $grouped = [];
+                foreach ($request->traitements as $ligne) {
+                    $med = trim($ligne['medicament'] ?? '');
+                    if ($med === '') continue;
+                    $grouped[$med][] = [
+                        'date' => $ligne['date'] ?? null,
+                        'dose' => $ligne['qte'] ?? null,
+                        'type' => $ligne['type_traitement'] ?? null,
+                        'notes' => $ligne['notes'] ?? null,
+                    ];
+                }
+
+                foreach ($grouped as $medName => $entries) {
+                    $data = [
+                        'traitement_patient_id' => $dossier->id,
+                        'medicament' => $medName,
+                        'type' => $entries[0]['type'] ?? null,
+                        'notes' => $entries[0]['notes'] ?? null,
+                        'ordre' => 0,
+                    ];
+
+                    for ($i = 0; $i < 5; $i++) {
+                        $idx = $i;
+                        $data['date_' . ($i + 1)] = isset($entries[$idx]['date']) ? $entries[$idx]['date'] : null;
+                        $data['dose_' . ($i + 1)] = isset($entries[$idx]['dose']) ? (string)$entries[$idx]['dose'] : null;
+                    }
+
+                    if ($personnel) {
+                        $data['created_by'] = $personnel->id;
+                        $data['personnel_id'] = $personnel->id;
+                        $data['etablissement_id'] = $personnel->etablissement_id ?? $request->header('X-Etablissement');
+                    }
+
+                    TraitementLigne::create($data);
                 }
             }
 
@@ -187,9 +254,6 @@ class TraitementController extends Controller
         }
     }
 
-    /**
-     * Supprimer un dossier de traitement (soft delete)
-     */
     public function destroy($id): JsonResponse
     {
         $dossier = TraitementPatient::findOrFail($id);
@@ -210,9 +274,6 @@ class TraitementController extends Controller
         }
     }
 
-    /**
-     * Obtenir les statistiques
-     */
     public function statistiques(): JsonResponse
     {
         try {

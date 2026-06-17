@@ -140,7 +140,7 @@ class Registre extends Model
      */
     public function getStatutRdvAttribute(): string
     {
-        if ($this->est_rdv_aujourd'hui) {
+        if ($this->est_rdv_aujourd_hui) {
             return 'Aujourd\'hui';
         }
         
@@ -156,7 +156,7 @@ class Registre extends Model
      */
     public function getStatutRdvCouleurAttribute(): string
     {
-        if ($this->est_rdv_aujourd'hui) {
+        if ($this->est_rdv_aujourd_hui) {
             return 'orange';
         }
         

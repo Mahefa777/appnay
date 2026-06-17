@@ -30,7 +30,7 @@ import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { useSimpleConsultationsDebug } from '../hooks/useSimpleConsultationsDebug.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
-import { getStatusLabel, getStatusColor, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
+import { getStatusLabel, getStatusColor, getTypeConsultationLabel, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
 
 export default function ConsultationsPageDebug() {
   const { personnel } = usePersonnel();
@@ -257,7 +257,6 @@ export default function ConsultationsPageDebug() {
                 <SelectValue placeholder="Statut" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Tous les statuts</SelectItem>
                 {CONSULTATION_STATUS_OPTIONS.map((status) => (
                   <SelectItem key={status.value} value={status.value}>
                     {status.label}
@@ -271,7 +270,6 @@ export default function ConsultationsPageDebug() {
                 <SelectValue placeholder="Paiement" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value=""></SelectItem>
                 {PAYMENT_STATUS_OPTIONS.map((status) => (
                   <SelectItem key={status.value} value={status.value}>
                     {status.label}
@@ -376,7 +374,7 @@ export default function ConsultationsPageDebug() {
                         </span>
                       )}
                     </TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="text-center">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -411,13 +409,13 @@ export default function ConsultationsPageDebug() {
                       
                       <TableCell>
                         <div className="max-w-xs truncate">
-                          {consultation.type_consultation || 'Non spécifié'}
+                          {getTypeConsultationLabel(consultation.type_consultation)}
                         </div>
                       </TableCell>
                       
                       <TableCell>
-                        <Badge className={getPaymentStatusColor(consultation.payment_status)}>
-                          {getPaymentStatusLabel(consultation.payment_status)}
+                        <Badge className={getPaymentStatusColor(consultation.statut_paiement)}>
+                          {getPaymentStatusLabel(consultation.statut_paiement)}
                         </Badge>
                       </TableCell>
                       

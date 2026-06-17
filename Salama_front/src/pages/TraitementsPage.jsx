@@ -9,7 +9,8 @@ import {
   Eye,
   FileText,
   Calendar,
-  Clock
+  Clock,
+  Pill
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -18,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import TraitementModal from '../components/TraitementModal.jsx';
 import TraitementDetailModal from '../components/TraitementDetailModal.jsx';
+import TraitementPlanView from '../components/traitement/TraitementPlanView.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
@@ -40,6 +42,7 @@ export default function TraitementsPage() {
   const [viewingEntry, setViewingEntry] = useState(null);
   const [defaultValues, setDefaultValues] = useState(null);
   const [stats, setStats] = useState({ total: 0, ce_mois: 0, cette_semaine: 0 });
+  const [planPatient, setPlanPatient] = useState(null);
 
   // Charger les données
   const loadData = useCallback(async () => {
@@ -120,6 +123,51 @@ export default function TraitementsPage() {
     setViewingEntry(entry);
   };
 
+  const handleViewPlan = (entry) => {
+    const traitements = entry.traitements || [];
+    const joursMap = {};
+
+    traitements.forEach((t, idx) => {
+      const dateStr = t.date ? t.date.split('T')[0] : new Date().toISOString().split('T')[0];
+      if (!joursMap[dateStr]) {
+        const jourNum = Object.keys(joursMap).length + 1;
+        joursMap[dateStr] = {
+          id: `jour-${jourNum}-${entry.id}`,
+          numero: jourNum,
+          date: dateStr,
+          medicaments: [],
+        };
+      }
+      const jour = joursMap[dateStr];
+      let med = jour.medicaments.find(m => m.nom === t.medicament);
+      if (!med) {
+        med = { id: `med-${t.id || idx}`, nom: t.medicament || 'Médicament', administrations: [] };
+        jour.medicaments.push(med);
+      }
+      med.administrations.push({
+        id: `adm-${t.id || idx}`,
+        heure: t.heure_prise || '',
+        dose: t.qte ? String(t.qte) : '',
+      });
+    });
+
+    const jours = Object.values(joursMap).sort((a, b) => a.date.localeCompare(b.date));
+
+    setPlanPatient({
+      patient: {
+        nom: entry.nom,
+        prenom: entry.prenom,
+        age: entry.age,
+      },
+      jours: jours.length > 0 ? jours : [{
+        id: 'jour-1',
+        numero: 1,
+        date: new Date().toISOString().split('T')[0],
+        medicaments: [],
+      }],
+    });
+  };
+
   const handleModalSuccess = () => {
     setIsModalOpen(false);
     setEditingEntry(null);
@@ -155,6 +203,22 @@ export default function TraitementsPage() {
   useEffect(() => {
     setPage(1);
   }, [search, dateDebut, dateFin]);
+
+  // Si on consulte le plan de traitement
+  if (planPatient) {
+    return (
+      <div className="max-w-7xl mx-auto px-6 py-6">
+        <TraitementPlanView
+          patient={planPatient.patient}
+          joursExistants={planPatient.jours}
+          onRetour={() => {
+            setPlanPatient(null);
+            loadData();
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -297,7 +361,16 @@ export default function TraitementsPage() {
                       </TableCell>
                       <TableCell>{formatDate(entry.created_at)}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleViewPlan(entry)}
+                            className="flex items-center gap-1 text-teal-600 border-teal-200 hover:bg-teal-50"
+                            title="Plan de traitement"
+                          >
+                            <Pill className="h-3 w-3" />
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
@@ -371,7 +444,16 @@ export default function TraitementsPage() {
           editingEntry={editingEntry}
           defaultValues={defaultValues}
           onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
-          onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); loadData(); }}
+          onSuccess={async (updatedEntry) => {
+            setIsModalOpen(false);
+            setEditingEntry(null);
+            setDefaultValues(null);
+            if (updatedEntry) {
+              setData((current) => current.map((item) => item.id === updatedEntry.id ? updatedEntry : item));
+              setViewingEntry((current) => current?.id === updatedEntry.id ? updatedEntry : current);
+            }
+            await loadData();
+          }}
         />
       )}
 

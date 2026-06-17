@@ -13,12 +13,22 @@ const api = axios.create({
   },
 });
 
-// Intercepteur pour ajouter le token d'authentification
+// Intercepteur pour ajouter le token d'authentification + établissement
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('auth_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    // Ajouter automatiquement l'ID de l'établissement depuis localStorage
+    const etabData = localStorage.getItem('etablissement_data');
+    if (etabData) {
+      try {
+        const etab = JSON.parse(etabData);
+        if (etab?.id) {
+          config.headers['X-Etablissement-Id'] = etab.id;
+        }
+      } catch (e) {}
     }
     return config;
   },
@@ -53,6 +63,7 @@ export const apiService = {
     create: (data) => api.post('/patients', data),
     update: (id, data) => api.put(`/patients/${id}`, data),
     delete: (id) => api.delete(`/patients/${id}`),
+    toggleUrgence: (id) => api.put(`/patients/${id}/toggle-urgence`),
   },
 
   // Rendez-vous

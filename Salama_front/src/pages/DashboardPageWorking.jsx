@@ -16,6 +16,7 @@ import { Badge } from '../components/ui/Badge.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
+import { getConsultationStatutLabel, getPaymentStatusLabel } from '../lib/statusUtils.js';
 import { useState, useEffect } from 'react';
 
 export default function DashboardPageWorking() {
@@ -201,12 +202,10 @@ export default function DashboardPageWorking() {
                     <div className="flex items-center gap-2 mb-1">
                       <h4 className="font-medium">{consultation.patient?.nom_complet || 'Patient'}</h4>
                       <Badge className={getStatusColor(consultation.statut)}>
-                        {consultation.statut === 'completed' ? 'Complétée' : 
-                         consultation.statut === 'pending' ? 'En attente' : 'Annulée'}
+                        {getConsultationStatutLabel(consultation.statut)}
                       </Badge>
                       <Badge className={getPaymentStatusColor(consultation.statut_paiement)}>
-                        {consultation.statut_paiement === 'paye' ? 'Payée' : 
-                         consultation.statut_paiement === 'pending' ? 'En attente' : 'Impayée'}
+                        {getPaymentStatusLabel(consultation.statut_paiement)}
                       </Badge>
                     </div>
                     <div className="flex items-center gap-4 text-sm text-gray-600">

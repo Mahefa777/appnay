@@ -47,6 +47,10 @@ return [
             'provider' => 'users',
             'hash' => false,
         ],
+        'etablissement' => [
+            'driver' => 'session',
+            'provider' => 'etablissements',
+        ],
     ],
 
     /*
@@ -70,6 +74,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'etablissements' => [
+            'driver' => 'eloquent',
+            'model' => \App\Models\Etablissement::class,
         ],
 
         // 'users' => [

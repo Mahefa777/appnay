@@ -15,40 +15,48 @@ class AnalyseRegistreController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = AnalyseRegistre::with('examens');
+        try {
+            $query = AnalyseRegistre::with('examens');
 
-        // Recherche par nom/prénom
-        if ($request->has('search')) {
-            $search = $request->get('search');
-            $query->where(function($q) use ($search) {
-                $q->where('nom', 'LIKE', "%{$search}%")
-                  ->orWhere('prenom', 'LIKE', "%{$search}%");
-            });
+            // Recherche par nom/prénom
+            if ($request->has('search')) {
+                $search = $request->get('search');
+                $query->where(function($q) use ($search) {
+                    $q->where('nom', 'LIKE', "%{$search}%")
+                      ->orWhere('prenom', 'LIKE', "%{$search}%");
+                });
+            }
+
+            // Filtrage par date
+            if ($request->filled('date')) {
+                $query->where('date_analyse', $request->get('date'));
+            }
+
+            // Filtrage par statut de paiement
+            if ($request->filled('statut_paiement')) {
+                $query->where('statut_paiement', $request->get('statut_paiement'));
+            }
+
+            // Tri
+            $sortBy = $request->get('sort_by', 'date_analyse');
+            $sortOrder = $request->get('sort_order', 'desc');
+            $query->orderBy($sortBy, $sortOrder);
+
+            // Pagination
+            $perPage = $request->get('per_page', 15);
+            $analyses = $query->paginate($perPage);
+
+            return response()->json([
+                'success' => true,
+                'data' => $analyses
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la récupération des analyses: ' . $e->getMessage(),
+                'data' => []
+            ], 500);
         }
-
-        // Filtrage par date
-        if ($request->filled('date')) {
-            $query->where('date_analyse', $request->get('date'));
-        }
-
-        // Filtrage par statut de paiement
-        if ($request->filled('statut_paiement')) {
-            $query->where('statut_paiement', $request->get('statut_paiement'));
-        }
-
-        // Tri
-        $sortBy = $request->get('sort_by', 'date_analyse');
-        $sortOrder = $request->get('sort_order', 'desc');
-        $query->orderBy($sortBy, $sortOrder);
-
-        // Pagination
-        $perPage = $request->get('per_page', 15);
-        $analyses = $query->paginate($perPage);
-
-        return response()->json([
-            'success' => true,
-            'data' => $analyses
-        ]);
     }
 
     /**
@@ -103,12 +111,19 @@ class AnalyseRegistreController extends Controller
      */
     public function show($id): JsonResponse
     {
-        $analyse = AnalyseRegistre::with('examens')->findOrFail($id);
+        try {
+            $analyse = AnalyseRegistre::with('examens')->findOrFail($id);
 
-        return response()->json([
-            'success' => true,
-            'data' => $analyse
-        ]);
+            return response()->json([
+                'success' => true,
+                'data' => $analyse
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Analyse non trouvée ou erreur: ' . $e->getMessage()
+            ], 404);
+        }
     }
 
     /**

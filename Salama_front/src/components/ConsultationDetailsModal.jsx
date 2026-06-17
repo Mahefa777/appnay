@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Calendar, Clock, User, FileText, Heart, Activity, DollarSign, Stethoscope, AlertCircle } from 'lucide-react';
+import { getTypeConsultationLabel, getPaymentStatusLabel, getSexeLabel } from '../lib/statusUtils.js';
 
 const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
   if (!isOpen || !consultation) return null;
@@ -38,7 +39,7 @@ const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
       'impaye': { bg: 'bg-red-100', text: 'text-red-800', label: 'Impayé' }
     };
     
-    const config = statusConfig[status] || { bg: 'bg-gray-100', text: 'text-gray-800', label: status };
+    const config = statusConfig[status] || { bg: 'bg-gray-100', text: 'text-gray-800', label: getPaymentStatusLabel(status) };
     
     return (
       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.bg} ${config.text}`}>
@@ -55,7 +56,7 @@ const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
       'negatif': { bg: 'bg-green-100', text: 'text-green-800', label: 'Négatif' }
     };
     
-    const config = tdrConfig[tdr] || { bg: 'bg-gray-100', text: 'text-gray-800', label: tdr };
+    const config = tdrConfig[tdr] || { bg: 'bg-gray-100', text: 'text-gray-800', label: 'Non défini' };
     
     return (
       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.bg} ${config.text}`}>
@@ -102,7 +103,7 @@ const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-600">Sexe</label>
-                <p className="text-gray-900">{consultation.sexe === 'M' ? 'Masculin' : consultation.sexe === 'F' ? 'Féminin' : consultation.sexe}</p>
+                <p className="text-gray-900">{getSexeLabel(consultation.sexe)}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-600">Téléphone</label>
@@ -218,15 +219,15 @@ const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium text-gray-600">Montant</label>
-                <p className="text-gray-900 font-semibold">{formatCurrency(consultation.consultation_fee)}</p>
+                <p className="text-gray-900 font-semibold">{formatCurrency(consultation.montant)}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-600">Statut de paiement</label>
-                <p className="text-gray-900">{getStatusBadge(consultation.payment_status)}</p>
+                <p className="text-gray-900">{getStatusBadge(consultation.statut_paiement)}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-600">Type de consultation</label>
-                <p className="text-gray-900 capitalize">{consultation.type_consultation?.replace(/_/g, ' ') || 'Non spécifié'}</p>
+                <p className="text-gray-900">{getTypeConsultationLabel(consultation.type_consultation)}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-600">Médecin</label>

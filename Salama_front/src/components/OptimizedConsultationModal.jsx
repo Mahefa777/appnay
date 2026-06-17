@@ -23,6 +23,7 @@ import { Badge } from './ui/Badge.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
+import { getSexeLabel } from '../lib/statusUtils.js';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 // Options statiques (déplacées hors des hooks)
@@ -372,7 +373,7 @@ export default function OptimizedConsultationModal({ isOpen, onClose, onSuccess,
                     <div className="flex-1">
                       <h4 className="font-medium text-teal-900">{selectedPatient.nom_complet}</h4>
                       <p className="text-sm text-teal-700">
-                        {selectedPatient.telephone} • {selectedPatient.age} ans • {selectedPatient.sexe}
+                        {selectedPatient.telephone} • {selectedPatient.age} ans • {getSexeLabel(selectedPatient.sexe)}
                       </p>
                     </div>
                     <Button

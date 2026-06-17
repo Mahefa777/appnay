@@ -14,7 +14,7 @@ class Etablissement extends Authenticatable
     protected $fillable = [
         'nom', 'email', 'password', 'telephone',
         'adresse', 'ville', 'logo', 'is_active',
-        'premier_acces', 'token_permanent',
+        'premier_acces', 'token_permanent', 'code_etablissement',
     ];
 
     protected $hidden = ['password', 'token_permanent'];

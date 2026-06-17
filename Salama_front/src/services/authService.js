@@ -23,12 +23,22 @@ class AuthService {
 
   // Configuration des intercepteurs pour les requêtes et réponses
   setupInterceptors() {
-    // Intercepteur de requête : ajouter le token JWT
+    // Intercepteur de requête : ajouter le token JWT + établissement
     apiClient.interceptors.request.use(
       (config) => {
         const token = this.getToken();
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
+        }
+        // Ajouter automatiquement l'ID de l'établissement depuis localStorage
+        const etabData = localStorage.getItem('etablissement_data');
+        if (etabData) {
+          try {
+            const etab = JSON.parse(etabData);
+            if (etab?.id) {
+              config.headers['X-Etablissement-Id'] = etab.id;
+            }
+          } catch (e) {}
         }
         return config;
       },
@@ -236,7 +246,7 @@ class AuthService {
     if (!user) return false;
     
     // Les admins ont toutes les permissions
-    if (personnel.role === 'admin') return true;
+    if (user.role === 'admin') return true;
     
     // Vérifier les permissions de l'utilisateur
     const permissions = user.permissions || [];

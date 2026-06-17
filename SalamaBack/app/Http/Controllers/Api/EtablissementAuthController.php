@@ -91,4 +91,56 @@ class EtablissementAuthController extends Controller
             ]
         ]);
     }
+
+    public function create(Request $request)
+    {
+        try {
+            $request->validate([
+                'secret_key' => 'required|string',
+                'nom'        => 'required|string|max:150',
+                'email'      => 'required|email|unique:etablissements,email',
+                'password'   => 'required|string|min:6|confirmed',
+                'telephone'  => 'nullable|string|max:50',
+                'adresse'    => 'nullable|string|max:255',
+                'ville'      => 'nullable|string|max:100',
+            ]);
+
+            $secretKey = $request->input('secret_key');
+            $expectedKey = config('app.superadmin_creation_key');
+
+            if (!$expectedKey || $secretKey !== $expectedKey) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Clé secrète invalide'
+                ], 403);
+            }
+
+            $etablissement = Etablissement::create([
+                'nom'            => trim($request->nom),
+                'email'          => strtolower(trim($request->email)),
+                'password'       => bcrypt($request->password),
+                'telephone'      => $request->telephone,
+                'adresse'        => $request->adresse,
+                'ville'          => $request->ville,
+                'is_active'      => true,
+                'premier_acces'  => false,
+                'token_permanent'=> null,
+            ]);
+
+            return response()->json([
+                'success'       => true,
+                'message'       => 'Établissement créé avec succès',
+                'etablissement' => [
+                    'id'    => $etablissement->id,
+                    'nom'   => $etablissement->nom,
+                    'email' => $etablissement->email,
+                ],
+            ], 201);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 500);
+        }
+    }
 }

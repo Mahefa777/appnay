@@ -84,6 +84,8 @@ return [
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 
+    'superadmin_creation_key' => env('SUPERADMIN_CREATION_KEY', 'trondromasaka'),
+
     /*
     |--------------------------------------------------------------------------
     | Encryption Key

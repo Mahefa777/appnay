@@ -30,6 +30,7 @@ import { usePermissions } from '../hooks/usePermissions.jsx';
 import apiService from '../services/apiService';
 import { toast } from 'sonner';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils';
+import { getTypeConsultationLabel } from '../lib/statusUtils';
 
 export default function ConsultationsPage() {
   const { user } = useAuth();
@@ -862,16 +863,16 @@ export default function ConsultationsPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Type de consultation</h3>
-                  <p className="text-lg font-semibold">Générale</p>
+                  <p className="text-lg font-semibold">{getTypeConsultationLabel(selectedConsultation.type_consultation)}</p>
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Statut</h3>
-                  <div className={`flex items-center px-2 py-1 rounded-full text-xs ${getStatutBadge('terminee').color}`}>
+                  <div className={`flex items-center px-2 py-1 rounded-full text-xs ${getStatutBadge(selectedConsultation.statut || 'terminee').color}`}>
                     {(() => {
-                      const Icon = getStatutBadge('terminee').icon;
+                      const Icon = getStatutBadge(selectedConsultation.statut || 'terminee').icon;
                       return <Icon className="h-3 w-3 mr-1" />;
                     })()}
-                    {getStatutBadge('terminee').label}
+                    {getStatutBadge(selectedConsultation.statut || 'terminee').label}
                   </div>
                 </div>
               </div>

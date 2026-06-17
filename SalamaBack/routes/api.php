@@ -21,6 +21,7 @@ Route::prefix('patients')->group(function () {
     Route::post('/bulk-update', [App\Http\Controllers\Api\PatientController::class, 'bulkUpdate']);
     Route::get('/export', [App\Http\Controllers\Api\PatientController::class, 'export']);
     Route::get('/statistics', [App\Http\Controllers\Api\PatientController::class, 'statistics']);
+    Route::put('/{id}/toggle-urgence', [App\Http\Controllers\Api\PatientController::class, 'toggleUrgence']);
     Route::get('/{id}', [App\Http\Controllers\Api\PatientController::class, 'show']);
     Route::put('/{id}', [App\Http\Controllers\Api\PatientController::class, 'update']);
     Route::delete('/{id}', [App\Http\Controllers\Api\PatientController::class, 'destroy']);

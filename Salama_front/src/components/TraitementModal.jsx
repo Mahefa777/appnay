@@ -1,9 +1,15 @@
-import { useState, useEffect } from 'react';
-import { Plus, Trash2, User, Activity, PlusCircle } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { User, Activity } from 'lucide-react';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import { Label } from './ui/Label.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
+import TraitementJourAccordion from './traitement/TraitementJourAccordion.jsx';
+import {
+  getDateDuJour,
+  genererId,
+  ajouterJourSuivant,
+} from '../utils/traitementUtils.js';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 
@@ -13,65 +19,97 @@ const MEDICAMENTS_SUGGESTIONS = [
   'Charbon actif cp', 'Cipro inj', 'Cipro cp'
 ];
 
-// Ligne vide avec 3 dates par défaut — sans limite
-const newLigneVide = () => ({
-  medicament: '',
-  type: '',
-  date_1: '', dose_1: '',
-  date_2: '', dose_2: '',
-  date_3: '', dose_3: '',
-  notes: '',
-  _nbDates: 3, // croît dynamiquement sans limite
-});
-
 const initialFormData = {
-  nom: '', prenom: '', age: '', adresse: '',
-  profession: '', telephone: '', ta: '',
+  nom: '', prenom: '', age: '', sexe: '',
+  adresse: '', profession: '', telephone: '', ta: '',
   temperature: '', spo2: '', fc: '',
 };
 
-const cleanDate = (val) => {
-  if (!val) return '';
-  return val.includes('T') ? val.split('T')[0] : val.split(' ')[0];
-};
+function creerPremierJour() {
+  return {
+    id: 'jour-1',
+    numero: 1,
+    date: getDateDuJour(),
+    medicaments: [],
+  };
+}
 
-// Calculer combien de dates sont remplies pour une ligne (sans limite)
-const getNbDatesRemplies = (ligne) => {
-  let max = 3;
-  let i = 4;
-  while (ligne[`date_${i}`] || ligne[`dose_${i}`]) {
-    max = i;
-    i++;
-  }
-  return max;
-};
+function nouveauMedicament() {
+  return {
+    id: genererId('med'),
+    nom: '',
+    administrations: [],
+  };
+}
 
 export default function TraitementModal({ isOpen, onClose, onSuccess, editingEntry, defaultValues }) {
   const [formData, setFormData] = useState(initialFormData);
-  const [lignes, setLignes] = useState([newLigneVide()]);
+  const [jours, setJours] = useState([creerPremierJour()]);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  // Réinitialiser à la fermeture
   useEffect(() => {
     if (!isOpen) {
       setFormData(initialFormData);
-      setLignes([newLigneVide()]);
+      setJours([creerPremierJour()]);
       setErrors({});
     }
   }, [isOpen]);
 
-  // Doit avoir defaultValues dans les dépendances
   useEffect(() => {
     if (!isOpen) return;
     if (editingEntry) {
-      // ... logique édition ...
+      const rawTraitements = editingEntry.traitements?.data ?? editingEntry.traitements ?? [];
+      const joursMap = {};
+
+      rawTraitements.forEach((t, idx) => {
+        const dateStr = t.date ? String(t.date).split('T')[0] : getDateDuJour();
+        if (!joursMap[dateStr]) {
+          const jourNum = Object.keys(joursMap).length + 1;
+          joursMap[dateStr] = {
+            id: `jour-${jourNum}`,
+            numero: jourNum,
+            date: dateStr,
+            medicaments: [],
+          };
+        }
+        const jour = joursMap[dateStr];
+        let med = jour.medicaments.find(m => m.nom === (t.medicament || ''));
+        if (!med) {
+          med = { id: `med-${jour.numero}-${jour.medicaments.length + 1}-${idx}`, nom: t.medicament || '', administrations: [] };
+          jour.medicaments.push(med);
+        }
+        med.administrations.push({
+          id: `adm-${idx}-${Date.now()}`,
+          heure: t.heure_prise || '',
+          dose: t.qte != null ? String(t.qte) : '',
+        });
+      });
+
+      const joursReconstruits = Object.values(joursMap)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map(j => ({ ...j, medicaments: j.medicaments.map(m => ({ ...m, administrations: m.administrations || [] })) }));
+
+      setFormData({
+        nom:         editingEntry.nom         || '',
+        prenom:      editingEntry.prenom      || '',
+        age:         editingEntry.age         || '',
+        sexe:        editingEntry.sexe        || '',
+        adresse:     editingEntry.adresse     || '',
+        profession:  editingEntry.profession  || '',
+        telephone:   editingEntry.telephone   || '',
+        ta:          editingEntry.ta          || '',
+        temperature: editingEntry.temperature || '',
+        spo2:        editingEntry.spo2        || '',
+        fc:          editingEntry.fc          || '',
+      });
+      setJours(joursReconstruits.length > 0 ? joursReconstruits : [creerPremierJour()]);
     } else if (defaultValues) {
-      // ✅ Pré-remplir depuis la consultation
       setFormData({
         nom:         defaultValues.nom         || '',
         prenom:      defaultValues.prenom      || '',
         age:         defaultValues.age         || '',
+        sexe:        defaultValues.sexe        || '',
         adresse:     defaultValues.adresse     || '',
         profession:  defaultValues.profession  || '',
         telephone:   defaultValues.telephone   || '',
@@ -80,78 +118,53 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         spo2:        defaultValues.spo2        || '',
         fc:          defaultValues.fc          || '',
       });
-      setLignes([newLigneVide()]);
+      setJours([creerPremierJour()]);
     } else {
       setFormData(initialFormData);
-      setLignes([newLigneVide()]);
+      setJours([creerPremierJour()]);
     }
-  }, [isOpen, editingEntry, defaultValues]); // ← defaultValues dans les dépendances
+  }, [isOpen, editingEntry, defaultValues]);
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors(prev => ({ ...prev, [field]: '' }));
   };
 
-  const addLigne = () => setLignes(prev => [...prev, newLigneVide()]);
+  const handleAjouterJour = useCallback((jourPrecedent) => {
+    setJours(prev => [...prev, ajouterJourSuivant(jourPrecedent)]);
+  }, []);
 
-  const removeLigne = (index) => {
-    if (lignes.length > 1) setLignes(prev => prev.filter((_, i) => i !== index));
-  };
-
-  // Ajouter une date à une ligne — sans limite
-  const addDateToLigne = (index) => {
-    setLignes(prev => prev.map((ligne, i) => {
-      if (i !== index) return ligne;
-      const next = ligne._nbDates + 1;
-      // Auto-incrémenter la date : prendre la dernière date saisie + 1 jour
-      const lastDate = ligne[`date_${ligne._nbDates}`];
-      let nextDate = '';
-      if (lastDate) {
-        const d = new Date(lastDate);
-        d.setDate(d.getDate() + 1);
-        nextDate = d.toISOString().split('T')[0];
-      }
-      return { ...ligne, _nbDates: next, [`date_${next}`]: nextDate, [`dose_${next}`]: '' };
-    }));
-  };
-
-  const handleLigneChange = (index, field, value) => {
-    setLignes(prev =>
-      prev.map((ligne, i) => {
-        if (i !== index) return ligne;
-
-        const updated = { ...ligne, [field]: value };
-
-        // Si on modifie une date
-        if (field.startsWith('date_')) {
-          const currentIndex = parseInt(field.split('_')[1]);
-
-          // Auto-incrémenter toutes les dates suivantes
-          if (value) {
-            for (let n = currentIndex + 1; n <= ligne._nbDates; n++) {
-              const d = new Date(value);
-              d.setDate(d.getDate() + (n - currentIndex));
-
-              updated[`date_${n}`] = d.toISOString().split('T')[0];
-            }
-          }
-        }
-
-        return updated;
+  const handleAjouterMedicament = useCallback((jourId) => {
+    setJours(prev =>
+      prev.map(j => {
+        if (j.id !== jourId) return j;
+        return { ...j, medicaments: [...j.medicaments, nouveauMedicament()] };
       })
     );
-  };
+  }, []);
 
-  const selectMedicamentSuggestion = (index, medicament) => {
-    handleLigneChange(index, 'medicament', medicament);
-  };
+  const handleUpdateMedicament = useCallback((jourId, medMisAJour) => {
+    setJours(prev =>
+      prev.map(j => {
+        if (j.id !== jourId) return j;
+        return {
+          ...j,
+          medicaments: j.medicaments.map(m =>
+            m.id === medMisAJour.id ? medMisAJour : m
+          ),
+        };
+      })
+    );
+  }, []);
 
   const validate = () => {
     const errs = {};
     if (!formData.nom.trim())    errs.nom    = 'Le nom est requis';
     if (!formData.prenom.trim()) errs.prenom = 'Le prénom est requis';
-    if (lignes.filter(l => l.medicament.trim() !== '').length === 0)
-      errs.lignes = 'Au moins un médicament est requis';
+    const aUnMedicament = jours.some(j =>
+      j.medicaments.some(m => m.nom.trim() !== '')
+    );
+    if (!aUnMedicament) errs.lignes = 'Au moins un médicament est requis';
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -161,10 +174,38 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
     if (!validate()) return;
     setLoading(true);
     try {
+      const traitements = [];
+      jours.forEach(jour => {
+        jour.medicaments
+          .filter(m => m.nom.trim() !== '')
+          .forEach(med => {
+            if (med.administrations.length > 0) {
+              med.administrations.forEach(adm => {
+                traitements.push({
+                  medicament: med.nom.trim(),
+                  date: jour.date,
+                  qte: adm.dose ? parseInt(adm.dose, 10) || null : null,
+                  heure_prise: adm.heure || null,
+                  type_traitement: 'normal',
+                });
+              });
+            } else {
+              traitements.push({
+                medicament: med.nom.trim(),
+                date: jour.date,
+                qte: null,
+                heure_prise: null,
+                type_traitement: 'normal',
+              });
+            }
+          });
+      });
+
       const payload = {
         nom:        formData.nom.trim(),
         prenom:     formData.prenom.trim(),
         age:        formData.age.trim(),
+        sexe:       formData.sexe.trim()       || null,
         adresse:    formData.adresse.trim()    || null,
         profession: formData.profession.trim() || null,
         telephone:  formData.telephone.trim()  || null,
@@ -172,29 +213,16 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         temperature: formData.temperature.trim() || null,
         spo2:        formData.spo2.trim()        || null,
         fc:          formData.fc.trim()          || null,
-        traitements: lignes
-          .filter(l => l.medicament.trim() !== '')
-          .map(l => {
-            const t = {
-              medicament: l.medicament.trim(),
-              type:  l.type?.trim()  || null,
-              notes: l.notes?.trim() || null,
-            };
-            // Envoyer toutes les dates dynamiquement (sans limite)
-            for (let n = 1; n <= l._nbDates; n++) {
-              t[`date_${n}`] = l[`date_${n}`] || null;
-              t[`dose_${n}`] = l[`dose_${n}`]?.trim() || null;
-            }
-            return t;
-          }),
+        traitements,
       };
+
       const response = editingEntry
         ? await apiService.updateTraitement(editingEntry.id, payload)
         : await apiService.createTraitement(payload);
 
       if (response.success) {
         toast.success(editingEntry ? 'Dossier modifié avec succès' : 'Dossier créé avec succès');
-        onSuccess();
+        onSuccess(response.data ?? response);
       } else {
         toast.error(response.message || 'Erreur lors de la sauvegarde');
         setErrors({ general: response.message || 'Erreur' });
@@ -211,8 +239,10 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
   const handleClose = () => { if (!loading) onClose(); };
   if (!isOpen) return null;
 
-  // En-têtes des colonnes de dates — on prend le max de _nbDates parmi toutes les lignes
-  const maxDates = Math.max(...lignes.map(l => l._nbDates), 3);
+  const estDernierJour = (jourId) => {
+    const idx = jours.findIndex(j => j.id === jourId);
+    return idx === jours.length - 1;
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
@@ -248,6 +278,18 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
                 <Label htmlFor="age">Âge</Label>
                 <Input id="age" placeholder="18 ans" className="mt-1"
                   value={formData.age} onChange={e => handleInputChange('age', e.target.value)} disabled={loading} />
+              </div>
+              <div>
+                <Label htmlFor="sexe">Sexe</Label>
+                <select id="sexe" value={formData.sexe}
+                  onChange={e => handleInputChange('sexe', e.target.value)}
+                  disabled={loading}
+                  className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="">—</option>
+                  <option value="M">Masculin</option>
+                  <option value="F">Féminin</option>
+                </select>
               </div>
               <div>
                 <Label htmlFor="telephone">Téléphone</Label>
@@ -296,168 +338,27 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
             </div>
           </div>
 
-          {/* ── SECTION 3 : Tableau Traitements ── */}
+          {/* ── SECTION 3 : Plan de Traitement (accordéon) ── */}
           <div className="space-y-3 border-t pt-4">
             <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider border-b pb-1">
-              Traitements
+              Plan de Traitement
             </h3>
 
-            <div className="overflow-x-auto rounded-lg border border-gray-200">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="bg-gray-50">
-                    {/* Médicament */}
-                    <th className="border-b border-r border-gray-200 px-3 py-2 text-left font-semibold text-gray-700 min-w-[160px]">
-                      Médicament
-                    </th>
-                    {/* Type */}
-                    <th className="border-b border-r border-gray-200 px-2 py-2 text-left font-semibold text-gray-700 w-50">
-                      Type
-                    </th>
-                    {/* Colonnes Date/Dose — 3 affichées par défaut, max 5 */}
-                    {Array.from({ length: maxDates }, (_, i) => i + 1).map(n => (
-                      <th
-                        key={`th-date-${n}`}
-                        colSpan={2}
-                        className="border-b border-r border-gray-200 px-2 py-2 text-center font-semibold text-teal-700 min-w-[200px]"
-                      >
-                        Date {n} / Dose {n}
-                      </th>
-                    ))}
-                    {/* Actions */}
-                    <th className="border-b border-gray-200 px-2 py-2 text-center font-semibold text-gray-700 w-24">
-                      Actions
-                    </th>
-                  </tr>
-                  {/* Sous-en-têtes Date / Dose pour chaque colonne */}
-                  <tr className="bg-gray-50 text-xs text-gray-500">
-                    <th className="border-b border-r border-gray-200 px-3 py-1" />
-                    <th className="border-b border-r border-gray-200 px-2 py-1" />
-                    {Array.from({ length: maxDates }, (_, i) => i + 1).map(n => (
-                      [
-                        <th key={`sub-date-${n}`} className="border-b border-r border-gray-200 px-2 py-1 text-center font-normal">
-                          Date
-                        </th>,
-                        <th key={`sub-dose-${n}`} className="border-b border-r border-gray-200 px-2 py-1 text-center font-normal">
-                          Dose
-                        </th>
-                      ]
-                    ))}
-                    <th className="border-b border-gray-200 px-2 py-1" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {lignes.map((ligne, index) => (
-                    <tr key={index} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-
-                      {/* Médicament avec suggestions */}
-                      <td className="border-b border-r border-gray-200 px-2 py-1 align-top">
-                        <div className="relative">
-                          <Input
-                            value={ligne.medicament}
-                            onChange={e => handleLigneChange(index, 'medicament', e.target.value)}
-                            placeholder="Médicament"
-                            disabled={loading}
-                            className="w-full h-8 text-sm"
-                          />
-                          {ligne.medicament === '' && (
-                            <div className="absolute z-20 w-56 bg-white border border-gray-200 rounded-md shadow-lg mt-1 max-h-36 overflow-y-auto">
-                              {MEDICAMENTS_SUGGESTIONS.map(med => (
-                                <button key={med} type="button"
-                                  onClick={() => selectMedicamentSuggestion(index, med)}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-teal-50 text-sm"
-                                  disabled={loading}
-                                >
-                                  {med}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Type */}
-                      <td className="border-b border-r border-gray-200 px-1 py-1">
-                        <Input
-                          value={ligne.type}
-                          onChange={e => handleLigneChange(index, 'type', e.target.value)}
-                          placeholder="cp/inj"
-                          disabled={loading}
-                          className="w-full h-8 text-sm"
-                        />
-                      </td>
-
-                      {/* Colonnes Date + Dose — afficher jusqu'à _nbDates, griser le reste */}
-                      {Array.from({ length: maxDates }, (_, i) => i + 1).map(n => {
-                        const visible = n <= ligne._nbDates;
-                        return [
-                          <td key={`date-${index}-${n}`} className="border-b border-r border-gray-200 px-1 py-1">
-                            {visible ? (
-                              <Input
-                                type="date"
-                                value={ligne[`date_${n}`]}
-                                onChange={e => handleLigneChange(index, `date_${n}`, e.target.value)}
-                                disabled={loading}
-                                className="w-full h-8 text-xs"
-                              />
-                            ) : (
-                              <div className="h-8 bg-gray-100 rounded opacity-40" />
-                            )}
-                          </td>,
-                          <td key={`dose-${index}-${n}`} className="border-b border-r border-gray-200 px-1 py-1">
-                            {visible ? (
-                              <Input
-                                value={ligne[`dose_${n}`]}
-                                onChange={e => handleLigneChange(index, `dose_${n}`, e.target.value)}
-                                placeholder="dose"
-                                disabled={loading}
-                                className="w-16 h-8 text-sm text-center"
-                              />
-                            ) : (
-                              <div className="h-8 bg-gray-100 rounded opacity-40" />
-                            )}
-                          </td>
-                        ];
-                      })}
-
-                      {/* Actions : + date et supprimer ligne */}
-                      <td className="border-b border-gray-200 px-2 py-1 text-center align-middle">
-                        <div className="flex items-center justify-center gap-1">
-                          {/* Bouton + date — sans limite */}
-                          <button
-                            type="button"
-                            onClick={() => addDateToLigne(index)}
-                            disabled={loading}
-                            title="Ajouter une date (auto-incrémentée)"
-                            className="p-1 text-teal-600 hover:text-teal-800 hover:bg-teal-50 rounded transition-colors"
-                          >
-                            <PlusCircle className="h-4 w-4" />
-                          </button>
-                          {/* Bouton supprimer ligne */}
-                          <button
-                            type="button"
-                            onClick={() => removeLigne(index)}
-                            disabled={loading || lignes.length === 1}
-                            title="Supprimer ce médicament"
-                            className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors disabled:opacity-30"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="space-y-2">
+              {jours.map((jour, index) => (
+                <TraitementJourAccordion
+                  key={jour.id}
+                  jour={jour}
+                  editable
+                  estOuvertParDefaut={index === jours.length - 1}
+                  onAjouterJour={estDernierJour(jour.id) ? handleAjouterJour : undefined}
+                  onUpdateMedicament={handleUpdateMedicament}
+                  onAjouterMedicament={handleAjouterMedicament}
+                />
+              ))}
             </div>
 
             {errors.lignes && <p className="text-red-500 text-sm">{errors.lignes}</p>}
-
-            <Button type="button" variant="outline" size="sm" onClick={addLigne} disabled={loading}
-              className="flex items-center gap-1 border-teal-500 text-teal-600 hover:bg-teal-50">
-              <Plus className="h-4 w-4" />
-              Ajouter médicament
-            </Button>
           </div>
 
           {/* Erreur générale */}

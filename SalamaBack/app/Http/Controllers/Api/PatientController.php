@@ -4,12 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Patient;
-use App\Models\Utilisateur;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
-use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 
 class PatientController extends Controller
 {
@@ -18,31 +16,30 @@ class PatientController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Patient::with(['consultations']);
+        $query = Patient::withCount(['consultations']);
 
-        // Search by name or phone
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
+            $s = $request->search;
+            $query->where(function ($q) use ($s) {
+                $q->where('nom', 'like', "%{$s}%")
+                  ->orWhere('prenom', 'like', "%{$s}%")
+                  ->orWhere('phone', 'like', "%{$s}%")
+                  ->orWhere('email', 'like', "%{$s}%");
             });
         }
 
-        // Filter by sex
-        if ($request->filled('sexe')) {
+        if ($request->filled('sexe') && $request->sexe !== 'all') {
             $query->where('sexe', $request->sexe);
         }
-
-        // Filter by age range
+        if ($request->filled('blood_type') && $request->blood_type !== 'all') {
+            $query->where('blood_type', $request->blood_type);
+        }
         if ($request->filled('age_min')) {
             $query->where('age', '>=', $request->age_min);
         }
         if ($request->filled('age_max')) {
             $query->where('age', '<=', $request->age_max);
         }
-
-        // Filter by date range
         if ($request->filled('date_debut')) {
             $query->whereDate('created_at', '>=', $request->date_debut);
         }
@@ -50,24 +47,24 @@ class PatientController extends Controller
             $query->whereDate('created_at', '<=', $request->date_fin);
         }
 
-        // Pagination
-        $perPage = $request->get('per_page', 20);
-        $page = $request->get('page', 1);
+        $allowedSort = ['nom', 'prenom', 'age', 'created_at'];
+        $sortBy      = in_array($request->get('sort_by'), $allowedSort) ? $request->get('sort_by') : 'created_at';
+        $sortOrder   = $request->get('sort_order', 'desc') === 'asc' ? 'asc' : 'desc';
 
-        $patients = $query->orderBy('created_at', 'desc')
-            ->paginate($perPage, ['*'], 'page', $page);
+        $perPage  = $request->get('per_page', 20);
+        $patients = $query->orderBy($sortBy, $sortOrder)->paginate($perPage);
 
         return response()->json([
             'success' => true,
             'data' => [
-                'patients' => $patients->items(),
+                'patients'   => $patients->items(),
                 'pagination' => [
                     'current_page' => $patients->currentPage(),
-                    'last_page' => $patients->lastPage(),
-                    'per_page' => $patients->perPage(),
-                    'total' => $patients->total(),
-                    'from' => $patients->firstItem(),
-                    'to' => $patients->lastItem()
+                    'last_page'    => $patients->lastPage(),
+                    'per_page'     => $patients->perPage(),
+                    'total'        => $patients->total(),
+                    'from'         => $patients->firstItem(),
+                    'to'           => $patients->lastItem(),
                 ]
             ]
         ]);
@@ -78,21 +75,13 @@ class PatientController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        // Utiliser directement les champs du frontend - plus besoin de mapping
-        $data = $request->all();
-        
-        // Créer le name combiné si nécessaire
-        if (isset($data['nom']) && isset($data['prenom'])) {
-            $data['name'] = trim($data['prenom'] . ' ' . $data['nom']);
-        }
-
-        $validator = Validator::make($data, Patient::validationRules());
+        $validator = Validator::make($request->all(), Patient::validationRules());
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur de validation',
-                'errors' => $validator->errors()
+                'errors'  => $validator->errors()
             ], 422);
         }
 
@@ -100,13 +89,14 @@ class PatientController extends Controller
             DB::beginTransaction();
 
             $data = $validator->validated();
-            
-            // Gérer l'authentification - utiliser l'ID de l'utilisateur si disponible
+
             try {
-                $data['created_by'] = JWTAuth::user()->id ?? null;
-            } catch (\Exception $e) {
-                $data['created_by'] = null;
-            }
+                $personnel = $request->user();
+                if ($personnel) {
+                    $data['personnel_id']      = $personnel->id ?? null;
+                    $data['etablissement_id']  = $personnel->etablissement_id ?? $request->header('X-Etablissement-Id') ?? $request->header('X-Etablissement');
+                }
+            } catch (\Exception $e) {}
 
             $patient = Patient::create($data);
 
@@ -115,24 +105,27 @@ class PatientController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Patient créé avec succès',
-                'data' => $patient
+                'data'    => $patient
             ], 201);
-} catch (\Exception $e) {
+        } catch (\Exception $e) {
             DB::rollBack();
-            \Log::error('Patient creation error: ' . $e->getMessage());
-            
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la création du patient',
-                'error' => $e->getMessage()
+                'error'   => $e->getMessage()
             ], 500);
-        }    }
+        }
+    }
 
     /**
      * Display the specified patient with complete medical history
      */
-    public function show(Patient $patient): JsonResponse
+    public function show($id): JsonResponse
     {
+        $patient = Patient::find($id);
+        if (!$patient) {
+            return response()->json(['success' => false, 'message' => 'Patient introuvable'], 404);
+        }
 
         $patient->load([
             'consultations' => function ($query) {
@@ -152,14 +145,6 @@ class PatientController extends Controller
                 $query->orderBy('created_at', 'desc');
             },
             'echoCpn.createdBy',
-            'registre' => function ($query) {
-                $query->orderBy('rdv', 'desc');
-            },
-            'registre.createdBy',
-            'rdv' => function ($query) {
-                $query->orderBy('date_rdv', 'desc');
-            },
-            'rdv.utilisateur'
         ]);
 
         return response()->json([
@@ -171,8 +156,12 @@ class PatientController extends Controller
     /**
      * Update the specified patient
      */
-    public function update(Request $request, Patient $patient): JsonResponse
+    public function update(Request $request, $id): JsonResponse
     {
+        $patient = Patient::find($id);
+        if (!$patient) {
+            return response()->json(['success' => false, 'message' => 'Patient introuvable'], 404);
+        }
 
         $validator = Validator::make($request->all(), Patient::validationRulesUpdate());
 
@@ -180,30 +169,54 @@ class PatientController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur de validation',
-                'errors' => $validator->errors()
+                'errors'  => $validator->errors()
             ], 422);
         }
 
         try {
             DB::beginTransaction();
-
-            $data = $validator->validated();
-            $patient->update($data);
-
+            $patient->update($validator->validated());
             DB::commit();
 
             return response()->json([
                 'success' => true,
                 'message' => 'Patient mis à jour avec succès',
-                'data' => $patient->load(['consultations', 'analyses', 'traitements'])
+                'data'    => $patient
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la mise à jour du patient',
-                'error' => $e->getMessage()
+                'error'   => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Toggle urgence status for a patient
+     */
+    public function toggleUrgence($id): JsonResponse
+    {
+        try {
+            $patient = Patient::find($id);
+            if (!$patient) {
+                return response()->json(['success' => false, 'message' => 'Patient introuvable'], 404);
+            }
+
+            $patient->urgence = !$patient->urgence;
+            $patient->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => $patient->urgence ? 'Patient passé en mode urgence' : 'Patient retiré du mode urgence',
+                'data'    => ['urgence' => $patient->urgence],
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors du changement de statut urgence',
+                'error'   => $e->getMessage()
             ], 500);
         }
     }
@@ -211,23 +224,24 @@ class PatientController extends Controller
     /**
      * Remove the specified patient (soft delete)
      */
-    public function destroy(Patient $patient): JsonResponse
+    public function destroy($id): JsonResponse
     {
-
         try {
-            DB::beginTransaction();
+            $patient = Patient::find($id);
+            if (!$patient) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Patient introuvable'
+                ], 404);
+            }
 
             $patient->delete();
-
-            DB::commit();
 
             return response()->json([
                 'success' => true,
                 'message' => 'Patient supprimé avec succès'
             ]);
         } catch (\Exception $e) {
-            DB::rollBack();
-            
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la suppression du patient',
@@ -239,8 +253,12 @@ class PatientController extends Controller
     /**
      * Get patient complete medical record for PDF export
      */
-    public function dossierMedical(Patient $patient): JsonResponse
+    public function dossierMedical($id): JsonResponse
     {
+        $patient = Patient::find($id);
+        if (!$patient) {
+            return response()->json(['success' => false, 'message' => 'Patient introuvable'], 404);
+        }
 
         $patient->load([
             'consultations' => function ($query) {
@@ -258,9 +276,6 @@ class PatientController extends Controller
             'echoCpn' => function ($query) {
                 $query->orderBy('created_at', 'desc');
             },
-            'registre' => function ($query) {
-                $query->orderBy('rdv', 'desc');
-            }
         ]);
 
         return response()->json([
@@ -283,24 +298,14 @@ class PatientController extends Controller
     public function statistics(): JsonResponse
     {
         $stats = [
-            'total_patients' => Patient::count(),
-            'patients_hommes' => Patient::where('gender', 'male')->orWhere('gender', 'M')->count(),
-            'patients_femmes' => Patient::where('gender', 'female')->orWhere('gender', 'F')->count(),
-            'patients_ce_mois' => Patient::whereMonth('created_at', now()->month)
-                ->whereYear('created_at', now()->year)
-                ->count(),
-            'patients_actifs' => Patient::where('actif', true)->count(),
-            'moyenne_age' => 0, // Simplified to avoid complex date_of_birth SQL calculation for now
-            'tranche_age_0_18' => Patient::where('date_of_birth', '>=', now()->subYears(18))->count(),
-            'tranche_age_19_40' => Patient::whereBetween('date_of_birth', [now()->subYears(40), now()->subYears(19)])->count(),
-            'tranche_age_41_60' => Patient::whereBetween('date_of_birth', [now()->subYears(60), now()->subYears(41)])->count(),
-            'tranche_age_60_plus' => Patient::where('date_of_birth', '<', now()->subYears(60))->count(),
+            'total_patients'    => Patient::count(),
+            'patients_hommes'   => Patient::where('sexe', 'M')->count(),
+            'patients_femmes'   => Patient::where('sexe', 'F')->count(),
+            'patients_ce_mois'  => Patient::whereMonth('created_at', now()->month)
+                                         ->whereYear('created_at', now()->year)->count(),
         ];
 
-        return response()->json([
-            'success' => true,
-            'data' => $stats
-        ]);
+        return response()->json(['success' => true, 'data' => $stats]);
     }
 
     /**
@@ -314,7 +319,8 @@ class PatientController extends Controller
         if ($request->filled('q')) {
             $search = $request->q;
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
+                    $q->where('nom', 'like', "%{$search}%")
+                      ->orWhere('prenom', 'like', "%{$search}%")
                   ->orWhere('phone', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
                   ->orWhere('address', 'like', "%{$search}%");
@@ -383,8 +389,13 @@ class PatientController extends Controller
     /**
      * Get patient's upcoming appointments
      */
-    public function upcomingAppointments(Patient $patient): JsonResponse
+    public function upcomingAppointments($id): JsonResponse
     {
+        $patient = Patient::find($id);
+        if (!$patient) {
+            return response()->json(['success' => false, 'message' => 'Patient introuvable'], 404);
+        }
+
         $appointments = $patient->rdv()
             ->where('date_rdv', '>=', now())
             ->orderBy('date_rdv')
@@ -400,8 +411,13 @@ class PatientController extends Controller
     /**
      * Get patient's medical summary
      */
-    public function medicalSummary(Patient $patient): JsonResponse
+    public function medicalSummary($id): JsonResponse
     {
+        $patient = Patient::find($id);
+        if (!$patient) {
+            return response()->json(['success' => false, 'message' => 'Patient introuvable'], 404);
+        }
+
         $summary = [
             'patient' => $patient,
             'derniere_consultation' => $patient->last_consultation,
@@ -505,9 +521,9 @@ class PatientController extends Controller
                 'Prénom' => $patient->prenom ?? '',
                 'Âge' => $patient->age ?? 0,
                 'Sexe' => $patient->sexe ?? '',
-                'Téléphone' => $patient->telephone ?? $patient->phone ?? '',
+                'Téléphone' => $patient->phone ?? '',
                 'Email' => $patient->email ?? '',
-                'Adresse' => $patient->adresse ?? $patient->address ?? '',
+                'Adresse' => $patient->address ?? '',
                 'Profession' => $patient->profession ?? '',
                 'Groupe Sanguin' => $patient->groupe_sanguin ?? $patient->blood_type ?? '',
                 'Date de Naissance' => $patient->date_of_birth?->format('Y-m-d') ?? '',

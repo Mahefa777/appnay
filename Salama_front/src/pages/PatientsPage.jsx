@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Search, 
   Plus, 
@@ -49,20 +50,29 @@ import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/Avatar.jsx
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/Tabs.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
+import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
+import { getTypeConsultationLabel, getSexeLabel } from '../lib/statusUtils.js';
 import { ExportButton } from '../components/ExportButton.jsx';
 import { toast } from 'sonner';
 import { apiService } from '../services/api.js';
 
 export default function PatientsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { setTransfer } = usePatientTransfer();
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [doctors] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isMedicalRecordOpen, setIsMedicalRecordOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [editingPatient, setEditingPatient] = useState(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [patientToDelete, setPatientToDelete] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [togglingUrgence, setTogglingUrgence] = useState(false);
   const [viewMode, setViewMode] = useState('table'); // 'table' or 'cards'
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState('asc');
@@ -78,14 +88,37 @@ export default function PatientsPage() {
     loadPatients();
   }, []);
 
+  // Normaliser un patient de l'API (snake_case) vers le format attendu par le composant (camelCase)
+  const normalizePatient = (p) => ({
+    ...p,
+    name: p.nom_complet || `${p.prenom || ''} ${p.nom || ''}`.trim(),
+    dateOfBirth: p.date_of_birth || '',
+    bloodType: p.blood_type || '',
+    gender: p.sexe || p.gender || '',
+    primaryDoctor: p.personnel_id || '',
+    address: p.address || '',
+    phone: p.phone || '',
+    profession: p.profession || '',
+    poids: p.poids || '',
+    taille: p.taille || '',
+    tension: p.tension || '',
+    temperature: p.temperature || '',
+    spo2: p.spo2 || '',
+    fc: p.fc || '',
+    emergencyContact: p.emergency_contact || '',
+    medicalHistory: p.medical_history || '',
+    allergies: p.allergies || '',
+  });
+
   const loadPatients = async () => {
     try {
       setLoading(true);
       setError(null);
       const response = await apiService.patients.getAll();
-      // Gérer différents formats de réponse
-      const data = response.data?.data || response.data || [];
-      setPatients(Array.isArray(data) ? data : []);
+      // Gérer différents formats de réponse (paginated: {data: {patients: [...], pagination}} ou flat: [...] ou data: [...])
+      const responseData = response.data?.data || response.data || [];
+      const data = Array.isArray(responseData) ? responseData : (responseData.patients || []);
+      setPatients((Array.isArray(data) ? data : []).map(normalizePatient));
       setLoading(false);
     } catch (err) {
       console.error('Erreur lors du chargement des patients:', err);
@@ -103,11 +136,17 @@ export default function PatientsPage() {
     dateOfBirth: '',
     gender: 'M',
     address: '',
+    profession: '',
     emergencyContact: '',
-    emergencyPhone: '',
     bloodType: '',
     allergies: '',
     medicalHistory: '',
+    poids: '',
+    taille: '',
+    tension: '',
+    temperature: '',
+    spo2: '',
+    fc: '',
     insurance: '',
     insuranceNumber: '',
     primaryDoctor: '',
@@ -131,7 +170,7 @@ export default function PatientsPage() {
   // Statistiques calculées
   const stats = useMemo(() => {
     const totalPatients = patients.length;
-    const activePatients = patients.filter(p => p.status === 'active').length;
+    const activePatients = patients.filter(p => !p.deleted_at).length;
     const newThisMonth = patients.filter(p => {
       const createdDate = new Date(p.createdAt || Date.now());
       const thisMonth = new Date();
@@ -240,19 +279,47 @@ export default function PatientsPage() {
       return;
     }
 
-    const patientData = {
-      ...formData,
-      status: 'active',
+    // Mapper les champs camelCase du formulaire vers snake_case pour l'API
+    const nameParts = (formData.name || '').trim().split(/\s+/);
+    const apiData = {
+      nom: nameParts.length > 1 ? nameParts.slice(1).join(' ') : nameParts[0] || '',
+      prenom: nameParts[0] || '',
+      sexe: formData.gender === 'Homme' ? 'M' : formData.gender === 'Femme' ? 'F' : (formData.gender || 'M'),
+      gender: formData.gender === 'Homme' ? 'M' : formData.gender === 'Femme' ? 'F' : (formData.gender || 'M'),
+      age: formData.dateOfBirth ? new Date().getFullYear() - new Date(formData.dateOfBirth).getFullYear() : null,
+      phone: formData.phone || '',
+      email: formData.email || '',
+      address: formData.address || '',
+      profession: formData.profession || null,
+      date_of_birth: formData.dateOfBirth || null,
+      blood_type: formData.bloodType || null,
+      allergies: formData.allergies || null,
+      medical_history: formData.medicalHistory || null,
+      emergency_contact: formData.emergencyContact || null,
+      poids: formData.poids ? Number(formData.poids) : null,
+      taille: formData.taille ? Number(formData.taille) : null,
+      tension: formData.tension || null,
+      temperature: formData.temperature ? Number(formData.temperature) : null,
+      spo2: formData.spo2 ? Number(formData.spo2) : null,
+      fc: formData.fc ? Number(formData.fc) : null,
+      personnel_id: formData.primaryDoctor || null,
     };
 
     try {
+      let response;
       if (editingPatient) {
-        const response = await apiService.patients.update(editingPatient.id, patientData);
-        setPatients(prev => prev.map(p => p.id === editingPatient.id ? response.data.data : p));
+        response = await apiService.patients.update(editingPatient.id, apiData);
+      } else {
+        response = await apiService.patients.create(apiData);
+      }
+
+      const createdPatient = normalizePatient(response.data?.data || response.data);
+
+      if (editingPatient) {
+        setPatients(prev => prev.map(p => p.id === editingPatient.id ? createdPatient : p));
         toast.success('Patient mis à jour avec succès');
       } else {
-        const response = await apiService.patients.create(patientData);
-        setPatients(prev => [...prev, response.data.data]);
+        setPatients(prev => [...prev, createdPatient]);
         toast.success('Patient ajouté avec succès');
       }
 
@@ -274,11 +341,17 @@ export default function PatientsPage() {
       dateOfBirth: '',
       gender: 'M',
       address: '',
+      profession: '',
       emergencyContact: '',
-      emergencyPhone: '',
       bloodType: '',
       allergies: '',
       medicalHistory: '',
+      poids: '',
+      taille: '',
+      tension: '',
+      temperature: '',
+      spo2: '',
+      fc: '',
       insurance: '',
       insuranceNumber: '',
       primaryDoctor: '',
@@ -300,6 +373,51 @@ export default function PatientsPage() {
   const handleViewMedicalRecord = (patient) => {
     setSelectedPatient(patient);
     setIsMedicalRecordOpen(true);
+  };
+
+  const handleDeleteClick = (patient) => {
+    setPatientToDelete(patient);
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!patientToDelete) return;
+    try {
+      await apiService.patients.delete(patientToDelete.id);
+      setPatients(prev => prev.filter(p => p.id !== patientToDelete.id));
+      toast.success('Patient supprimé avec succès');
+    } catch (err) {
+      console.error('Erreur lors de la suppression:', err);
+      toast.error('Erreur lors de la suppression du patient');
+    } finally {
+      setDeleteConfirmOpen(false);
+      setPatientToDelete(null);
+    }
+  };
+
+  const handleToggleUrgence = async () => {
+    if (!selectedPatient) return;
+    setTogglingUrgence(true);
+    try {
+      const res = await apiService.patients.toggleUrgence(selectedPatient.id);
+      setSelectedPatient(prev => ({ ...prev, urgence: res.data?.urgence ?? !prev.urgence }));
+      setPatients(prev => prev.map(p => p.id === selectedPatient.id ? { ...p, urgence: res.data?.urgence ?? !p.urgence } : p));
+      toast.success(res.message || 'Statut urgence mis à jour');
+    } catch (err) {
+      toast.error('Erreur lors du changement de statut urgence');
+    } finally {
+      setTogglingUrgence(false);
+    }
+  };
+
+  const handleHospitaliser = () => {
+    if (!selectedPatient) return;
+    setTransfer({
+      patient: selectedPatient,
+      statut: 'hospitalise',
+    });
+    setIsMedicalRecordOpen(false);
+    navigate('/traitements');
   };
 
   const getStatusBadge = (status) => {
@@ -426,7 +544,7 @@ export default function PatientsPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-3 gap-4">
                       <div>
                         <Label htmlFor="gender">Genre</Label>
                         <select
@@ -438,6 +556,15 @@ export default function PatientsPage() {
                           <option value="M">Masculin</option>
                           <option value="F">Féminin</option>
                         </select>
+                      </div>
+                      <div>
+                        <Label htmlFor="profession">Profession</Label>
+                        <Input
+                          id="profession"
+                          value={formData.profession}
+                          onChange={(e) => setFormData({...formData, profession: e.target.value})}
+                          placeholder="Métier du patient"
+                        />
                       </div>
                       <div>
                         <Label htmlFor="bloodType">Groupe sanguin</Label>
@@ -472,6 +599,82 @@ export default function PatientsPage() {
                   </TabsContent>
 
                   <TabsContent value="medical" className="space-y-4">
+                    <div>
+                      <h4 className="text-sm font-medium text-gray-700 mb-2">Signes vitaux</h4>
+                      <div className="grid grid-cols-3 gap-4">
+                        <div>
+                          <Label htmlFor="tension">Tension artérielle</Label>
+                          <Input
+                            id="tension"
+                            value={formData.tension}
+                            onChange={(e) => setFormData({...formData, tension: e.target.value})}
+                            placeholder="ex: 120/80"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="temperature">Température (°C)</Label>
+                          <Input
+                            id="temperature"
+                            type="number"
+                            step="0.1"
+                            value={formData.temperature}
+                            onChange={(e) => setFormData({...formData, temperature: e.target.value})}
+                            placeholder="36.5"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="spo2">SpO₂ (%)</Label>
+                          <Input
+                            id="spo2"
+                            type="number"
+                            min="0"
+                            max="100"
+                            value={formData.spo2}
+                            onChange={(e) => setFormData({...formData, spo2: e.target.value})}
+                            placeholder="98"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="fc">FC (bpm)</Label>
+                          <Input
+                            id="fc"
+                            type="number"
+                            min="0"
+                            max="300"
+                            value={formData.fc}
+                            onChange={(e) => setFormData({...formData, fc: e.target.value})}
+                            placeholder="72"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="poids">Poids (kg)</Label>
+                          <Input
+                            id="poids"
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            max="500"
+                            value={formData.poids}
+                            onChange={(e) => setFormData({...formData, poids: e.target.value})}
+                            placeholder="70.5"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="taille">Taille (cm)</Label>
+                          <Input
+                            id="taille"
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            max="300"
+                            value={formData.taille}
+                            onChange={(e) => setFormData({...formData, taille: e.target.value})}
+                            placeholder="175"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
                     <div>
                       <Label htmlFor="allergies">Allergies</Label>
                       <textarea
@@ -525,46 +728,14 @@ export default function PatientsPage() {
                   </TabsContent>
 
                   <TabsContent value="contact" className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="emergencyContact">Contact d'urgence</Label>
-                        <Input
-                          id="emergencyContact"
-                          value={formData.emergencyContact}
-                          onChange={(e) => setFormData({...formData, emergencyContact: e.target.value})}
-                          placeholder="Nom du contact"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="emergencyPhone">Téléphone d'urgence</Label>
-                        <Input
-                          id="emergencyPhone"
-                          value={formData.emergencyPhone}
-                          onChange={(e) => setFormData({...formData, emergencyPhone: e.target.value})}
-                          placeholder="+261 34 00 000 00"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="insurance">Assurance</Label>
-                        <Input
-                          id="insurance"
-                          value={formData.insurance}
-                          onChange={(e) => setFormData({...formData, insurance: e.target.value})}
-                          placeholder="Nom de l'assurance"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="insuranceNumber">Numéro d'assurance</Label>
-                        <Input
-                          id="insuranceNumber"
-                          value={formData.insuranceNumber}
-                          onChange={(e) => setFormData({...formData, insuranceNumber: e.target.value})}
-                          placeholder="Numéro de police"
-                        />
-                      </div>
+                    <div>
+                      <Label htmlFor="emergencyContact">Contact d'urgence (nom et téléphone)</Label>
+                      <Input
+                        id="emergencyContact"
+                        value={formData.emergencyContact}
+                        onChange={(e) => setFormData({...formData, emergencyContact: e.target.value})}
+                        placeholder="Nom et téléphone du contact"
+                      />
                     </div>
                   </TabsContent>
                 </Tabs>
@@ -831,18 +1002,16 @@ export default function PatientsPage() {
               <TableRow>
                 <TableHead>Patient</TableHead>
                 <TableHead>Contact</TableHead>
-                <TableHead>Âge</TableHead>
-                <TableHead>Groupe sanguin</TableHead>
                 <TableHead>Médecin traitant</TableHead>
-                <TableHead>Alertes</TableHead>
                 <TableHead>Statut</TableHead>
+                <TableHead>Date</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {currentPatients.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={6} className="text-center py-8 text-gray-500">
                     {searchTerm || filterStatus !== 'all' || filterBloodType !== 'all' || filterAgeRange !== 'all' || filterInsurance !== 'all' 
                       ? 'Aucun patient trouvé pour les critères de recherche' 
                       : 'Aucun patient enregistré'}
@@ -884,74 +1053,29 @@ export default function PatientsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">
-                        <div className="font-medium">{getAge(patient.dateOfBirth)} ans</div>
-                        {patient.dateOfBirth && (
-                          <div className="text-gray-500">{patient.dateOfBirth}</div>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="font-mono">
-                        {patient.bloodType || 'N/A'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-sm">
                         {doctors?.find(d => d.id === patient.primaryDoctor)?.name || 'Non assigné'}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        {getMedicalAlerts(patient).map((alert, index) => (
-                          <div key={index} className={`p-1 rounded-full ${alert.color}`}>
-                            <alert.icon className="h-3 w-3" title={alert.message} />
-                          </div>
-                        ))}
                       </div>
                     </TableCell>
                     <TableCell>
                       {getStatusBadge(patient.status || 'active')}
                     </TableCell>
+                    <TableCell>
+                      <span className="text-sm text-gray-600">
+                        {patient.created_at ? new Date(patient.created_at).toLocaleDateString('fr-FR') : ''}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleViewMedicalRecord(patient)}>
-                            <FileText className="mr-2 h-4 w-4" />
-                            Dossier médical
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleEdit(patient)}>
-                            <Edit className="mr-2 h-4 w-4" />
-                            Modifier
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>
-                            <Stethoscope className="mr-2 h-4 w-4" />
-                            Nouvelle consultation
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Pill className="mr-2 h-4 w-4" />
-                            Prescription
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <TestTube className="mr-2 h-4 w-4" />
-                            Tests de laboratoire
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem>
-                            <FileImage className="mr-2 h-4 w-4" />
-                            Documents
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Bell className="mr-2 h-4 w-4" />
-                            Envoyer rappel
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => handleEdit(patient)} title="Modifier">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteClick(patient)} title="Supprimer" className="text-red-500 hover:text-red-700 hover:bg-red-50">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleViewMedicalRecord(patient)} title="Dossier médical">
+                          <FileText className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -986,21 +1110,10 @@ export default function PatientsPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="flex gap-1">
-                      {getMedicalAlerts(patient).map((alert, index) => (
-                        <div key={index} className={`p-1 rounded-full ${alert.color}`}>
-                          <alert.icon className="h-3 w-3" title={alert.message} />
-                        </div>
-                      ))}
                     </div>
-                  </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <span className="text-gray-500">Âge:</span>
-                      <span className="ml-1 font-medium">{getAge(patient.dateOfBirth)} ans</span>
-                    </div>
                     <div>
                       <span className="text-gray-500">Groupe:</span>
                       <span className="ml-1 font-medium">{patient.bloodType || 'N/A'}</span>
@@ -1028,23 +1141,17 @@ export default function PatientsPage() {
                   
                   <div className="flex justify-between items-center pt-2">
                     {getStatusBadge(patient.status || 'active')}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm">
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleViewMedicalRecord(patient)}>
-                          <Eye className="mr-2 h-4 w-4" />
-                          Dossier médical
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleEdit(patient)}>
-                          <Edit className="mr-2 h-4 w-4" />
-                          Modifier
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => handleEdit(patient)} title="Modifier">
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handleDeleteClick(patient)} title="Supprimer" className="text-red-500 hover:text-red-700 hover:bg-red-50">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handleViewMedicalRecord(patient)} title="Dossier médical">
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -1121,33 +1228,37 @@ export default function PatientsPage() {
                   <div className="space-y-2">
                     <div><span className="font-medium">Date de naissance:</span> {selectedPatient.dateOfBirth || 'N/A'}</div>
                     <div><span className="font-medium">Âge:</span> {getAge(selectedPatient.dateOfBirth)} ans</div>
-                    <div><span className="font-medium">Genre:</span> {selectedPatient.gender === 'M' ? 'Masculin' : 'Féminin'}</div>
+                    <div><span className="font-medium">Genre:</span> {getSexeLabel(selectedPatient.gender || selectedPatient.sexe) || 'N/A'}</div>
+                    <div><span className="font-medium">Profession:</span> {selectedPatient.profession || 'N/A'}</div>
                     <div><span className="font-medium">Groupe sanguin:</span> {selectedPatient.bloodType || 'N/A'}</div>
                   </div>
                 </div>
                 
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <div><span className="font-medium">Téléphone:</span> {selectedPatient.phone}</div>
+                    <div><span className="font-medium">Téléphone:</span> {selectedPatient.phone || 'N/A'}</div>
                     <div><span className="font-medium">Email:</span> {selectedPatient.email || 'N/A'}</div>
                     <div><span className="font-medium">Adresse:</span> {selectedPatient.address || 'N/A'}</div>
-                  </div>
-                  
-                  <div className="space-y-2">
                     <div><span className="font-medium">Contact d'urgence:</span> {selectedPatient.emergencyContact || 'N/A'}</div>
-                    <div><span className="font-medium">Téléphone d'urgence:</span> {selectedPatient.emergencyPhone || 'N/A'}</div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <div><span className="font-medium">Assurance:</span> {selectedPatient.insurance || 'Non'}</div>
-                    <div><span className="font-medium">N° Assurance:</span> {selectedPatient.insuranceNumber || 'N/A'}</div>
                   </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-6">
                 <div>
-                  <h4 className="font-semibold mb-2 text-red-600">⚠️ Allergies</h4>
+                  <h4 className="font-semibold mb-2">Signes vitaux</h4>
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div><span className="font-medium">Tension:</span> {selectedPatient.tension || 'N/A'}</div>
+                    <div><span className="font-medium">Température:</span> {selectedPatient.temperature ? `${selectedPatient.temperature} °C` : 'N/A'}</div>
+                    <div><span className="font-medium">SpO₂:</span> {selectedPatient.spo2 ? `${selectedPatient.spo2} %` : 'N/A'}</div>
+                    <div><span className="font-medium">FC:</span> {selectedPatient.fc ? `${selectedPatient.fc} bpm` : 'N/A'}</div>
+                    <div><span className="font-medium">Poids:</span> {selectedPatient.poids ? `${selectedPatient.poids} kg` : 'N/A'}</div>
+                    <div><span className="font-medium">Taille:</span> {selectedPatient.taille ? `${selectedPatient.taille} cm` : 'N/A'}</div>
+                  </div>
+                </div>
+                
+                <div>
+                  <h4 className="font-semibold mb-2 text-red-600">Allergies</h4>
                   <p className="text-sm">
                     {selectedPatient.allergies 
                       ? (Array.isArray(selectedPatient.allergies) 
@@ -1156,41 +1267,199 @@ export default function PatientsPage() {
                       : 'Aucune allergie connue'}
                   </p>
                 </div>
-                
-                <div>
-                  <h4 className="font-semibold mb-2">📋 Antécédents médicaux</h4>
-                  <p className="text-sm whitespace-pre-wrap">
-                    {selectedPatient.medicalHistory 
-                      ? (Array.isArray(selectedPatient.medicalHistory) 
-                          ? selectedPatient.medicalHistory.join(', ') 
-                          : selectedPatient.medicalHistory)
-                      : 'Aucun antécédent'}
-                  </p>
-                </div>
               </div>
 
               <div>
-                <h4 className="font-semibold mb-2">📝 Notes cliniques</h4>
-                <p className="text-sm whitespace-pre-wrap">{selectedPatient.notes || 'Aucune note'}</p>
+                <h4 className="font-semibold mb-2">Antécédents médicaux</h4>
+                <p className="text-sm whitespace-pre-wrap">
+                  {selectedPatient.medicalHistory 
+                    ? (Array.isArray(selectedPatient.medicalHistory) 
+                        ? selectedPatient.medicalHistory.join(', ') 
+                        : selectedPatient.medicalHistory)
+                    : 'Aucun antécédent'}
+                </p>
               </div>
 
-              <div className="flex gap-2 justify-end pt-4 border-t">
-                <Button variant="outline" onClick={() => setIsMedicalRecordOpen(false)}>
-                  Fermer
-                </Button>
-                <Button onClick={() => handleEdit(selectedPatient)}>
-                  <Edit className="mr-2 h-4 w-4" />
-                  Modifier
-                </Button>
-                <Button className="bg-teal-600 hover:bg-teal-700">
-                  <Stethoscope className="mr-2 h-4 w-4" />
-                  Nouvelle consultation
-                </Button>
+              <div className="flex flex-wrap gap-2 justify-between pt-4 border-t">
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setShowHistory(!showHistory)}>
+                    <History className="mr-2 h-4 w-4" />
+                    Historiques
+                  </Button>
+                  <Button
+                    variant={selectedPatient?.urgence ? "destructive" : "outline"}
+                    onClick={handleToggleUrgence}
+                    disabled={togglingUrgence}
+                    className={!selectedPatient?.urgence ? "text-orange-600 border-orange-300 hover:bg-orange-50" : ""}
+                  >
+                    <Heart className="mr-2 h-4 w-4" />
+                    {selectedPatient?.urgence ? 'Retirer urgence' : 'Basculer en urgence'}
+                  </Button>
+                  <Button onClick={handleHospitaliser} className="bg-blue-600 hover:bg-blue-700">
+                    <Activity className="mr-2 h-4 w-4" />
+                    Hospitaliser
+                  </Button>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setIsMedicalRecordOpen(false)}>
+                    Fermer
+                  </Button>
+                  <Button onClick={() => handleEdit(selectedPatient)}>
+                    <Edit className="mr-2 h-4 w-4" />
+                    Modifier
+                  </Button>
+                  <Button className="bg-teal-600 hover:bg-teal-700">
+                    <Stethoscope className="mr-2 h-4 w-4" />
+                    Nouvelle consultation
+                  </Button>
+                </div>
               </div>
+              {showHistory && (
+                <div className="border rounded-lg p-4 bg-gray-50">
+                  <h4 className="font-semibold mb-3">Historique du patient</h4>
+                  <PatientHistory patientId={selectedPatient.id} />
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Dialog Confirmation Suppression */}
+      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirmer la suppression</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="flex items-center gap-3 text-red-600 mb-4">
+              <AlertTriangle className="h-6 w-6" />
+              <p className="text-sm">Êtes-vous sûr de vouloir supprimer ce patient ? Cette action est irréversible.</p>
+            </div>
+            {patientToDelete && (
+              <div className="bg-gray-50 rounded-lg p-3">
+                <p className="font-medium">{patientToDelete.name}</p>
+                <p className="text-sm text-gray-500">{patientToDelete.phone}</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setDeleteConfirmOpen(false); setPatientToDelete(null); }}>
+              Annuler
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteConfirm} className="bg-red-600 hover:bg-red-700">
+              <Trash2 className="mr-2 h-4 w-4" />
+              Supprimer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function PatientHistory({ patientId }) {
+  const [patient, setPatient] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!patientId) return;
+    setLoading(true);
+    apiService.patients.getById(patientId)
+      .then(res => {
+        const data = res?.data?.data || res?.data || res;
+        setPatient(data);
+      })
+      .catch(() => toast.error('Erreur lors du chargement de l\'historique'))
+      .finally(() => setLoading(false));
+  }, [patientId]);
+
+  if (loading) return <p className="text-sm text-gray-500">Chargement...</p>;
+  if (!patient) return null;
+
+  const formatDate = (d) => {
+    if (!d) return '';
+    try { return new Date(d).toLocaleDateString('fr-FR'); } catch { return d; }
+  };
+
+  const statusBadge = (statut) => {
+    if (!statut || statut === 'en attente') {
+      return <span className="ml-2 px-1.5 py-0.5 rounded text-xs bg-yellow-100 text-yellow-700">En attente</span>;
+    }
+    if (statut === 'termine' || statut === 'fait') {
+      return <span className="ml-2 px-1.5 py-0.5 rounded text-xs bg-green-100 text-green-700">Terminé</span>;
+    }
+    return <span className="ml-2 px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-600">Non défini</span>;
+  };
+
+  return (
+    <div className="space-y-4 max-h-96 overflow-y-auto">
+      {patient.consultations?.length > 0 && (
+        <div>
+          <h5 className="font-medium text-sm text-teal-700 mb-1">Consultations ({patient.consultations.length})</h5>
+          <div className="space-y-1">
+            {patient.consultations.map(c => (
+              <div key={c.id} className="text-xs bg-white rounded p-2 border flex justify-between items-start">
+                <div>
+                  <span className="font-medium">{formatDate(c.date || c.consultation_date)}</span>
+                  {' — '}{c.motif || c.reason || 'Motif non spécifié'}
+                  {(c.diagnostic || c.diagnosis) && <span className="text-gray-500"> — {c.diagnostic || c.diagnosis}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {patient.analyses?.length > 0 && (
+        <div>
+          <h5 className="font-medium text-sm text-purple-700 mb-1">Analyses ({patient.analyses.length})</h5>
+          <div className="space-y-1">
+            {patient.analyses.map(a => (
+              <div key={a.id} className="text-xs bg-white rounded p-2 border flex justify-between items-start">
+                <div>
+                  <span className="font-medium">{formatDate(a.date_analyse || a.created_at)}</span>
+                  {' — '}{a.analyses || a.type_analyse || 'Analyse'}
+                </div>
+                <div>
+                  {statusBadge(a.statut)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {patient.traitements?.length > 0 && (
+        <div>
+          <h5 className="font-medium text-sm text-blue-700 mb-1">Traitements ({patient.traitements.length})</h5>
+          <div className="space-y-1">
+            {patient.traitements.map(t => (
+              <div key={t.id} className="text-xs bg-white rounded p-2 border flex justify-between items-start">
+                <div>
+                  <span className="font-medium">{formatDate(t.date || t.created_at)}</span>
+                  {' — '}{t.medicamentObj?.nom || t.medicament || 'Médicament non spécifié'}
+                  {(t.medicamentObj?.dosage || t.dose_1) && <span className="text-gray-500"> ({t.medicamentObj?.dosage || t.dose_1})</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {patient.echo_cpn?.length > 0 && (
+        <div>
+          <h5 className="font-medium text-sm text-pink-700 mb-1">Échographies / CPN ({patient.echo_cpn.length})</h5>
+          <div className="space-y-1">
+            {patient.echo_cpn.map(e => (
+              <div key={e.id} className="text-xs bg-white rounded p-2 border">
+                <span className="font-medium">{formatDate(e.created_at)}</span>
+                {' — '}{e.type === 'echo' ? 'Échographie' : e.type === 'cpn' ? 'Consultation prénatale' : e.type || 'Consultation prénatale'}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {(!patient.consultations?.length && !patient.analyses?.length && !patient.traitements?.length && !patient.echo_cpn?.length) && (
+        <p className="text-sm text-gray-400">Aucun historique médical trouvé</p>
+      )}
     </div>
   );
 }

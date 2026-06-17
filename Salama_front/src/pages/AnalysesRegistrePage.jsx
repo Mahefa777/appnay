@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Plus, 
   Edit, 
@@ -22,8 +22,11 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import AnalyseRegistreModal from '../components/AnalyseRegistreModal.jsx';
 import apiService from '../services/apiService.js';
+import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 
 export default function AnalysesRegistrePage() {
+  const { transferData, clearTransfer } = usePatientTransfer();
+  const transferHandled = useRef(false);
   // États
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -36,6 +39,7 @@ export default function AnalysesRegistrePage() {
   const [totalItems, setTotalItems] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAnalyse, setEditingAnalyse] = useState(null);
+  const [defaultValues, setDefaultValues] = useState(null);
   const [stats, setStats] = useState({ total: 0, paye: 0, recu: 0, non_paye: 0 });
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -99,6 +103,26 @@ export default function AnalysesRegistrePage() {
   useEffect(() => {
     setPage(1);
   }, [date, statutPaiement]);
+
+  // Détecter les données de transfert depuis la consultation
+  useEffect(() => {
+    if (
+      !transferHandled.current &&
+      transferData?.statut === 'analyses'
+    ) {
+      transferHandled.current = true;
+      setDefaultValues({
+        nom:         transferData.patient?.nom         || '',
+        prenom:      transferData.patient?.prenom      || '',
+        age:         transferData.patient?.age         || '',
+        adresse:     transferData.patient?.adresse     || '',
+        telephone:   transferData.patient?.telephone   || '',
+      });
+      setEditingAnalyse(null);
+      setIsModalOpen(true);
+      clearTransfer();
+    }
+  }, [transferData]);
 
   // Ajouter une nouvelle analyse
   const handleAddAnalyse = () => {
@@ -381,9 +405,10 @@ export default function AnalysesRegistrePage() {
       {/* Modal */}
       <AnalyseRegistreModal
         isOpen={isModalOpen}
-        onClose={() => { setIsModalOpen(false); setEditingAnalyse(null); }}
+        onClose={() => { setIsModalOpen(false); setEditingAnalyse(null); setDefaultValues(null); }}
         onSuccess={handleModalSuccess}
         editingAnalyse={editingAnalyse}
+        defaultValues={defaultValues}
       />
     </div>
   );

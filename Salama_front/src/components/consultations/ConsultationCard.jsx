@@ -15,6 +15,7 @@ import {
 import { Button } from '../ui/Button.jsx';
 import { Card, CardContent, CardHeader } from '../ui/Card.jsx';
 import { formatDate, formatTime, formatCurrency } from '../../lib/utils';
+import { getPaymentStatusLabel, getPaymentStatusColor, getTypeConsultationLabel } from '../../lib/statusUtils.js';
 
 export default function ConsultationCard({ 
   consultation, 
@@ -90,7 +91,7 @@ export default function ConsultationCard({
                 {consultation.patient?.nom_complet || 'Patient inconnu'}
               </h3>
               <div className={`px-2 py-1 text-xs rounded-full ${getTypeColor(consultation.type_consultation)}`}>
-                {getTypeLabel(consultation.type_consultation)}
+                {getTypeConsultationLabel(consultation.type_consultation)}
               </div>
             </div>
             
@@ -141,14 +142,8 @@ export default function ConsultationCard({
             </div>
             
             <div className="flex items-center gap-1">
-              <span className={`px-2 py-1 text-xs rounded-full ${
-                consultation.statut_paiement === 'paye' 
-                  ? 'bg-green-100 text-green-800'
-                  : consultation.statut_paiement === 'partiel'
-                  ? 'bg-yellow-100 text-yellow-800'
-                  : 'bg-gray-100 text-gray-800'
-              }`}>
-                {consultation.statut_paiement?.replace('_', ' ') || 'Non défini'}
+              <span className={`px-2 py-1 text-xs rounded-full ${getPaymentStatusColor(consultation.statut_paiement)}`}>
+                {getPaymentStatusLabel(consultation.statut_paiement)}
               </span>
             </div>
           </div>
