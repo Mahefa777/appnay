@@ -1,13 +1,9 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
-import { Input } from '../ui/Input.jsx';
+import Autocomplete from '../ui/Autocomplete.jsx';
+import apiService from '../../services/apiService.js';
 import { grouperAdministrationsParPeriode, getPeriodesTriees, getHeureCourante, genererId } from '../../utils/traitementUtils.js';
 
-const MEDICAMENTS_SUGGESTIONS = [
-  'Perfuseur', 'KT V', 'SBB 65cc', 'Becozyme', 'Gluconate de Ca', 'Vit C', 'Dolmac',
-  'Perfalgan', 'Genta', 'Dexa', 'Xone', 'G5', 'AS', 'Oméprazole', 'Al', 'PCT cp',
-  'Charbon actif cp', 'Cipro inj', 'Cipro cp'
-];
 
 const PLACEHOLDER_HEURE = 'heure';
 const PLACEHOLDER_DOSE = 'dose';
@@ -16,6 +12,10 @@ export default function MedicamentLigne({ medicament, onUpdateMedicament, editab
   const [groupes, setGroupes] = useState(() =>
     grouperAdministrationsParPeriode(medicament.administrations)
   );
+
+  useEffect(() => {
+    setGroupes(grouperAdministrationsParPeriode(medicament.administrations));
+  }, [medicament.administrations]);
 
   const majGroupes = useCallback((admins) => {
     setGroupes(grouperAdministrationsParPeriode(admins));
@@ -75,26 +75,44 @@ export default function MedicamentLigne({ medicament, onUpdateMedicament, editab
     <div className="border-b border-gray-100 last:border-b-0">
       <div className="px-4 py-3 bg-gray-50/50">
         {editable ? (
-          <div className="relative">
-            <Input
-              value={medicament.nom}
-              onChange={(e) => handleChangerNom(e.target.value)}
-              placeholder="Nom du médicament"
-              className="h-8 text-sm font-semibold"
-            />
-            {medicament.nom === '' && (
-              <div className="absolute z-20 w-56 bg-white border border-gray-200 rounded-md shadow-lg mt-1 max-h-36 overflow-y-auto">
-                {MEDICAMENTS_SUGGESTIONS.map(med => (
-                  <button key={med} type="button"
-                    onClick={() => handleChangerNom(med)}
-                    className="w-full text-left px-3 py-1.5 hover:bg-teal-50 text-sm"
-                  >
-                    {med}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <Autocomplete
+            value={medicament.nom}
+            onChange={(value) => {
+              if (typeof value === 'string') {
+                handleChangerNom(value);
+              } else if (value && typeof value === 'object') {
+                handleChangerNom(value.nom || value.name || '');
+              } else {
+                handleChangerNom('');
+              }
+            }}
+            onSearch={async (query) => {
+              if (!query || !query.trim()) {
+                return [];
+              }
+
+              // Request more results so the floating panel can show a comprehensive list
+              const response = await apiService.getMedicines({ search: query.trim(), per_page: 100 });
+              if (!response.success) {
+                return [];
+              }
+
+              const data = Array.isArray(response.data)
+                ? response.data
+                : response.data?.data || [];
+
+              return data.map((med) => ({
+                ...med,
+                nom: med.nom || med.name || '',
+                id: med.id ?? med.nom ?? med.name,
+              }));
+            }}
+            placeholder="Nom du médicament"
+            displayField="nom"
+            valueField="id"
+            floatingTop={true}
+            className="h-8 text-sm font-semibold"
+          />
         ) : (
           <span className="text-sm font-semibold text-gray-800">{medicament.nom}</span>
         )}
@@ -224,6 +242,14 @@ function DoseCell({ administration, onValiderDose, onChangerHeure, onSupprimer }
   const [doseValue, setDoseValue] = useState(administration.dose || '');
   const [heureValue, setHeureValue] = useState(administration.heure || '');
   const [editHeure, setEditHeure] = useState(false);
+
+  useEffect(() => {
+    setDoseValue(administration.dose || '');
+  }, [administration.dose]);
+
+  useEffect(() => {
+    setHeureValue(administration.heure || '');
+  }, [administration.heure]);
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && doseValue.trim()) {

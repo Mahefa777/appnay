@@ -10,6 +10,7 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
   const [detailEntry, setDetailEntry] = useState(entry);
   const [loadingTraitements, setLoadingTraitements] = useState(false);
   const [errorTraitements, setErrorTraitements] = useState(null);
+  const [showAllMedicaments, setShowAllMedicaments] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !entry) return;
@@ -52,10 +53,61 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
   // Always compute a stable `activeEntry` so hooks order doesn't change between renders
   const activeEntry = detailEntry || entry || {};
   const traitements = useMemo(() => {
-    if (!activeEntry?.traitements) return [];
-    if (Array.isArray(activeEntry.traitements)) return activeEntry.traitements;
-    if (Array.isArray(activeEntry.traitements?.data)) return activeEntry.traitements.data;
-    return [];
+    const raw = Array.isArray(activeEntry?.traitements)
+      ? activeEntry.traitements
+      : Array.isArray(activeEntry?.traitements?.data)
+        ? activeEntry.traitements.data
+        : [];
+    const rows = Array.isArray(raw) ? raw : [];
+
+    return rows.flatMap((t) => {
+      const medicament = t.medicament || '—';
+      const type_traitement = t.type || t.type_traitement || 'normal';
+      const statut = t.fait ? 'Fait' : (t.actif === false ? 'Inactif' : 'En attente');
+      const nbr_jours = t.nbr_jours ?? null;
+      const notes = t.notes || null;
+
+      const administrations = [];
+      for (let i = 1; i <= 5; i += 1) {
+        const dateValue = t[`date_${i}`];
+        const doseValue = t[`dose_${i}`];
+        if (dateValue || doseValue) {
+          administrations.push({
+            id: `${t.id || ''}-${i}`,
+            date: dateValue ? String(dateValue).split('T')[0] : null,
+            heure: t.heure_prise || '—',
+            dose: doseValue != null && doseValue !== '' ? String(doseValue) : '—',
+            fait: t.fait,
+          });
+        }
+      }
+
+      const fallbackDate = t.date ? String(t.date).split('T')[0] : null;
+      const fallbackDose = t.qte != null && t.qte !== '' ? String(t.qte) : null;
+      if (administrations.length === 0 && (fallbackDate || fallbackDose || t.heure_prise || t.nbr_jours != null)) {
+        administrations.push({
+          id: `${t.id || ''}-fallback`,
+          date: fallbackDate || null,
+          heure: t.heure_prise || '—',
+          dose: fallbackDose ?? '—',
+          fait: t.fait,
+        });
+      }
+
+      return administrations.map((adm) => ({
+        id: `${t.id || ''}-${adm.id}`,
+        medicament,
+        type_traitement,
+        nbr_jours,
+        statut,
+        actif: t.actif,
+        fait: adm.fait,
+        notes,
+        date: adm.date,
+        heure_prise: adm.heure,
+        qte: adm.dose,
+      }));
+    });
   }, [activeEntry]);
 
   const joursGroupes = useMemo(() => {
@@ -65,14 +117,15 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
       const dateStr = t.date ? t.date.split('T')[0] : 'Sans date';
       if (!map[dateStr]) map[dateStr] = {};
 
-      const groupeKey = `${t.medicament || '—'}|${t.type_traitement || 'normal'}|${t.nbr_jours ?? ''}`;
+      const groupeKey = `${t.medicament || '—'}|${t.type_traitement || 'normal'}|${t.nbr_jours ?? ''}|${t.statut}`;
       if (!map[dateStr][groupeKey]) {
         map[dateStr][groupeKey] = {
           medicament: t.medicament || '—',
           type_traitement: t.type_traitement || 'normal',
           nbr_jours: t.nbr_jours ?? null,
-          statut: t.fait ? 'Fait' : (t.actif === false ? 'Inactif' : 'En attente'),
+          statut: t.statut || 'En attente',
           actif: t.actif,
+          notes: t.notes,
           administrations: [],
         };
       }
@@ -100,6 +153,22 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
     const set = new Set();
     traitements.forEach((t) => { if (t.medicament) set.add(t.medicament); });
     return Array.from(set);
+  }, [traitements]);
+
+  const medicamentsAdministres = useMemo(() => {
+    const map = {};
+    traitements.forEach((t) => {
+      if (!map[t.medicament]) {
+        map[t.medicament] = [];
+      }
+      map[t.medicament].push({
+        date: t.date || 'Sans date',
+        heure: t.heure_prise || '—',
+        dose: t.qte || '—',
+        statut: t.statut,
+      });
+    });
+    return Object.entries(map).map(([medicament, administrations]) => ({ medicament, administrations }));
   }, [traitements]);
 
   const totalPrises = traitements.length;
@@ -211,50 +280,38 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {jour.medicaments.map((med, medIdx) => (
-                            <tr key={`${jour.date}-${med.medicament}-${medIdx}`} className={medIdx % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
-                              <td className="px-4 py-2.5 font-medium text-gray-800" colSpan={6}>
-                                <div className="flex flex-col gap-1">
-                                  <div className="flex items-center gap-2 text-sm">
-                                    <Syringe className="h-3.5 w-3.5 text-teal-500 shrink-0" />
-                                    <span className="font-semibold">{med.medicament}</span>
-                                  </div>
-                                  <div className="flex flex-wrap gap-2 text-xs text-gray-500">
-                                    <span>Type : {med.type_traitement}</span>
-                                    <span>Jours : {med.nbr_jours ?? '—'}</span>
-                                    <span>Statut : {med.statut}</span>
-                                  </div>
+                          {jour.medicaments.flatMap((med, medIdx) => (
+                          med.administrations.map((adm, admIdx) => (
+                            <tr key={`${jour.date}-${med.medicament}-${medIdx}-adm-${admIdx}`} className={(medIdx + admIdx) % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
+                              <td className="px-4 py-2.5 text-gray-700">
+                                <div className="flex items-center gap-2">
+                                  <Syringe className="h-4 w-4 text-teal-600" />
+                                  <span className="font-semibold">{med.medicament}</span>
                                 </div>
                               </td>
+                              <td className="px-3 py-2.5 text-gray-600">{med.type_traitement}</td>
+                              <td className="px-3 py-2.5 text-center text-gray-700">{med.nbr_jours ?? '—'}</td>
+                              <td className="px-3 py-2.5 text-center">
+                                <span className="inline-flex items-center gap-1 text-gray-700">
+                                  <Clock className="h-3 w-3 text-gray-400" />
+                                  {adm.heure}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2.5 text-center font-medium text-gray-800">{adm.dose}</td>
+                              <td className="px-3 py-2.5 text-center">
+                                <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                                  adm.fait
+                                    ? 'bg-green-100 text-green-700'
+                                    : med.actif === false
+                                    ? 'bg-red-100 text-red-700'
+                                    : 'bg-yellow-100 text-yellow-700'
+                                }`}>
+                                  {adm.fait ? 'Fait' : med.actif === false ? 'Inactif' : 'En attente'}
+                                </span>
+                              </td>
                             </tr>
-                          ))}
-                          {jour.medicaments.flatMap((med, medIdx) => (
-                            med.administrations.map((adm, admIdx) => (
-                              <tr key={`${jour.date}-${med.medicament}-${medIdx}-adm-${admIdx}`} className={(medIdx + admIdx) % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
-                                <td className="px-4 py-2.5 text-gray-700">{med.medicament}</td>
-                                <td className="px-3 py-2.5 text-gray-600">{med.type_traitement}</td>
-                                <td className="px-3 py-2.5 text-center text-gray-700">{med.nbr_jours ?? '—'}</td>
-                                <td className="px-3 py-2.5 text-center">
-                                  <span className="inline-flex items-center gap-1 text-gray-700">
-                                    <Clock className="h-3 w-3 text-gray-400" />
-                                    {adm.heure}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-2.5 text-center font-medium text-gray-800">{adm.dose}</td>
-                                <td className="px-3 py-2.5 text-center">
-                                  <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                                    adm.fait
-                                      ? 'bg-green-100 text-green-700'
-                                      : med.actif === false
-                                      ? 'bg-red-100 text-red-700'
-                                      : 'bg-yellow-100 text-yellow-700'
-                                  }`}>
-                                    {adm.fait ? 'Fait' : med.actif === false ? 'Inactif' : 'En attente'}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))
-                          ))}
+                          ))
+                        ))}
                         </tbody>
                       </table>
                     </div>
@@ -265,16 +322,56 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
           </div>
 
           {/* ── Récapitulatif ── */}
-          <div className="border-t pt-3 flex items-center justify-between text-xs text-gray-400">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-3.5 w-3.5" />
-              <span>Dossier créé le {formatDateFr(activeEntry.created_at ? activeEntry.created_at.split('T')[0] : '') || '—'}</span>
+          <div className="border-t pt-3 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-gray-400">
+                <Calendar className="h-3.5 w-3.5" />
+                <span>Dossier créé le {formatDateFr(activeEntry.created_at ? activeEntry.created_at.split('T')[0] : '') || '—'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAllMedicaments((prev) => !prev)}
+                className="inline-flex items-center gap-2 rounded-md border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition-colors"
+              >
+                <Pill className="h-3 w-3" />
+                {showAllMedicaments ? 'Cacher les médicaments' : 'Voir tous les médicaments administrés'}
+              </button>
             </div>
-            <div className="flex items-center gap-2">
-              <Pill className="h-3.5 w-3.5" />
-              <span>{medicamentsUniques.length} médicament{medicamentsUniques.length > 1 ? 's' : ''}</span>
-              <span>·</span>
-              <span>{totalPrises} administration{totalPrises > 1 ? 's' : ''}</span>
+
+            {showAllMedicaments && (
+              <div className="rounded-lg border border-gray-200 bg-white p-4">
+                <h4 className="text-sm font-semibold text-gray-700 mb-3">Médicaments administrés</h4>
+                <div className="space-y-3">
+                  {medicamentsAdministres.map((med) => (
+                    <div key={med.medicament} className="rounded-lg border border-gray-100 bg-gray-50 p-3">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-gray-800 mb-2">
+                        <Syringe className="h-4 w-4 text-teal-600" />
+                        {med.medicament}
+                      </div>
+                      <div className="grid gap-2 text-xs text-gray-600">
+                        {med.administrations.map((adm, idx) => (
+                          <div key={idx} className="flex flex-wrap items-center gap-2 rounded-md bg-white px-2 py-1">
+                            <span className="font-semibold">{adm.date}</span>
+                            <span>{adm.heure}</span>
+                            <span>{adm.dose}</span>
+                            <span className="text-gray-400">·</span>
+                            <span>{adm.statut}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-xs text-gray-400">
+              <div className="flex items-center gap-2">
+                <Pill className="h-3.5 w-3.5" />
+                <span>{medicamentsUniques.length} médicament{medicamentsUniques.length > 1 ? 's' : ''}</span>
+                <span>·</span>
+                <span>{totalPrises} administration{totalPrises > 1 ? 's' : ''}</span>
+              </div>
             </div>
           </div>
 

@@ -10,7 +10,8 @@ export default function Autocomplete({
   disabled = false,
   className = '',
   displayField = 'nom',
-  valueField = 'id'
+  valueField = 'id',
+  floatingTop = false
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +49,10 @@ export default function Autocomplete({
   const handleInputChange = async (inputValue) => {
     setSearchQuery(inputValue);
     setSelectedIndex(-1);
+
+    if (onChange) {
+      onChange(inputValue);
+    }
     
     if (!inputValue.trim()) {
       setSuggestions([]);
@@ -59,8 +64,18 @@ export default function Autocomplete({
     setLoading(true);
     try {
       const response = await onSearch(inputValue);
-      if (response.success && response.data) {
-        setSuggestions(response.data);
+      let results = [];
+
+      if (Array.isArray(response)) {
+        results = response;
+      } else if (response && response.success !== undefined) {
+        results = Array.isArray(response.data) ? response.data : [];
+      } else if (response && Array.isArray(response.data)) {
+        results = response.data;
+      }
+
+      if (results.length > 0) {
+        setSuggestions(results);
         setIsOpen(true);
       } else {
         setSuggestions([]);
@@ -168,38 +183,48 @@ export default function Autocomplete({
               setSelectedIndex(-1);
             }}
           />
-          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-60 overflow-auto">
-            <div className="p-2">
-              {suggestions.length > 0 ? (
-                suggestions.map((suggestion, index) => (
-                  <div
-                    key={suggestion[valueField] || index}
-                    onClick={() => handleSelectSuggestion(suggestion)}
-                    className={cn(
-                      'px-3 py-2 cursor-pointer hover:bg-gray-100 border-b border-gray-100 last:border-b-0',
-                      selectedIndex === index && 'bg-teal-50 text-teal-600'
-                    )}
-                  >
-                    <div className="flex flex-col">
-                      <span className="font-medium">{suggestion[displayField]}</span>
-                      {(suggestion.role || suggestion.specialization) && (
-                        <span className="text-sm text-gray-500">
-                          {suggestion.role && `${suggestion.role}`}
-                          {suggestion.role && suggestion.specialization && ' • '}
-                          {suggestion.specialization && `${suggestion.specialization}`}
-                        </span>
+          <div className={cn(
+            // If floatingTop is true, render a large fixed panel near the top
+            floatingTop
+              ? 'fixed top-4 left-0 right-0 mx-auto z-50 max-w-5xl p-4'
+              : 'absolute top-full left-0 right-0 mt-1'
+          )}>
+            <div className={cn(
+              'bg-white border border-gray-200 rounded-md shadow-lg',
+              floatingTop ? 'max-h-[70vh] overflow-auto' : 'max-h-60 overflow-auto'
+            )}>
+              <div className="p-2">
+                {suggestions.length > 0 ? (
+                  suggestions.map((suggestion, index) => (
+                    <div
+                      key={suggestion[valueField] || index}
+                      onClick={() => handleSelectSuggestion(suggestion)}
+                      className={cn(
+                        'px-3 py-2 cursor-pointer hover:bg-gray-100 border-b border-gray-100 last:border-b-0',
+                        selectedIndex === index && 'bg-teal-50 text-teal-600'
                       )}
-                      {suggestion.email && (
-                        <span className="text-xs text-gray-400">{suggestion.email}</span>
-                      )}
+                    >
+                      <div className="flex flex-col">
+                        <span className="font-medium">{suggestion[displayField]}</span>
+                        {(suggestion.role || suggestion.specialization) && (
+                          <span className="text-sm text-gray-500">
+                            {suggestion.role && `${suggestion.role}`}
+                            {suggestion.role && suggestion.specialization && ' • '}
+                            {suggestion.specialization && `${suggestion.specialization}`}
+                          </span>
+                        )}
+                        {suggestion.email && (
+                          <span className="text-xs text-gray-400">{suggestion.email}</span>
+                        )}
+                      </div>
                     </div>
+                  ))
+                ) : (
+                  <div className="px-3 py-2 text-gray-500 text-sm">
+                    Aucun résultat
                   </div>
-                ))
-              ) : (
-                <div className="px-3 py-2 text-gray-500 text-sm">
-                  Aucun personnel trouvé
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </>

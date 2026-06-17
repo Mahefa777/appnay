@@ -28,6 +28,8 @@ class TraitementLigne extends Model
         'date_5',
         'dose_5',
         'notes',
+        'heure_prise',
+        'nbr_jours',
         'ordre',
         'created_by',
         'etablissement_id',
@@ -36,6 +38,7 @@ class TraitementLigne extends Model
 
     protected $casts = [
         'date' => 'date',
+        'nbr_jours' => 'integer',
         'fait' => 'boolean',
         'actif' => 'boolean',
     ];

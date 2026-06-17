@@ -113,6 +113,8 @@ class TraitementController extends Controller
                         'dose' => $ligne['qte'] ?? null,
                         'type' => $ligne['type_traitement'] ?? null,
                         'notes' => $ligne['notes'] ?? null,
+                        'heure_prise' => $ligne['heure_prise'] ?? null,
+                        'nbr_jours' => $ligne['nbr_jours'] ?? 1,
                     ];
                 }
 
@@ -122,6 +124,8 @@ class TraitementController extends Controller
                         'medicament' => $medName,
                         'type' => $entries[0]['type'] ?? null,
                         'notes' => $entries[0]['notes'] ?? null,
+                        'heure_prise' => $entries[0]['heure_prise'] ?? null,
+                        'nbr_jours' => $entries[0]['nbr_jours'] ?? 1,
                         'ordre' => 0,
                     ];
 
@@ -212,6 +216,8 @@ class TraitementController extends Controller
                         'dose' => $ligne['qte'] ?? null,
                         'type' => $ligne['type_traitement'] ?? null,
                         'notes' => $ligne['notes'] ?? null,
+                        'heure_prise' => $ligne['heure_prise'] ?? null,
+                        'nbr_jours' => $ligne['nbr_jours'] ?? 1,
                     ];
                 }
 
@@ -221,6 +227,8 @@ class TraitementController extends Controller
                         'medicament' => $medName,
                         'type' => $entries[0]['type'] ?? null,
                         'notes' => $entries[0]['notes'] ?? null,
+                        'heure_prise' => $entries[0]['heure_prise'] ?? null,
+                        'nbr_jours' => $entries[0]['nbr_jours'] ?? 1,
                         'ordre' => 0,
                     ];
 

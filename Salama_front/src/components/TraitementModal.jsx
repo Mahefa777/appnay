@@ -13,12 +13,6 @@ import {
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 
-const MEDICAMENTS_SUGGESTIONS = [
-  'Perfuseur', 'KT V', 'SBB 65cc', 'Becozyme', 'Gluconate de Ca', 'Vit C', 'Dolmac',
-  'Perfalgan', 'Genta', 'Dexa', 'Xone', 'G5', 'AS', 'Oméprazole', 'Al', 'PCT cp',
-  'Charbon actif cp', 'Cipro inj', 'Cipro cp'
-];
-
 const initialFormData = {
   nom: '', prenom: '', age: '', sexe: '',
   adresse: '', profession: '', telephone: '', ta: '',
@@ -39,6 +33,7 @@ function nouveauMedicament() {
     id: genererId('med'),
     nom: '',
     administrations: [],
+    nbr_jours: 1,
   };
 }
 
@@ -63,26 +58,58 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
       const joursMap = {};
 
       rawTraitements.forEach((t, idx) => {
-        const dateStr = t.date ? String(t.date).split('T')[0] : getDateDuJour();
-        if (!joursMap[dateStr]) {
-          const jourNum = Object.keys(joursMap).length + 1;
-          joursMap[dateStr] = {
-            id: `jour-${jourNum}`,
-            numero: jourNum,
-            date: dateStr,
-            medicaments: [],
-          };
+        const fallbackDate = t.date ? String(t.date).split('T')[0] : getDateDuJour();
+        const administrations = [];
+
+        for (let i = 1; i <= 5; i += 1) {
+          const dateValue = t[`date_${i}`];
+          const doseValue = t[`dose_${i}`];
+          if (dateValue || doseValue != null) {
+            administrations.push({
+              id: `adm-${t.id || idx}-${i}`,
+              heure: t.heure_prise || '',
+              dose: doseValue != null ? String(doseValue) : '',
+              date: dateValue ? String(dateValue).split('T')[0] : fallbackDate,
+            });
+          }
         }
-        const jour = joursMap[dateStr];
-        let med = jour.medicaments.find(m => m.nom === (t.medicament || ''));
-        if (!med) {
-          med = { id: `med-${jour.numero}-${jour.medicaments.length + 1}-${idx}`, nom: t.medicament || '', administrations: [] };
-          jour.medicaments.push(med);
+
+        if (administrations.length === 0 && (fallbackDate || t.qte != null || t.heure_prise)) {
+          administrations.push({
+            id: `adm-${t.id || idx}-fallback`,
+            heure: t.heure_prise || '',
+            dose: t.qte != null ? String(t.qte) : '',
+            date: fallbackDate,
+          });
         }
-        med.administrations.push({
-          id: `adm-${idx}-${Date.now()}`,
-          heure: t.heure_prise || '',
-          dose: t.qte != null ? String(t.qte) : '',
+
+        administrations.forEach((adm) => {
+          const dateStr = adm.date || getDateDuJour();
+          if (!joursMap[dateStr]) {
+            const jourNum = Object.keys(joursMap).length + 1;
+            joursMap[dateStr] = {
+              id: `jour-${jourNum}`,
+              numero: jourNum,
+              date: dateStr,
+              medicaments: [],
+            };
+          }
+          const jour = joursMap[dateStr];
+          let med = jour.medicaments.find(m => m.nom === (t.medicament || ''));
+          if (!med) {
+            med = {
+              id: `med-${jour.numero}-${jour.medicaments.length + 1}-${idx}`,
+              nom: t.medicament || '',
+              administrations: [],
+              nbr_jours: t.nbr_jours ?? 1,
+            };
+            jour.medicaments.push(med);
+          }
+          med.administrations.push({
+            id: adm.id,
+            heure: adm.heure,
+            dose: adm.dose,
+          });
         });
       });
 
@@ -179,6 +206,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         jour.medicaments
           .filter(m => m.nom.trim() !== '')
           .forEach(med => {
+            const nbrJours = med.nbr_jours ?? 1;
             if (med.administrations.length > 0) {
               med.administrations.forEach(adm => {
                 traitements.push({
@@ -187,6 +215,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
                   qte: adm.dose ? parseInt(adm.dose, 10) || null : null,
                   heure_prise: adm.heure || null,
                   type_traitement: 'normal',
+                  nbr_jours: nbrJours,
                 });
               });
             } else {
@@ -196,6 +225,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
                 qte: null,
                 heure_prise: null,
                 type_traitement: 'normal',
+                nbr_jours: nbrJours,
               });
             }
           });

@@ -60,6 +60,10 @@ export default function MedicinesPage() {
     loadData();
   }, [page, search, filtre]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [search, filtre]);
+
   const handleAdd = () => {
     setEditingMedicine(null);
     setFormData({

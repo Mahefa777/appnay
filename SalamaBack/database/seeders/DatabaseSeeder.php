@@ -42,6 +42,8 @@ class DatabaseSeeder extends Seeder
             // Services et produits
             ServiceSeeder::class,
             MedicineSeeder::class,
+            RealMedicinesSeeder::class,
+            MedicineMassSeeder::class,
             InventorySeeder::class,
             
             // Rendez-vous et factures

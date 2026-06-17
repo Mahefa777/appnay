@@ -302,10 +302,13 @@ Route::prefix('vaccinations')->group(function () {
 
 // Medicines
 Route::get('/medicines/statistiques', [MedicineController::class, 'statistiques']);
+Route::get('/medicines/categories', [MedicineController::class, 'categories']);
+Route::get('/medicines/stock-alerts', [MedicineController::class, 'stockAlerts']);
 Route::get('/medicines',              [MedicineController::class, 'index']);
 Route::post('/medicines',             [MedicineController::class, 'store']);
 Route::get('/medicines/{id}',         [MedicineController::class, 'show']);
 Route::put('/medicines/{id}',         [MedicineController::class, 'update']);
+Route::put('/medicines/{id}/stock',   [MedicineController::class, 'updateStock']);
 Route::delete('/medicines/{id}',      [MedicineController::class, 'destroy']);
 
 // Pharmacies
