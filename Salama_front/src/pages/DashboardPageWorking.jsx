@@ -211,11 +211,11 @@ export default function DashboardPageWorking() {
                     <div className="flex items-center gap-4 text-sm text-gray-600">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-4 w-4" />
-                        {consultation.date_consultation}
+                        {consultation.created_at ? new Date(consultation.created_at).toLocaleDateString('fr-FR') : consultation.date_consultation || '--'}
                       </span>
                       <span className="flex items-center gap-1">
                         <Clock className="h-4 w-4" />
-                        {consultation.heure_consultation || '--:--'}
+                        {consultation.created_at ? new Date(consultation.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : consultation.heure_consultation || '--:--'}
                       </span>
                       <span className="flex items-center gap-1">
                         <DollarSign className="h-4 w-4" />

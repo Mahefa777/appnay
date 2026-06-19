@@ -15,7 +15,8 @@ import {
   DollarSign, 
   AlertCircle, 
   CheckCircle, 
-  XCircle
+  XCircle,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -303,6 +304,12 @@ export default function ConsultationsPage() {
     );
   }
 
+  const resetFilters = () => {
+    setSearchTerm('');
+    setFilterStatus('all');
+    setFilterDate('');
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -311,12 +318,18 @@ export default function ConsultationsPage() {
           <h1 className="text-3xl font-bold text-gray-900">Consultations</h1>
           <p className="text-gray-600 mt-1">Gestion des consultations médicales</p>
         </div>
-        {canCreateConsultations() && (
-          <Button onClick={() => setShowCreateModal(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Nouvelle consultation
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={fetchConsultations} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
           </Button>
-        )}
+          {canCreateConsultations() && (
+            <Button onClick={() => setShowCreateModal(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Nouvelle consultation
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Filtres et recherche */}
@@ -354,10 +367,15 @@ export default function ConsultationsPage() {
               />
             </div>
           </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="outline" onClick={resetFilters} size="sm">
+              Réinitialiser
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
-      {/* Tableau des consultations */}
+      {/* Liste des consultations */}
       <Card>
         <CardHeader>
           <CardTitle>Liste des consultations</CardTitle>

@@ -13,10 +13,12 @@ class RegistrePf extends Model
     protected $table = 'registre_pf';
 
     protected $fillable = [
+        'etablissement_id',
         'date_registre',
         'nom_et_prenom',
         'age',
         'add_tel_prof',
+        'agent_sante',
         'produit_ddr',
         'ddr_pourcent',
         'rdv',
@@ -35,10 +37,12 @@ class RegistrePf extends Model
     public static function validationRules(): array
     {
         return [
+            'etablissement_id' => 'nullable|integer|exists:etablissements,id',
             'date_registre' => 'nullable|date|before_or_equal:today',
             'nom_et_prenom' => 'required|string|max:150',
             'age' => 'nullable|string|max:10',
             'add_tel_prof' => 'nullable|string|max:255',
+            'agent_sante' => 'nullable|string|max:150',
             'produit_ddr' => 'nullable|string|max:100',
             'ddr_pourcent' => 'nullable|string|max:100',
             'rdv' => 'nullable|date|after_or_equal:date_registre',
@@ -51,10 +55,12 @@ class RegistrePf extends Model
     public static function validationRulesUpdate(): array
     {
         return [
+            'etablissement_id' => 'nullable|integer|exists:etablissements,id',
             'date_registre' => 'required|date',
             'nom_et_prenom' => 'required|string|max:150',
             'age' => 'nullable|string|max:10',
             'add_tel_prof' => 'nullable|string|max:255',
+            'agent_sante' => 'nullable|string|max:150',
             'produit_ddr' => 'nullable|string|max:100',
             'ddr_pourcent' => 'nullable|string|max:100',
             'rdv' => 'nullable|date',

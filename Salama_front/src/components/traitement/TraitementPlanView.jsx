@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { Plus, ArrowLeft, User } from 'lucide-react';
 import { Button } from '../ui/Button.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card.jsx';
+import { Card, CardContent } from '../ui/Card.jsx';
 import TraitementJourAccordion from './TraitementJourAccordion.jsx';
 import {
   ajouterJourSuivant,
@@ -24,7 +24,7 @@ function creerPremierJour() {
   };
 }
 
-export default function TraitementPlanView({ patient, onRetour, joursExistants }) {
+export default function TraitementPlanView({ patient, onRetour, joursExistants, onSave, saving }) {
   const [jours, setJours] = useState(() =>
     joursExistants && joursExistants.length > 0
       ? joursExistants
@@ -58,6 +58,15 @@ export default function TraitementPlanView({ patient, onRetour, joursExistants }
     );
   }, []);
 
+  const handleSavePlan = () => {
+    if (!onSave) return;
+
+    onSave({
+      patient,
+      jours,
+    });
+  };
+
   const estDernierJour = (jourId) => {
     const idx = jours.findIndex((j) => j.id === jourId);
     return idx === jours.length - 1;
@@ -86,6 +95,12 @@ export default function TraitementPlanView({ patient, onRetour, joursExistants }
             )}
           </div>
         </div>
+
+        {onSave && (
+          <Button onClick={handleSavePlan} disabled={saving} className="flex items-center gap-2">
+            {saving ? 'Enregistrement...' : 'Enregistrer le plan'}
+          </Button>
+        )}
       </div>
 
       {jours.length === 0 ? (
@@ -106,12 +121,19 @@ export default function TraitementPlanView({ patient, onRetour, joursExistants }
             <TraitementJourAccordion
               key={jour.id}
               jour={jour}
+              editable
               estOuvertParDefaut={index === jours.length - 1}
               onAjouterJour={estDernierJour(jour.id) ? handleAjouterJour : undefined}
               onUpdateMedicament={handleUpdateMedicament}
               onAjouterMedicament={handleAjouterMedicament}
             />
           ))}
+        </div>
+      )}
+
+      {hasMedicaments && (
+        <div className="text-sm text-gray-500">
+          Ce plan est modifiable. Ajoutez, éditez ou supprimez des médicaments puis cliquez sur « Enregistrer le plan ». 
         </div>
       )}
     </div>

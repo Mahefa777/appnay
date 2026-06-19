@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Calendar, User, Phone, Briefcase, FileText, Clock } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import { Textarea } from './ui/Textarea.jsx';
@@ -12,6 +13,7 @@ const initialFormData = {
   nom_et_prenom: '',
   age: '',
   add_tel_prof: '',
+  agent_sante: '',
   produit_ddr: '',
   ddr_pourcent: '',
   rdv: '',
@@ -78,6 +80,7 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
           nom_et_prenom: editingRegistre.nom_et_prenom || '',
           age: editingRegistre.age || '',
           add_tel_prof: editingRegistre.add_tel_prof || '',
+          agent_sante: editingRegistre.agent_sante || '',
           produit_ddr: editingRegistre.produit_ddr || '',
           ddr_pourcent: editingRegistre.ddr_pourcent || '',
           rdv: editingRegistre.rdv || '',
@@ -141,6 +144,7 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
         // Ne pas envoyer les champs vides comme null
         age: formData.age || null,
         add_tel_prof: formData.add_tel_prof || null,
+        agent_sante: formData.agent_sante || null,
         produit_ddr: formData.produit_ddr || null,
         ddr_pourcent: formData.ddr_pourcent || null,
         rdv: formData.rdv || null,
@@ -154,6 +158,7 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
       }
 
       if (response.success) {
+        toast.success(editingRegistre ? 'Entrée mise à jour avec succès' : 'Entrée ajoutée avec succès');
         onSuccess();
       } else {
         setErrors({ general: 'Erreur lors de la sauvegarde' });
@@ -250,6 +255,20 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
                 disabled={loading}
               />
             </div>
+
+            <div>
+              <Label htmlFor="agent_sante" className="text-sm font-medium text-gray-700">
+                Agent de santé (Équipe de garde)
+              </Label>
+              <Input
+                id="agent_sante"
+                value={formData.agent_sante}
+                onChange={(e) => handleInputChange('agent_sante', e.target.value)}
+                placeholder="Ex: Inf. Marie K."
+                className="mt-1"
+                disabled={loading}
+              />
+            </div>
           </div>
 
           {/* Informations DDR */}
@@ -329,6 +348,12 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
                   <div className="col-span-2">
                     <span className="text-gray-600">Produit/DDR:</span>
                     <span className="ml-2 font-medium">{formData.produit_ddr}</span>
+                  </div>
+                )}
+                {formData.agent_sante && (
+                  <div>
+                    <span className="text-gray-600">Agent de santé:</span>
+                    <span className="ml-2 font-medium">{formData.agent_sante}</span>
                   </div>
                 )}
               </div>

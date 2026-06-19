@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { ConfirmModal } from '../components/ui/Modal.jsx';
 import { 
   Plus, 
   Edit, 
@@ -12,7 +13,8 @@ import {
   Clock,
   ChevronLeft,
   ChevronRight,
-  Eye
+  Eye,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -50,6 +52,7 @@ export default function RegistrePfPage() {
   const [selectedRegistre, setSelectedRegistre] = useState(null);
   const [statistiques, setStatistiques] = useState(null);
   const [alertes, setAlertes] = useState(null);
+  const [deleteConfirmModal, setDeleteConfirmModal] = useState({ isOpen: false, registre: null });
 
   // Charger les données
   const fetchRegistres = useCallback(async () => {
@@ -151,16 +154,22 @@ export default function RegistrePfPage() {
   };
 
   // Suppression
-  const handleDeleteRegistre = async (registre) => {
-    if (window.confirm(`Êtes-vous sûr de vouloir supprimer l'entrée de "${registre.nom_et_prenom}" ?`)) {
-      try {
-        await registrePfService.deleteRegistrePf(registre.id);
-        fetchRegistres();
-        fetchStatistiques();
-        fetchAlertes();
-      } catch (err) {
-        setError('Erreur lors de la suppression');
-      }
+  const handleDeleteClick = (registre) => {
+    setDeleteConfirmModal({ isOpen: true, registre });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const registre = deleteConfirmModal.registre;
+    if (!registre) return;
+    try {
+      await registrePfService.deleteRegistrePf(registre.id);
+      setDeleteConfirmModal({ isOpen: false, registre: null });
+      fetchRegistres();
+      fetchStatistiques();
+      fetchAlertes();
+    } catch (err) {
+      setError('Erreur lors de la suppression');
+      setDeleteConfirmModal({ isOpen: false, registre: null });
     }
   };
 
@@ -207,6 +216,13 @@ export default function RegistrePfPage() {
     }
   };
 
+  const resetFilters = () => {
+    setSearchTerm('');
+    setDateDebut('');
+    setDateFin('');
+    setRdvStatus('');
+  };
+
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
@@ -216,6 +232,10 @@ export default function RegistrePfPage() {
           <p className="text-gray-600 mt-1">Planification Familiale - Centre Médical Salama</p>
         </div>
         <div className="flex gap-3">
+          <Button variant="outline" onClick={fetchRegistres} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
           <Button variant="outline" onClick={handleExport}>
             <Download className="h-4 w-4 mr-2" />
             Exporter
@@ -370,6 +390,11 @@ export default function RegistrePfPage() {
               </Select>
             </div>
           </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="outline" onClick={resetFilters} size="sm">
+              Réinitialiser
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -461,7 +486,7 @@ export default function RegistrePfPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleDeleteRegistre(registre)}
+                            onClick={() => handleDeleteClick(registre)}
                             className="flex items-center gap-1 text-red-600 hover:text-red-700"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -527,6 +552,17 @@ export default function RegistrePfPage() {
           setSelectedRegistre(null);
         }}
         registre={selectedRegistre}
+      />
+
+      {/* Modal de confirmation de suppression */}
+      <ConfirmModal
+        isOpen={deleteConfirmModal.isOpen}
+        onClose={() => setDeleteConfirmModal({ isOpen: false, registre: null })}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer l'entrée"
+        message={`Êtes-vous sûr de vouloir supprimer l'entrée de "${deleteConfirmModal.registre?.nom_et_prenom || ''}" ? Cette action est irréversible.`}
+        confirmText="Supprimer"
+        cancelText="Annuler"
       />
     </div>
   );

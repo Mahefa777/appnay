@@ -16,7 +16,8 @@ import {
   Trash2,
   AlertCircle,
   CheckCircle,
-  XCircle
+  XCircle,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -260,12 +261,17 @@ export default function ConsultationsPageEnhanced() {
           <h1 className="text-3xl font-bold tracking-tight">Consultations</h1>
           <p className="text-gray-500">Gérez les consultations médicales et leurs détails.</p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-teal-600 hover:bg-teal-700">
-              <Plus className="mr-2 h-4 w-4" /> Nouvelle consultation
-            </Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={fetchConsultations} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-teal-600 hover:bg-teal-700">
+                <Plus className="mr-2 h-4 w-4" /> Nouvelle consultation
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Nouvelle consultation</DialogTitle>
@@ -375,6 +381,7 @@ export default function ConsultationsPageEnhanced() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {/* Barre de recherche et filtres */}

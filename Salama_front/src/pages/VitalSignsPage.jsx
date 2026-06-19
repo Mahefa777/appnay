@@ -25,6 +25,7 @@ export default function VitalSignsPage() {
     weight: '',
     height: '',
     spO2: '',
+    glycemie: '',
     notes: ''
   });
 
@@ -48,6 +49,7 @@ export default function VitalSignsPage() {
         height: parseFloat(formData.height) || null,
         bmi: formData.weight && formData.height ? (formData.weight / Math.pow(formData.height / 100, 2)).toFixed(1) : null,
         sp_o2: parseInt(formData.spO2) || null,
+        glycemie: parseFloat(formData.glycemie) || null,
         notes: formData.notes
       };
 
@@ -73,6 +75,7 @@ export default function VitalSignsPage() {
       weight: '',
       height: '',
       spO2: '',
+      glycemie: '',
       notes: ''
     });
   };
@@ -168,9 +171,10 @@ export default function VitalSignsPage() {
 
               <div className="border-t pt-4">
                 <h3 className="font-medium mb-3">Paramètres Respiratoires & Thermiques</h3>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-3 gap-3">
                   <Input type="number" step="0.1" value={formData.temperature} onChange={(e) => setFormData({...formData, temperature: e.target.value})} placeholder="Température (°C)" />
                   <Input type="number" value={formData.spO2} onChange={(e) => setFormData({...formData, spO2: e.target.value})} placeholder="SpO2 (%)" />
+                  <Input type="number" value={formData.glycemie} onChange={(e) => setFormData({...formData, glycemie: e.target.value})} placeholder="Glycémie (mg/dL)" />
                 </div>
               </div>
 
@@ -211,7 +215,7 @@ export default function VitalSignsPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-5 gap-4">
                 <div className="p-3 bg-gray-50 rounded-lg">
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Zap className="h-4 w-4 text-red-500" /> Tension
@@ -247,6 +251,15 @@ export default function VitalSignsPage() {
                     {vs.sp_o2}%
                   </div>
                   <div className="text-xs text-gray-500">Saturation</div>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <TrendingUp className="h-4 w-4 text-purple-500" /> Glyc.
+                  </div>
+                  <div className={`text-lg font-bold ${getStatusColor(vs.glycemie, 70, 100)}`}>
+                    {vs.glycemie || 'N/A'}
+                  </div>
+                  <div className="text-xs text-gray-500">mg/dL</div>
                 </div>
               </div>
               {vs.bmi && (

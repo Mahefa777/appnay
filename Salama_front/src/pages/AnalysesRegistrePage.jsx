@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
 import { 
   Plus, 
   Edit, 
@@ -12,7 +13,8 @@ import {
   MapPin,
   CheckCircle,
   Clock,
-  XCircle
+  XCircle,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -42,6 +44,8 @@ export default function AnalysesRegistrePage() {
   const [defaultValues, setDefaultValues] = useState(null);
   const [stats, setStats] = useState({ total: 0, paye: 0, recu: 0, non_paye: 0 });
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, analyse: null });
+  const [alert, setAlert] = useState({ isOpen: false, message: '', variant: 'info' });
 
   // Debounce pour la recherche
   useEffect(() => {
@@ -137,10 +141,13 @@ export default function AnalysesRegistrePage() {
   };
 
   // Supprimer une analyse
-  const handleDeleteAnalyse = async (analyse) => {
-    if (!window.confirm('Êtes-vous sûr de vouloir supprimer cette analyse ?')) {
-      return;
-    }
+  const handleDeleteClick = (analyse) => {
+    setDeleteConfirm({ isOpen: true, analyse });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const analyse = deleteConfirm.analyse;
+    if (!analyse) return;
 
     try {
       const response = await apiService.deleteAnalyseRegistre(analyse.id);
@@ -148,12 +155,15 @@ export default function AnalysesRegistrePage() {
       if (response.success) {
         loadData();
         loadStats();
+        setDeleteConfirm({ isOpen: false, analyse: null });
       } else {
-        alert('Erreur lors de la suppression');
+        setDeleteConfirm({ isOpen: false, analyse: null });
+        setAlert({ isOpen: true, message: 'Erreur lors de la suppression', variant: 'error' });
       }
     } catch (err) {
       console.error('Delete error:', err);
-      alert('Erreur de connexion au serveur');
+      setDeleteConfirm({ isOpen: false, analyse: null });
+      setAlert({ isOpen: true, message: 'Erreur de connexion au serveur', variant: 'error' });
     }
   };
 
@@ -185,6 +195,12 @@ export default function AnalysesRegistrePage() {
     return date.toLocaleDateString('fr-FR');
   };
 
+  const resetFilters = () => {
+    setSearch('');
+    setDate('');
+    setStatutPaiement('');
+  };
+
   return (
     <div className="space-y-6">
       {/* En-tête */}
@@ -195,10 +211,16 @@ export default function AnalysesRegistrePage() {
             Gestion du registre des analyses médicales
           </p>
         </div>
-        <Button onClick={handleAddAnalyse} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Nouvelle analyse
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Button onClick={handleAddAnalyse} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Nouvelle analyse
+          </Button>
+        </div>
       </div>
 
       {/* Cartes statistiques */}
@@ -284,6 +306,11 @@ export default function AnalysesRegistrePage() {
               </Select>
             </div>
           </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="outline" onClick={resetFilters} size="sm">
+              Réinitialiser
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -353,7 +380,7 @@ export default function AnalysesRegistrePage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleDeleteAnalyse(item)}
+                            onClick={() => handleDeleteClick(item)}
                             className="flex items-center gap-1 text-red-600 hover:text-red-700"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -409,6 +436,25 @@ export default function AnalysesRegistrePage() {
         onSuccess={handleModalSuccess}
         editingAnalyse={editingAnalyse}
         defaultValues={defaultValues}
+      />
+
+      {/* Modal de confirmation de suppression */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, analyse: null })}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer l'analyse"
+        message="Êtes-vous sûr de vouloir supprimer cette analyse ? Cette action est irréversible."
+        confirmText="Supprimer"
+        cancelText="Annuler"
+      />
+
+      {/* Modal d'alerte */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ isOpen: false, message: '', variant: 'info' })}
+        message={alert.message}
+        variant={alert.variant}
       />
     </div>
   );

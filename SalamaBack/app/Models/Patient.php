@@ -126,6 +126,11 @@ class Patient extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function personnel(): BelongsTo
+    {
+        return $this->belongsTo(Personnel::class, 'personnel_id');
+    }
+
     /**
      * Obtenir la dernière consultation du patient
      */

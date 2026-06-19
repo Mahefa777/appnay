@@ -603,6 +603,10 @@ class ApiService {
       const response = await apiClient.get('/consultations', { 
         params: { limit, sort: 'created_at', order: 'desc' } 
       });
+      const data = response.data;
+      if (data.success && data.data) {
+        return { success: true, data: data.data.data || data.data };
+      }
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);

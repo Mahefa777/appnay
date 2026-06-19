@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
 import { 
   Plus, 
   Edit, 
@@ -9,6 +10,7 @@ import {
   ChevronRight,
   Layers,
   Eye,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -136,6 +138,8 @@ export default function MaterielPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [detailsMateriel, setDetailsMateriel] = useState(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, materiel: null });
+  const [alert, setAlert] = useState({ isOpen: false, message: '', variant: 'info' });
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -193,15 +197,21 @@ export default function MaterielPage() {
   const handleEditMateriel = (m) => { setEditingMateriel(m); setIsModalOpen(true); };
   const handleShowDetails = (m) => { setDetailsMateriel(m); setIsDetailsOpen(true); };
 
-  const handleDeleteMateriel = async (materiel) => {
-    if (!window.confirm(`Êtes-vous sûr de vouloir supprimer ce matériel ?${materiel.est_ensemble ? ' Cela supprimera également tous ses composants.' : ''}`)) return;
+  const handleDeleteClick = (materiel) => {
+    setDeleteConfirm({ isOpen: true, materiel });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const materiel = deleteConfirm.materiel;
+    if (!materiel) return;
     try {
       const response = await apiService.deleteMateriel(materiel.id);
-      if (response.success) { loadData(); loadStats(); }
-      else alert('Erreur lors de la suppression');
+      if (response.success) { loadData(); loadStats(); setDeleteConfirm({ isOpen: false, materiel: null }); }
+      else { setDeleteConfirm({ isOpen: false, materiel: null }); setAlert({ isOpen: true, message: 'Erreur lors de la suppression', variant: 'error' }); }
     } catch (err) {
       console.error('Delete error:', err);
-      alert('Erreur de connexion au serveur');
+      setDeleteConfirm({ isOpen: false, materiel: null });
+      setAlert({ isOpen: true, message: 'Erreur de connexion au serveur', variant: 'error' });
     }
   };
 
@@ -216,6 +226,12 @@ export default function MaterielPage() {
     ? <Badge className="bg-purple-100 text-purple-800">Ensemble</Badge>
     : <Badge className="bg-blue-100 text-blue-800">Simple</Badge>;
 
+  const resetFilters = () => {
+    setSearch('');
+    setCategorie('');
+    setType('');
+  };
+
   return (
     <div className="space-y-6">
       {/* En-tête */}
@@ -224,10 +240,16 @@ export default function MaterielPage() {
           <h1 className="text-3xl font-bold text-gray-900">Matériel Médical</h1>
           <p className="text-gray-600 mt-1">Gestion de l'inventaire des équipements et matériels médicaux</p>
         </div>
-        <Button onClick={handleAddMateriel} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Nouveau matériel
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Button onClick={handleAddMateriel} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Nouveau matériel
+          </Button>
+        </div>
       </div>
 
       {/* Cartes statistiques */}
@@ -305,6 +327,11 @@ export default function MaterielPage() {
               </SelectContent>
             </Select>
           </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="outline" onClick={resetFilters} size="sm">
+              Réinitialiser
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -381,7 +408,7 @@ export default function MaterielPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleDeleteMateriel(item)}
+                            onClick={() => handleDeleteClick(item)}
                             className="flex items-center gap-1 text-red-600 hover:text-red-700"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -431,6 +458,25 @@ export default function MaterielPage() {
         isOpen={isDetailsOpen}
         onClose={() => { setIsDetailsOpen(false); setDetailsMateriel(null); }}
         materiel={detailsMateriel}
+      />
+
+      {/* Modal de confirmation de suppression */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, materiel: null })}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer le matériel"
+        message={`Êtes-vous sûr de vouloir supprimer ce matériel ?${deleteConfirm.materiel?.est_ensemble ? ' Cela supprimera également tous ses composants.' : ''} Cette action est irréversible.`}
+        confirmText="Supprimer"
+        cancelText="Annuler"
+      />
+
+      {/* Modal d'alerte */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ isOpen: false, message: '', variant: 'info' })}
+        message={alert.message}
+        variant={alert.variant}
       />
     </div>
   );

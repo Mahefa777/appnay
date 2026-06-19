@@ -231,18 +231,22 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
           });
       });
 
+      const ageStr = formData.age !== null && formData.age !== undefined ? String(formData.age) : '';
+
+      const s = (v) => (v !== null && v !== undefined ? String(v) : '');
+
       const payload = {
-        nom:        formData.nom.trim(),
-        prenom:     formData.prenom.trim(),
-        age:        formData.age.trim(),
-        sexe:       formData.sexe.trim()       || null,
-        adresse:    formData.adresse.trim()    || null,
-        profession: formData.profession.trim() || null,
-        telephone:  formData.telephone.trim()  || null,
-        ta:          formData.ta.trim()          || null,
-        temperature: formData.temperature.trim() || null,
-        spo2:        formData.spo2.trim()        || null,
-        fc:          formData.fc.trim()          || null,
+        nom:        s(formData.nom).trim(),
+        prenom:     s(formData.prenom).trim(),
+        age:        s(formData.age).trim(),
+        sexe:       s(formData.sexe).trim()       || null,
+        adresse:    s(formData.adresse).trim()    || null,
+        profession: s(formData.profession).trim() || null,
+        telephone:  s(formData.telephone).trim()  || null,
+        ta:         s(formData.ta).trim()         || null,
+        temperature: s(formData.temperature).trim() || null,
+        spo2:       s(formData.spo2).trim()        || null,
+        fc:         s(formData.fc).trim()          || null,
         traitements,
       };
 

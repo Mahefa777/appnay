@@ -14,6 +14,8 @@ class Personnel extends Authenticatable
 
     protected $hidden = ['password'];
 
+    protected $appends = ['nom_complet'];
+
     protected $casts = ['is_active' => 'boolean'];
 
     public function getNomCompletAttribute(): string

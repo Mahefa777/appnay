@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
 import { 
   Plus, 
   Edit, 
@@ -14,7 +15,8 @@ import {
   ChevronRight,
   Users,
   Heart,
-  Activity
+  Activity,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -52,6 +54,8 @@ export default function RegistreCpnEchoPfPage() {
   const [editingEntry, setEditingEntry] = useState(null);
   const [stats, setStats] = useState({ total: 0, ce_mois: 0, avec_rdv: 0, prochain_rdv: 0 });
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, entry: null });
+  const [alert, setAlert] = useState({ isOpen: false, message: '', variant: 'info' });
 
   // Debounce pour la recherche
   useEffect(() => {
@@ -177,29 +181,34 @@ export default function RegistreCpnEchoPfPage() {
   };
 
   // Supprimer une entrée
-  const handleDeleteEntry = async (entry) => {
-    if (!window.confirm(`Êtes-vous sûr de vouloir supprimer cette entrée ?`)) {
-      return;
-    }
+  const handleDeleteClick = (entry) => {
+    setDeleteConfirm({ isOpen: true, entry });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const entry = deleteConfirm.entry;
+    if (!entry) return;
 
     try {
       let response;
       if (activeTab === 'pf') {
         response = await apiService.deleteRegistrePf(entry.id);
       } else {
-        // CPN et Echo utilisent la même source de données unifiée
         response = await apiService.deleteRegistreCpnEcho(entry.id);
       }
 
       if (response.success) {
         loadData();
         loadStats();
+        setDeleteConfirm({ isOpen: false, entry: null });
       } else {
-        alert('Erreur lors de la suppression');
+        setDeleteConfirm({ isOpen: false, entry: null });
+        setAlert({ isOpen: true, message: 'Erreur lors de la suppression', variant: 'error' });
       }
     } catch (err) {
       console.error('Delete error:', err);
-      alert('Erreur de connexion au serveur');
+      setDeleteConfirm({ isOpen: false, entry: null });
+      setAlert({ isOpen: true, message: 'Erreur de connexion au serveur', variant: 'error' });
     }
   };
 
@@ -253,6 +262,13 @@ export default function RegistreCpnEchoPfPage() {
     );
   };
 
+  const resetFilters = () => {
+    setSearch('');
+    setDateDebut('');
+    setDateFin('');
+    setRdvStatus('');
+  };
+
   return (
     <div className="space-y-6">
       {/* En-tête */}
@@ -263,10 +279,16 @@ export default function RegistreCpnEchoPfPage() {
             Gestion des registres de consultations prénatales, échographies et planification familiale
           </p>
         </div>
-        <Button onClick={handleAddEntry} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Nouveau
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Button onClick={handleAddEntry} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Nouveau
+          </Button>
+        </div>
       </div>
 
       {/* Onglets */}
@@ -383,6 +405,11 @@ export default function RegistreCpnEchoPfPage() {
               </Select>
             </div>
           </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="outline" onClick={resetFilters} size="sm">
+              Réinitialiser
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -477,7 +504,7 @@ export default function RegistreCpnEchoPfPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => handleDeleteEntry(item)}
+                                onClick={() => handleDeleteClick(item)}
                                 className="flex items-center gap-1 text-red-600 hover:text-red-700"
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -514,7 +541,7 @@ export default function RegistreCpnEchoPfPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => handleDeleteEntry(item)}
+                                onClick={() => handleDeleteClick(item)}
                                 className="flex items-center gap-1 text-red-600 hover:text-red-700"
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -548,7 +575,7 @@ export default function RegistreCpnEchoPfPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => handleDeleteEntry(item)}
+                                onClick={() => handleDeleteClick(item)}
                                 className="flex items-center gap-1 text-red-600 hover:text-red-700"
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -617,6 +644,25 @@ export default function RegistreCpnEchoPfPage() {
           editingRegistre={editingEntry}
         />
       )}
+
+      {/* Modal de confirmation de suppression */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, entry: null })}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer l'entrée"
+        message="Êtes-vous sûr de vouloir supprimer cette entrée ? Cette action est irréversible."
+        confirmText="Supprimer"
+        cancelText="Annuler"
+      />
+
+      {/* Modal d'alerte */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ isOpen: false, message: '', variant: 'info' })}
+        message={alert.message}
+        variant={alert.variant}
+      />
     </div>
   );
 }

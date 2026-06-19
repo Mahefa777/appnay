@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Building2, Users, Package, Phone, Mail, MapPin, Clock, Plus, Search, Edit2, Trash2, Eye, ToggleLeft, ToggleRight, UserPlus } from 'lucide-react';
+import { ConfirmModal } from '../components/ui/Modal.jsx';
+import { Building2, Users, Package, Phone, Mail, MapPin, Clock, Plus, Search, Edit2, Trash2, Eye, ToggleLeft, ToggleRight, UserPlus, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -21,6 +22,7 @@ export default function PharmacyPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedPharmacy, setSelectedPharmacy] = useState(null);
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, pharmacy: null });
   
   const [formData, setFormData] = useState({
     nom: '',
@@ -131,21 +133,27 @@ export default function PharmacyPage() {
     }
   };
 
-  const handleDelete = async (pharmacy) => {
-    if (!confirm(`Êtes-vous sûr de vouloir supprimer la pharmacie "${pharmacy.nom}" ?`)) {
-      return;
-    }
+  const handleDeleteClick = (pharmacy) => {
+    setDeleteConfirm({ isOpen: true, pharmacy });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const pharmacy = deleteConfirm.pharmacy;
+    if (!pharmacy) return;
     
     try {
       const { data } = await api.delete(`/pharmacies/${pharmacy.id}`);
       if (data.success) {
         toast.success('Pharmacie supprimée avec succès');
         fetchPharmacies();
+        setDeleteConfirm({ isOpen: false, pharmacy: null });
       } else {
+        setDeleteConfirm({ isOpen: false, pharmacy: null });
         toast.error('Erreur lors de la suppression');
       }
     } catch (error) {
       console.error('Error deleting pharmacy:', error);
+      setDeleteConfirm({ isOpen: false, pharmacy: null });
       toast.error('Erreur de connexion au serveur');
     }
   };
@@ -239,6 +247,11 @@ export default function PharmacyPage() {
     );
   }
 
+  const resetFilters = () => {
+    setSearchTerm('');
+    setFilterStatus('all');
+  };
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex justify-between items-center">
@@ -246,12 +259,17 @@ export default function PharmacyPage() {
           <h1 className="text-3xl font-bold tracking-tight">Gestion des Pharmacies</h1>
           <p className="text-gray-500">Gestion des pharmacies, pharmaciens et leurs informations.</p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-teal-600 hover:bg-teal-700">
-              <Plus className="mr-2 h-4 w-4" /> Ajouter une pharmacie
-            </Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={fetchPharmacies} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-teal-600 hover:bg-teal-700">
+                <Plus className="mr-2 h-4 w-4" /> Ajouter une pharmacie
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Ajouter une nouvelle pharmacie</DialogTitle>
@@ -328,6 +346,7 @@ export default function PharmacyPage() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
@@ -354,6 +373,9 @@ export default function PharmacyPage() {
         <div className="text-sm text-gray-500">
           {filteredPharmacies.length} pharmacie{filteredPharmacies.length > 1 ? 's' : ''}
         </div>
+        <Button variant="outline" onClick={resetFilters} size="sm">
+          Réinitialiser
+        </Button>
       </div>
 
       <div className="grid gap-4">
@@ -469,7 +491,7 @@ export default function PharmacyPage() {
                   <Button 
                     size="sm" 
                     variant="outline"
-                    onClick={() => handleDelete(pharmacy)}
+                    onClick={() => handleDeleteClick(pharmacy)}
                     className="text-red-600 hover:text-red-700"
                   >
                     <Trash2 className="h-3 w-3" />
@@ -597,6 +619,17 @@ export default function PharmacyPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Modal de confirmation de suppression */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, pharmacy: null })}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer la pharmacie"
+        message={`Êtes-vous sûr de vouloir supprimer la pharmacie "${deleteConfirm.pharmacy?.nom || ''}" ? Cette action est irréversible.`}
+        confirmText="Supprimer"
+        cancelText="Annuler"
+      />
     </div>
   );
 }

@@ -16,7 +16,7 @@ class PatientController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Patient::withCount(['consultations']);
+        $query = Patient::withCount(['consultations'])->with('personnel');
 
         if ($request->filled('search')) {
             $s = $request->search;

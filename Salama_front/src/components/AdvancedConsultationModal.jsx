@@ -56,6 +56,7 @@ export default function AdvancedConsultationModal({
     weight: '',
     height: '',
     oxygen_saturation: '',
+    glycemie: '',
     diagnosis: '',
     treatment: '',
     prescriptions: [],
@@ -437,6 +438,17 @@ export default function AdvancedConsultationModal({
                     value={formData.oxygen_saturation}
                     onChange={(e) => handleInputChange('oxygen_saturation', e.target.value)}
                     placeholder="98"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="glycemie">Glycémie (mg/dL)</Label>
+                  <Input
+                    id="glycemie"
+                    type="number"
+                    value={formData.glycemie}
+                    onChange={(e) => handleInputChange('glycemie', e.target.value)}
+                    placeholder="100"
                   />
                 </div>
               </div>

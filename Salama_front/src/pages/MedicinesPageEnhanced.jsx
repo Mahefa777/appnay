@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ConfirmModal } from '../components/ui/Modal.jsx';
 import { 
   Package, 
   AlertTriangle, 
@@ -22,7 +23,8 @@ import {
   TrendingUp,
   TrendingDown,
   Clock,
-  Shield
+  Shield,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -55,6 +57,7 @@ export default function MedicinesPageEnhanced() {
   const [isFilterDialogOpen, setIsFilterDialogOpen] = useState(false);
   const [selectedMedicine, setSelectedMedicine] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, medicine: null });
 
   // États pour les filtres
   const [filters, setFilters] = useState({
@@ -90,6 +93,8 @@ export default function MedicinesPageEnhanced() {
     stock_quantity: 0,
     operation: 'set'
   });
+
+  const [validationErrors, setValidationErrors] = useState({});
 
   // Charger les médicaments
   useEffect(() => {
@@ -175,6 +180,36 @@ export default function MedicinesPageEnhanced() {
 
     return () => clearTimeout(timeoutId);
   }, [searchTerm]);
+
+  // Validation en temps réel du formulaire (déclenchée quand formData change)
+  useEffect(() => {
+    const handler = setTimeout(async () => {
+      // Ne pas valider si aucun champ saisi
+      if (!formData.name && !formData.price && !formData.stock_quantity && !formData.dosage_form) return;
+      try {
+        const payload = {
+          id: selectedMedicine?.id,
+          name: formData.name,
+          prix: formData.price,
+          price: formData.price,
+          stock_quantity: formData.stock_quantity,
+          quantite: formData.stock_quantity,
+          min_stock_level: formData.min_stock_level,
+          seuil_alerte: formData.min_stock_level,
+          expiry_date: formData.expiry_date,
+          date_expiration: formData.expiry_date,
+        };
+        const { data } = await api.post('/medicines/validate', payload);
+        if (data.success) {
+          setValidationErrors(data.data.errors || {});
+        }
+      } catch (e) {
+        // ignore validation network errors
+      }
+    }, 350);
+
+    return () => clearTimeout(handler);
+  }, [formData, selectedMedicine]);
 
   // Réinitialiser les filtres
   const resetFilters = () => {
@@ -377,21 +412,27 @@ export default function MedicinesPageEnhanced() {
   };
 
   // Supprimer un médicament
-  const handleDelete = async (medicine) => {
-    if (!confirm(`Êtes-vous sûr de vouloir supprimer "${medicine.name}" ?`)) {
-      return;
-    }
+  const handleDeleteClick = (medicine) => {
+    setDeleteConfirm({ isOpen: true, medicine });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const medicine = deleteConfirm.medicine;
+    if (!medicine) return;
     
     try {
       const { data } = await api.delete(`/medicines/${medicine.id}`);
       if (data.success) {
         toast.success('Médicament supprimé avec succès');
         fetchMedicines();
+        setDeleteConfirm({ isOpen: false, medicine: null });
       } else {
+        setDeleteConfirm({ isOpen: false, medicine: null });
         toast.error('Erreur lors de la suppression');
       }
     } catch (error) {
       console.error('Error deleting medicine:', error);
+      setDeleteConfirm({ isOpen: false, medicine: null });
       toast.error('Erreur de connexion au serveur');
     }
   };
@@ -415,7 +456,17 @@ export default function MedicinesPageEnhanced() {
           <h1 className="text-3xl font-bold tracking-tight">Médicaments</h1>
           <p className="text-gray-500">Gérez l'inventaire des médicaments et les alertes de stock.</p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={fetchMedicines}
+            disabled={loading}
+            className="flex items-center gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
             <Button className="bg-teal-600 hover:bg-teal-700">
               <Plus className="mr-2 h-4 w-4" /> Nouveau médicament
@@ -492,6 +543,9 @@ export default function MedicinesPageEnhanced() {
                     placeholder="0.00"
                     className="mt-1"
                   />
+                  {(validationErrors.prix || validationErrors.price) && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.prix ? validationErrors.prix[0] : validationErrors.price[0]}</p>
+                  )}
                 </div>
                 <div>
                   <label className="text-sm font-medium">Stock initial *</label>
@@ -502,6 +556,9 @@ export default function MedicinesPageEnhanced() {
                     placeholder="0"
                     className="mt-1"
                   />
+                  {(validationErrors.quantite || validationErrors.stock_quantity) && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.quantite ? validationErrors.quantite[0] : validationErrors.stock_quantity[0]}</p>
+                  )}
                 </div>
               </div>
 
@@ -515,6 +572,9 @@ export default function MedicinesPageEnhanced() {
                     placeholder="10"
                     className="mt-1"
                   />
+                  {(validationErrors.seuil_alerte || validationErrors.min_stock_level) && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.seuil_alerte ? validationErrors.seuil_alerte[0] : validationErrors.min_stock_level[0]}</p>
+                  )}
                 </div>
                 <div>
                   <label className="text-sm font-medium">Fabricant</label>
@@ -545,6 +605,9 @@ export default function MedicinesPageEnhanced() {
                     onChange={(e) => setFormData({...formData, expiry_date: e.target.value})}
                     className="mt-1"
                   />
+                  {(validationErrors.date_expiration || validationErrors.expiry_date) && (
+                    <p className="text-sm text-red-600 mt-1">{validationErrors.date_expiration ? validationErrors.date_expiration[0] : validationErrors.expiry_date[0]}</p>
+                  )}
                 </div>
               </div>
 
@@ -883,7 +946,7 @@ export default function MedicinesPageEnhanced() {
                               <DropdownMenuSeparator />
                               <DropdownMenuItem 
                                 className="text-red-600"
-                                onClick={() => handleDelete(medicine)}
+                                onClick={() => handleDeleteClick(medicine)}
                               >
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Supprimer
@@ -979,6 +1042,12 @@ export default function MedicinesPageEnhanced() {
                   placeholder="Nom du médicament"
                   className="mt-1"
                 />
+                {(validationErrors.nom || validationErrors.name) && (
+                  <p className="text-sm text-red-600 mt-1">{validationErrors.nom ? validationErrors.nom[0] : validationErrors.name[0]}</p>
+                )}
+                {(validationErrors.nom || validationErrors.name) && (
+                  <p className="text-sm text-red-600 mt-1">{validationErrors.nom ? validationErrors.nom[0] : validationErrors.name[0]}</p>
+                )}
               </div>
               <div>
                 <label className="text-sm font-medium">Nom générique</label>
@@ -1036,6 +1105,9 @@ export default function MedicinesPageEnhanced() {
                   placeholder="0.00"
                   className="mt-1"
                 />
+                {(validationErrors.prix || validationErrors.price) && (
+                  <p className="text-sm text-red-600 mt-1">{validationErrors.prix ? validationErrors.prix[0] : validationErrors.price[0]}</p>
+                )}
               </div>
               <div>
                 <label className="text-sm font-medium">Stock *</label>
@@ -1046,6 +1118,9 @@ export default function MedicinesPageEnhanced() {
                   placeholder="0"
                   className="mt-1"
                 />
+                {(validationErrors.quantite || validationErrors.stock_quantity) && (
+                  <p className="text-sm text-red-600 mt-1">{validationErrors.quantite ? validationErrors.quantite[0] : validationErrors.stock_quantity[0]}</p>
+                )}
               </div>
             </div>
 
@@ -1060,6 +1135,17 @@ export default function MedicinesPageEnhanced() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Modal de confirmation de suppression */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, medicine: null })}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer le médicament"
+        message={`Êtes-vous sûr de vouloir supprimer "${deleteConfirm.medicine?.name || ''}" ? Cette action est irréversible.`}
+        confirmText="Supprimer"
+        cancelText="Annuler"
+      />
     </div>
   );
 }

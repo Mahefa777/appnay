@@ -227,6 +227,12 @@ export default function ConsultationsPage() {
     return matchesSearch && matchesStatus && matchesDate;
   });
 
+  const resetFilters = () => {
+    setSearchTerm('');
+    setFilterStatus('all');
+    setFilterDate('');
+  };
+
   return (
     <div className="space-y-6">
       {/* En-tête */}
@@ -235,12 +241,18 @@ export default function ConsultationsPage() {
           <h1 className="text-2xl font-bold text-gray-900">Consultations</h1>
           <p className="text-gray-600">Gestion des consultations médicales</p>
         </div>
-        {canCreate() && (
-          <Button onClick={handleAddConsultation} className="flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            Nouvelle consultation
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={fetchConsultations} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
           </Button>
-        )}
+          {canCreate() && (
+            <Button onClick={handleAddConsultation} className="flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              Nouvelle consultation
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Filtres et recherche */}
@@ -271,6 +283,11 @@ export default function ConsultationsPage() {
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="outline" onClick={resetFilters} size="sm">
+              Réinitialiser
+            </Button>
           </div>
         </CardContent>
       </Card>

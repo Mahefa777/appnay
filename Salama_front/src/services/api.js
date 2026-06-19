@@ -177,7 +177,12 @@ export const apiService = {
     delete: (id) => api.delete(`/medicines/${id}`),
   },
 
-  // Personnel
+  // Personnel (users authentifiés)
+  personnel: {
+    getAll: () => api.get('/personnel'),
+  },
+
+  // Personnel (staff)
   staff: {
     getAll: () => api.get('/staff'),
     getById: (id) => api.get(`/staff/${id}`),

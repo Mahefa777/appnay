@@ -35,16 +35,27 @@ class Consultation extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-        'consultation_date',
+        // Champs de date/heure (colonnes réelles)
+        'date',
+        'heure',
+        'consultation_date', // anciens noms (compatibilité)
         'consultation_time',
+        
+        // Clés étrangères
         'patient_id',
-        'ddr',
-        'dpa',
-        'notes', // observations
-        'equipe_garde',
-        'treatment', // prescription
         'doctor_id',
         'etablissement_id',
+        'personnel_id',
+        
+        // Dates patientes
+        'ddr',
+        'dpa',
+        
+        // Observations et équipe
+        'hdm',
+        'cat',
+        'equipe_garde',
+        
         // Champs patient (stockés directement dans consultations)
         'nom',
         'prenom',
@@ -64,23 +75,36 @@ class Consultation extends Model
         'allergies',
         'contact_urgence',
         'email',
-        // Champs consultation supplémentaires
-        'reason', // motif
+        
+        // Champs consultation médicaux (colonnes réelles)
+        'reason',
         'autre_motif',
         'type_consultation',
-        'diagnosis', // diagnostic
-        'symptoms', // symptomes
-        'treatment', // traitement
-        'hdm',
-        'cat',
-        'consultation_fee', // montant (alias)
+        'motif',
+        'diagnostic', // colonne réelle
+        'symptomes', // colonne réelle
+        'traitement', // colonne réelle
+        
+        // Anciens noms (compatibilité via accesseurs/mutateurs)
+        'diagnosis',
+        'symptoms',
+        'treatment',
+        
+        // Statuts et tarifs (colonnes réelles)
+        'statut', // Type de consultation
+        'statut_paiement', // État du paiement
         'montant',
-        'payment_status', // statut_paiement
-        'statut', // statut consultation
-        // Nouveaux champs médicaux
+        
+        // Anciens noms (compatibilité)
+        'consultation_fee',
+        'payment_status',
+        'notes',
+        
+        // Champs médicaux supplémentaires
         'glycemie',
         'tdr',
         'traitement_recu',
+        'statut_patient',
     ];
 
     /**
@@ -118,6 +142,87 @@ class Consultation extends Model
     }
 
     /**
+     * Mutator: map `diagnosis` attribute to `diagnostic` DB column.
+     */
+    public function setDiagnosisAttribute($value)
+    {
+        $this->attributes['diagnostic'] = $value;
+    }
+
+    /**
+     * Accessor: return `diagnostic` when reading `diagnosis`.
+     */
+    public function getDiagnosisAttribute()
+    {
+        return $this->attributes['diagnostic'] ?? null;
+    }
+
+    /**
+     * Mutator: map `symptoms` attribute to `symptomes` DB column.
+     */
+    public function setSymptomsAttribute($value)
+    {
+        $this->attributes['symptomes'] = $value;
+    }
+
+    /**
+     * Accessor: return `symptomes` when reading `symptoms`.
+     */
+    public function getSymptomsAttribute()
+    {
+        return $this->attributes['symptomes'] ?? null;
+    }
+
+    /**
+     * Mutator: map `treatment` attribute to `traitement` DB column.
+     * Note: In this table, `treatment` refers to the treatment/prescription column, not the Traitement model.
+     */
+    public function setTreatmentAttribute($value)
+    {
+        $this->attributes['traitement'] = $value;
+    }
+
+    /**
+     * Accessor: return `traitement` when reading `treatment`.
+     */
+    public function getTreatmentAttribute()
+    {
+        return $this->attributes['traitement'] ?? null;
+    }
+
+    /**
+     * Mutator: map `consultation_date` attribute to `date` DB column.
+     */
+    public function setConsultationDateAttribute($value)
+    {
+        $this->attributes['date'] = $value;
+    }
+
+    /**
+     * Accessor: return `date` when reading `consultation_date`.
+     */
+    public function getConsultationDateAttribute()
+    {
+        return $this->attributes['date'] ?? null;
+    }
+
+    /**
+     * Mutator: map `consultation_time` attribute to `heure` DB column.
+     */
+    public function setConsultationTimeAttribute($value)
+    {
+        $this->attributes['heure'] = $value;
+    }
+
+    /**
+     * Accessor: return `heure` when reading `consultation_time`.
+     */
+    public function getConsultationTimeAttribute()
+    {
+        return $this->attributes['heure'] ?? null;
+    }
+
+    /**
      * Mutator: map `consultation_fee` attribute to `montant` DB column.
      */
     public function setConsultationFeeAttribute($value)
@@ -131,6 +236,22 @@ class Consultation extends Model
     public function getConsultationFeeAttribute()
     {
         return $this->attributes['montant'] ?? null;
+    }
+
+    /**
+     * Mutator: map `notes` attribute to `hdm` DB column (observations).
+     */
+    public function setNotesAttribute($value)
+    {
+        $this->attributes['hdm'] = $value;
+    }
+
+    /**
+     * Accessor: return `hdm` when reading `notes`.
+     */
+    public function getNotesAttribute()
+    {
+        return $this->attributes['hdm'] ?? null;
     }
 
     /**

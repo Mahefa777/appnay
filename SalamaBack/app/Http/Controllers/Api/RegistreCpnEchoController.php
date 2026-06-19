@@ -100,6 +100,15 @@ class RegistreCpnEchoController extends Controller
             $validated['date_registre'] = Carbon::today()->format('Y-m-d');
         }
 
+        // Déterminer et affecter l'etablissement_id
+        if (empty($validated['etablissement_id'])) {
+            $etabId = $request->header('X-Etablissement-Id') ?? $request->header('X-Etablissement');
+            if (!$etabId && auth()->check() && auth()->user()->etablissement_id) {
+                $etabId = auth()->user()->etablissement_id;
+            }
+            $validated['etablissement_id'] = $etabId ?? 1;
+        }
+
         try {
             $registre = RegistreCpnEcho::create($validated);
 
@@ -149,6 +158,15 @@ class RegistreCpnEchoController extends Controller
         $registre = RegistreCpnEcho::findOrFail($id);
         
         $validated = $request->validate(RegistreCpnEcho::validationRulesUpdate());
+
+        // Déterminer et affecter l'etablissement_id si fourni
+        if (empty($validated['etablissement_id'])) {
+            $etabId = $request->header('X-Etablissement-Id') ?? $request->header('X-Etablissement');
+            if (!$etabId && auth()->check() && auth()->user()->etablissement_id) {
+                $etabId = auth()->user()->etablissement_id;
+            }
+            $validated['etablissement_id'] = $etabId ?? 1;
+        }
 
         try {
             $registre->update($validated);

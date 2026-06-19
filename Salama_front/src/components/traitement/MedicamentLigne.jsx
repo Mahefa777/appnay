@@ -242,6 +242,7 @@ function DoseCell({ administration, onValiderDose, onChangerHeure, onSupprimer }
   const [doseValue, setDoseValue] = useState(administration.dose || '');
   const [heureValue, setHeureValue] = useState(administration.heure || '');
   const [editHeure, setEditHeure] = useState(false);
+  const [editDose, setEditDose] = useState(false);
 
   useEffect(() => {
     setDoseValue(administration.dose || '');
@@ -254,6 +255,11 @@ function DoseCell({ administration, onValiderDose, onChangerHeure, onSupprimer }
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && doseValue.trim()) {
       onValiderDose(administration.id, doseValue.trim());
+      setEditDose(false);
+    }
+    if (e.key === 'Escape') {
+      setDoseValue(administration.dose || '');
+      setEditDose(false);
     }
   };
 
@@ -303,13 +309,39 @@ function DoseCell({ administration, onValiderDose, onChangerHeure, onSupprimer }
         </div>
         <div className="flex items-center px-2 py-0.5 min-w-[5rem]">
           {administration.heure ? (
-            <span
-              className={`text-xs text-center w-full ${
-                administration.dose ? 'text-gray-700 font-medium' : 'text-gray-400 italic'
-              }`}
-            >
-              {administration.dose || PLACEHOLDER_DOSE}
-            </span>
+            editDose ? (
+              <input
+                ref={inputRef}
+                type="text"
+                value={doseValue}
+                onChange={(e) => setDoseValue(e.target.value)}
+                onKeyDown={handleKeyDown}
+                onBlur={() => {
+                  if (doseValue.trim()) {
+                    onValiderDose(administration.id, doseValue.trim());
+                  } else {
+                    setDoseValue(administration.dose || '');
+                  }
+                  setEditDose(false);
+                }}
+                placeholder={PLACEHOLDER_DOSE}
+                className="w-full h-7 text-xs text-center border border-teal-200 rounded outline-none bg-white p-0 placeholder:text-gray-400 placeholder:italic"
+                autoFocus
+              />
+            ) : (
+              <span
+                className={`text-xs text-center w-full cursor-default ${
+                  administration.dose ? 'text-gray-700 font-medium' : 'text-gray-400 italic'
+                }`}
+                onDoubleClick={() => {
+                  setDoseValue(administration.dose || '');
+                  setEditDose(true);
+                }}
+                title="Double-cliquer pour modifier la dose"
+              >
+                {administration.dose || PLACEHOLDER_DOSE}
+              </span>
+            )
           ) : (
             <input
               ref={inputRef}

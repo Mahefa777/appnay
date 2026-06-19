@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { ConfirmModal } from '../components/ui/Modal.jsx';
 import { 
   Plus, 
   Edit, 
@@ -10,7 +11,8 @@ import {
   FileText,
   Calendar,
   Clock,
-  Pill
+  Pill,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -43,6 +45,8 @@ export default function TraitementsPage() {
   const [defaultValues, setDefaultValues] = useState(null);
   const [stats, setStats] = useState({ total: 0, ce_mois: 0, cette_semaine: 0 });
   const [planPatient, setPlanPatient] = useState(null);
+  const [isSavingPlan, setIsSavingPlan] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, id: null });
 
   // Charger les données
   const loadData = useCallback(async () => {
@@ -94,6 +98,7 @@ export default function TraitementsPage() {
         nom:         transferData.patient?.nom         || '',
         prenom:      transferData.patient?.prenom      || '',
         age:         transferData.patient?.age         || '',
+        sexe:        transferData.patient?.sexe        || transferData.patient?.gender || '',
         adresse:     transferData.patient?.adresse     || '',
         profession:  transferData.patient?.profession  || '',
         telephone:   transferData.patient?.telephone   || '',
@@ -101,6 +106,7 @@ export default function TraitementsPage() {
         temperature: transferData.signes_vitaux?.temperature || '',
         spo2:        transferData.signes_vitaux?.spo2        || '',
         fc:          transferData.signes_vitaux?.fc          || '',
+        glycemie:    transferData.signes_vitaux?.glycemie    || '',
       });
       setEditingEntry(null);
       setIsModalOpen(true);
@@ -128,26 +134,65 @@ export default function TraitementsPage() {
     const joursMap = {};
 
     traitements.forEach((t, idx) => {
-      const dateStr = t.date ? t.date.split('T')[0] : new Date().toISOString().split('T')[0];
-      if (!joursMap[dateStr]) {
-        const jourNum = Object.keys(joursMap).length + 1;
-        joursMap[dateStr] = {
-          id: `jour-${jourNum}-${entry.id}`,
-          numero: jourNum,
-          date: dateStr,
-          medicaments: [],
-        };
+      // Rebuild administrations: support legacy single `date`/`qte` and `date_1..date_5` / `dose_1..dose_5`
+      const administrations = [];
+
+      if (t.date || t.qte !== undefined) {
+        administrations.push({
+          id: `adm-${t.id || idx}-0`,
+          date: t.date ? String(t.date).split('T')[0] : null,
+          dose: t.qte != null && t.qte !== '' ? String(t.qte) : '',
+          heure: t.heure_prise || '',
+        });
       }
-      const jour = joursMap[dateStr];
-      let med = jour.medicaments.find(m => m.nom === t.medicament);
-      if (!med) {
-        med = { id: `med-${t.id || idx}`, nom: t.medicament || 'Médicament', administrations: [] };
-        jour.medicaments.push(med);
+
+      for (let i = 1; i <= 5; i += 1) {
+        const dateField = t[`date_${i}`];
+        const doseField = t[`dose_${i}`];
+        if (dateField || (doseField !== undefined && doseField !== null && doseField !== '')) {
+          administrations.push({
+            id: `adm-${t.id || idx}-${i}`,
+            date: dateField ? String(dateField).split('T')[0] : null,
+            dose: doseField != null && doseField !== '' ? String(doseField) : '',
+            heure: t.heure_prise || '',
+          });
+        }
       }
-      med.administrations.push({
-        id: `adm-${t.id || idx}`,
-        heure: t.heure_prise || '',
-        dose: t.qte ? String(t.qte) : '',
+
+      // Fallback when no administrations but some metadata exists
+      if (administrations.length === 0 && (t.qte != null || t.heure_prise)) {
+        administrations.push({
+          id: `adm-${t.id || idx}-fallback`,
+          date: t.date ? String(t.date).split('T')[0] : new Date().toISOString().split('T')[0],
+          dose: t.qte != null ? String(t.qte) : '',
+          heure: t.heure_prise || '',
+        });
+      }
+
+      administrations.forEach((adm) => {
+        const dateStr = adm.date ? adm.date : new Date().toISOString().split('T')[0];
+        if (!joursMap[dateStr]) {
+          const jourNum = Object.keys(joursMap).length + 1;
+          joursMap[dateStr] = {
+            id: `jour-${jourNum}-${entry.id}`,
+            numero: jourNum,
+            date: dateStr,
+            medicaments: [],
+          };
+        }
+
+        const jour = joursMap[dateStr];
+        let med = jour.medicaments.find(m => m.nom === (t.medicament || ''));
+        if (!med) {
+          med = { id: `med-${t.id || idx}`, nom: t.medicament || 'Médicament', administrations: [] };
+          jour.medicaments.push(med);
+        }
+
+        med.administrations.push({
+          id: adm.id,
+          heure: adm.heure || '',
+          dose: adm.dose || '',
+        });
       });
     });
 
@@ -155,9 +200,19 @@ export default function TraitementsPage() {
 
     setPlanPatient({
       patient: {
+        id: entry.id,
         nom: entry.nom,
         prenom: entry.prenom,
         age: entry.age,
+        sexe: entry.sexe,
+        adresse: entry.adresse,
+        profession: entry.profession,
+        telephone: entry.telephone,
+        ta: entry.ta,
+        temperature: entry.temperature,
+        spo2: entry.spo2,
+        fc: entry.fc,
+        glycemie: entry.glycemie,
       },
       jours: jours.length > 0 ? jours : [{
         id: 'jour-1',
@@ -174,20 +229,97 @@ export default function TraitementsPage() {
     loadData();
   };
 
+  const handleSavePlan = async (patientPlan) => {
+    if (!patientPlan?.patient?.id) return;
+
+    setIsSavingPlan(true);
+    try {
+      const traitements = [];
+
+      patientPlan.jours.forEach((jour) => {
+        jour.medicaments.forEach((med) => {
+          const nomMed = (med.nom || '').trim();
+          if (!nomMed) return;
+
+          if (Array.isArray(med.administrations) && med.administrations.length > 0) {
+            med.administrations.forEach((adm) => {
+              const dose = adm.dose !== undefined && adm.dose !== null ? String(adm.dose).trim() : '';
+              traitements.push({
+                medicament: nomMed,
+                date: jour.date,
+                qte: dose !== '' ? parseInt(dose, 10) || null : null,
+                heure_prise: adm.heure || null,
+                type_traitement: 'normal',
+                nbr_jours: med.nbr_jours ?? 1,
+              });
+            });
+          } else {
+            traitements.push({
+              medicament: nomMed,
+              date: jour.date,
+              qte: null,
+              heure_prise: null,
+              type_traitement: 'normal',
+              nbr_jours: med.nbr_jours ?? 1,
+            });
+          }
+        });
+      });
+
+      const payload = {
+        nom: patientPlan.patient.nom || '',
+        prenom: patientPlan.patient.prenom || '',
+        age: patientPlan.patient.age || '',
+        sexe: patientPlan.patient.sexe || '',
+        adresse: patientPlan.patient.adresse || '',
+        profession: patientPlan.patient.profession || '',
+        telephone: patientPlan.patient.telephone || '',
+        ta: patientPlan.patient.ta || '',
+        temperature: patientPlan.patient.temperature || '',
+        spo2: patientPlan.patient.spo2 || '',
+        fc: patientPlan.patient.fc || '',
+        glycemie: patientPlan.patient.glycemie || '',
+        traitements,
+      };
+
+      const res = await apiService.updateTraitement(patientPlan.patient.id, payload);
+      if (res.success) {
+        toast.success('Plan de traitement mis à jour');
+        setPlanPatient(null);
+        loadData();
+      } else {
+        toast.error(res.message || 'Erreur lors de la sauvegarde du plan');
+      }
+    } catch (err) {
+      console.error('Erreur sauvegarde plan:', err);
+      toast.error('Erreur de connexion au serveur');
+    } finally {
+      setIsSavingPlan(false);
+    }
+  };
+
   // Suppression
-  const handleDelete = async (id) => {
-    if (!window.confirm('Supprimer ce dossier de traitement ?')) return;
+  const handleDeleteClick = (id) => {
+    setDeleteConfirm({ isOpen: true, id });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const id = deleteConfirm.id;
+    if (!id) return;
     
     try {
       const res = await apiService.deleteTraitement(id);
       if (res.success) {
         toast.success('Dossier supprimé');
         loadData();
+        setDeleteConfirm({ isOpen: false, id: null });
       } else {
+        setDeleteConfirm({ isOpen: false, id: null });
         toast.error('Erreur lors de la suppression');
       }
     } catch (err) {
       console.error('Delete error:', err);
+      setDeleteConfirm({ isOpen: false, id: null });
       toast.error('Erreur de connexion au serveur');
     }
   };
@@ -215,10 +347,18 @@ export default function TraitementsPage() {
             setPlanPatient(null);
             loadData();
           }}
+          onSave={handleSavePlan}
+          saving={isSavingPlan}
         />
       </div>
     );
   }
+
+  const resetFilters = () => {
+    setSearch('');
+    setDateDebut('');
+    setDateFin('');
+  };
 
   return (
     <div className="space-y-6">
@@ -230,10 +370,16 @@ export default function TraitementsPage() {
             Gestion des dossiers de traitement
           </p>
         </div>
-        <Button onClick={handleAddEntry} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Nouveau Dossier
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Button onClick={handleAddEntry} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Nouveau Dossier
+          </Button>
+        </div>
       </div>
 
       {/* Cartes statistiques */}
@@ -303,6 +449,11 @@ export default function TraitementsPage() {
               />
             </div>
           </div>
+          <div className="flex justify-end mt-4">
+            <Button variant="outline" onClick={resetFilters} size="sm">
+              Réinitialiser
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -337,6 +488,7 @@ export default function TraitementsPage() {
                     <TableHead>T°</TableHead>
                     <TableHead>SpO2</TableHead>
                     <TableHead>FC</TableHead>
+                    <TableHead>Glyc.</TableHead>
                     <TableHead>Nb Médicaments</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -354,6 +506,7 @@ export default function TraitementsPage() {
                       <TableCell>{entry.temperature || '-'}</TableCell>
                       <TableCell>{entry.spo2 || '-'}</TableCell>
                       <TableCell>{entry.fc || '-'}</TableCell>
+                      <TableCell>{entry.glycemie || '-'}</TableCell>
                       <TableCell>
                         <Badge variant="outline">
                           {entry.traitements?.length || 0}
@@ -390,7 +543,7 @@ export default function TraitementsPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleDelete(entry.id)}
+                            onClick={() => handleDeleteClick(entry.id)}
                             className="flex items-center gap-1 text-red-600 hover:text-red-700"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -462,6 +615,17 @@ export default function TraitementsPage() {
         isOpen={!!viewingEntry}
         onClose={() => setViewingEntry(null)}
         entry={viewingEntry}
+      />
+
+      {/* Modal de confirmation de suppression */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, id: null })}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer le dossier"
+        message="Êtes-vous sûr de vouloir supprimer ce dossier de traitement ? Cette action est irréversible."
+        confirmText="Supprimer"
+        cancelText="Annuler"
       />
     </div>
   );

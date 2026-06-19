@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Users, UserPlus, Search, Filter, MoreVertical, Mail, Phone, Calendar, Shield, Clock, ChevronDown, Building, GraduationCap, Briefcase, ArrowUpDown } from 'lucide-react';
+import { Users, UserPlus, Search, Filter, MoreVertical, Mail, Phone, Calendar, Shield, Clock, ChevronDown, Building, GraduationCap, Briefcase, ArrowUpDown, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table.jsx';
@@ -208,7 +208,12 @@ export default function PersonnelPageEnhanced() {
           <h1 className="text-3xl font-bold tracking-tight">Personnel</h1>
           <p className="text-gray-500">Gérez les membres de votre équipe et leurs accès.</p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={fetchStaff} disabled={loading} className="flex items-center gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
             <Button className="bg-teal-600 hover:bg-teal-700">
               <UserPlus className="mr-2 h-4 w-4" /> Ajouter un membre
@@ -320,6 +325,7 @@ export default function PersonnelPageEnhanced() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {/* Barre de recherche et filtres */}

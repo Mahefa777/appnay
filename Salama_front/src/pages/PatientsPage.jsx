@@ -36,7 +36,8 @@ import {
   FileImage,
   Stethoscope,
   Pill,
-  TestTube
+  TestTube,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -63,11 +64,12 @@ export default function PatientsPage() {
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [doctors] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isMedicalRecordOpen, setIsMedicalRecordOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const [isMedicalRecordLoading, setIsMedicalRecordLoading] = useState(false);
   const [editingPatient, setEditingPatient] = useState(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [patientToDelete, setPatientToDelete] = useState(null);
@@ -88,27 +90,51 @@ export default function PatientsPage() {
     loadPatients();
   }, []);
 
+  // Charger la liste du personnel (médecins traitants)
+  useEffect(() => {
+    apiService.personnel.getAll()
+      .then(response => {
+        const data = response.data?.data || response.data || [];
+        setDoctors((Array.isArray(data) ? data : []).map(p => ({
+          id: p.id,
+          name: p.nom_complet || `${p.prenom || ''} ${p.nom || ''}`.trim()
+        })));
+      })
+      .catch(err => console.error('Erreur chargement personnel:', err));
+  }, []);
+
   // Normaliser un patient de l'API (snake_case) vers le format attendu par le composant (camelCase)
-  const normalizePatient = (p) => ({
-    ...p,
-    name: p.nom_complet || `${p.prenom || ''} ${p.nom || ''}`.trim(),
-    dateOfBirth: p.date_of_birth || '',
-    bloodType: p.blood_type || '',
-    gender: p.sexe || p.gender || '',
-    primaryDoctor: p.personnel_id || '',
-    address: p.address || '',
-    phone: p.phone || '',
-    profession: p.profession || '',
-    poids: p.poids || '',
-    taille: p.taille || '',
-    tension: p.tension || '',
-    temperature: p.temperature || '',
-    spo2: p.spo2 || '',
-    fc: p.fc || '',
-    emergencyContact: p.emergency_contact || '',
-    medicalHistory: p.medical_history || '',
-    allergies: p.allergies || '',
-  });
+  const normalizePatient = (p) => {
+    const actifValue = typeof p.actif === 'boolean'
+      ? p.actif
+      : (p.actif === 1 || p.actif === '1' || p.actif === 'true');
+
+    return {
+      ...p,
+      name: p.nom_complet || `${p.prenom || ''} ${p.nom || ''}`.trim(),
+      dateOfBirth: p.date_of_birth || '',
+      bloodType: p.blood_type || '',
+      gender: p.sexe || p.gender || '',
+      primaryDoctor: p.personnel_id || '',
+      address: p.address || '',
+      phone: p.phone || '',
+      profession: p.profession || '',
+      poids: p.poids || '',
+      taille: p.taille || '',
+      tension: p.tension || '',
+      temperature: p.temperature || '',
+      spo2: p.spo2 || '',
+      fc: p.fc || '',
+      glycemie: p.glycemie || '',
+      emergencyContact: p.emergency_contact || '',
+      medicalHistory: p.medical_history || '',
+      allergies: p.allergies || '',
+      actif: actifValue,
+      status: p.status ?? (actifValue === false ? 'inactive' : 'active'),
+      insurance: p.insurance || '',
+      insuranceNumber: p.insurance_number || p.insuranceNumber || '',
+    };
+  };
 
   const loadPatients = async () => {
     try {
@@ -147,6 +173,7 @@ export default function PatientsPage() {
     temperature: '',
     spo2: '',
     fc: '',
+    glycemie: '',
     insurance: '',
     insuranceNumber: '',
     primaryDoctor: '',
@@ -214,8 +241,9 @@ export default function PatientsPage() {
 
       // Filtre par statut
       if (filterStatus !== 'all') {
-        if (filterStatus === 'active' && patient.status !== 'active') return false;
-        if (filterStatus === 'inactive' && patient.status !== 'inactive') return false;
+        const status = patient.status ?? (patient.actif === false ? 'inactive' : 'active');
+        if (filterStatus === 'active' && status !== 'active') return false;
+        if (filterStatus === 'inactive' && status !== 'inactive') return false;
       }
 
       // Filtre par groupe sanguin
@@ -302,6 +330,7 @@ export default function PatientsPage() {
       temperature: formData.temperature ? Number(formData.temperature) : null,
       spo2: formData.spo2 ? Number(formData.spo2) : null,
       fc: formData.fc ? Number(formData.fc) : null,
+      glycemie: formData.glycemie ? Number(formData.glycemie) : null,
       personnel_id: formData.primaryDoctor || null,
     };
 
@@ -370,9 +399,23 @@ export default function PatientsPage() {
     setIsAddDialogOpen(true);
   };
 
-  const handleViewMedicalRecord = (patient) => {
-    setSelectedPatient(patient);
+  const handleViewMedicalRecord = async (patient) => {
+    setSelectedPatient(null);
+    setIsMedicalRecordLoading(true);
     setIsMedicalRecordOpen(true);
+
+    try {
+      const response = await apiService.patients.getById(patient.id);
+      const payload = response?.data;
+      const data = payload?.data || payload;
+      setSelectedPatient(normalizePatient(data));
+    } catch (err) {
+      console.error('Erreur lors du chargement du dossier médical:', err);
+      setSelectedPatient(normalizePatient(patient));
+      toast.error('Impossible de charger le dossier complet, affichage du patient partiel');
+    } finally {
+      setIsMedicalRecordLoading(false);
+    }
   };
 
   const handleDeleteClick = (patient) => {
@@ -412,16 +455,45 @@ export default function PatientsPage() {
 
   const handleHospitaliser = () => {
     if (!selectedPatient) return;
-    setTransfer({
-      patient: selectedPatient,
-      statut: 'hospitalise',
-    });
+
+    // Build a transfer-friendly patient object with both French keys and camelCase
+    const patientForTransfer = {
+      // French/database keys
+      nom: selectedPatient.nom || selectedPatient.nom?.trim?.() || selectedPatient.name?.split?.(' ')?.slice?.(-1)?.[0] || '',
+      prenom: selectedPatient.prenom || (selectedPatient.name || '').split(' ').slice(0, -1).join(' ') || selectedPatient.name || '',
+      age: selectedPatient.age || selectedPatient.age || null,
+      adresse: selectedPatient.address || selectedPatient.adresse || selectedPatient.address || '',
+      profession: selectedPatient.profession || selectedPatient.profession || '',
+      telephone: selectedPatient.phone || selectedPatient.telephone || selectedPatient.phone || '',
+      // CamelCase variants (some modules expect these)
+      name: selectedPatient.name || `${selectedPatient.prenom || ''} ${selectedPatient.nom || ''}`.trim(),
+      dateOfBirth: selectedPatient.dateOfBirth || selectedPatient.date_of_birth || '',
+      // Sexe / gender compatibility
+      sexe: selectedPatient.sexe || selectedPatient.gender || '',
+      gender: selectedPatient.gender || selectedPatient.sexe || '',
+    };
+
+    const signesVitaux = {
+      // include both 'ta' and 'tension' keys for compatibility
+      ta: selectedPatient.tension || selectedPatient.ta || '',
+      tension: selectedPatient.tension || selectedPatient.ta || '',
+      temperature: selectedPatient.temperature || selectedPatient.temperature || '',
+      spo2: selectedPatient.spo2 || selectedPatient.spo2 || '',
+      fc: selectedPatient.fc || selectedPatient.fc || '',
+      glycemie: selectedPatient.glycemie || selectedPatient.glycemie || '',
+      poids: selectedPatient.poids || selectedPatient.poids || '',
+      taille: selectedPatient.taille || selectedPatient.taille || '',
+    };
+
+    // Transfer and navigate to the treatments page which will open modal pre-filled
+    setTransfer('hospitalise', patientForTransfer, signesVitaux, null);
     setIsMedicalRecordOpen(false);
     navigate('/traitements');
   };
 
   const getStatusBadge = (status) => {
-    return status === 'active' 
+    const isActive = typeof status === 'boolean' ? status : status === 'active';
+    return isActive 
       ? <Badge className="bg-green-100 text-green-800">Actif</Badge>
       : <Badge className="bg-gray-100 text-gray-800">Inactif</Badge>;
   };
@@ -455,6 +527,15 @@ export default function PatientsPage() {
           <p className="text-gray-500">Gestion complète des patients et dossiers médicaux.</p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={loadPatients}
+            disabled={loading}
+            className="flex items-center gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
           <div>
             <ExportButton 
               data={filteredPatients.map(p => ({
@@ -644,6 +725,18 @@ export default function PatientsPage() {
                             value={formData.fc}
                             onChange={(e) => setFormData({...formData, fc: e.target.value})}
                             placeholder="72"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="glycemie">Glycémie (mg/dL)</Label>
+                          <Input
+                            id="glycemie"
+                            type="number"
+                            min="0"
+                            max="800"
+                            value={formData.glycemie}
+                            onChange={(e) => setFormData({...formData, glycemie: e.target.value})}
+                            placeholder="100"
                           />
                         </div>
                         <div>
@@ -1012,9 +1105,14 @@ export default function PatientsPage() {
               {currentPatients.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center py-8 text-gray-500">
-                    {searchTerm || filterStatus !== 'all' || filterBloodType !== 'all' || filterAgeRange !== 'all' || filterInsurance !== 'all' 
+                    {loading ? (
+                      <div className="flex flex-col items-center gap-3 justify-center">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+                        <span className="text-sm">Chargement des patients...</span>
+                      </div>
+                    ) : (searchTerm || filterStatus !== 'all' || filterBloodType !== 'all' || filterAgeRange !== 'all' || filterInsurance !== 'all' 
                       ? 'Aucun patient trouvé pour les critères de recherche' 
-                      : 'Aucun patient enregistré'}
+                      : 'Aucun patient enregistré')}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -1053,11 +1151,11 @@ export default function PatientsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">
-                        {doctors?.find(d => d.id === patient.primaryDoctor)?.name || 'Non assigné'}
+                        {patient.personnel?.nom_complet || 'Non assigné'}
                       </div>
                     </TableCell>
                     <TableCell>
-                      {getStatusBadge(patient.status || 'active')}
+                      {getStatusBadge(patient.status ?? patient.actif)}
                     </TableCell>
                     <TableCell>
                       <span className="text-sm text-gray-600">
@@ -1087,9 +1185,14 @@ export default function PatientsPage() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {currentPatients.length === 0 ? (
             <div className="col-span-full text-center py-8 text-gray-500">
-              {searchTerm || filterStatus !== 'all' || filterBloodType !== 'all' || filterAgeRange !== 'all' || filterInsurance !== 'all' 
+              {loading ? (
+                <div className="flex flex-col items-center gap-3 justify-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+                  <span className="text-sm">Chargement des patients...</span>
+                </div>
+              ) : (searchTerm || filterStatus !== 'all' || filterBloodType !== 'all' || filterAgeRange !== 'all' || filterInsurance !== 'all' 
                 ? 'Aucun patient trouvé pour les critères de recherche' 
-                : 'Aucun patient enregistré'}
+                : 'Aucun patient enregistré')}
             </div>
           ) : (
             currentPatients.map((patient) => (
@@ -1140,7 +1243,7 @@ export default function PatientsPage() {
                     )}
                   
                   <div className="flex justify-between items-center pt-2">
-                    {getStatusBadge(patient.status || 'active')}
+                    {getStatusBadge(patient.status ?? patient.actif)}
                     <div className="flex items-center gap-1">
                       <Button variant="ghost" size="sm" onClick={() => handleEdit(patient)} title="Modifier">
                         <Edit className="h-4 w-4" />
@@ -1208,7 +1311,10 @@ export default function PatientsPage() {
           <DialogHeader>
             <DialogTitle>Dossier Médical Complet</DialogTitle>
           </DialogHeader>
-          {selectedPatient && (
+          {isMedicalRecordLoading && (
+            <div className="py-8 text-center text-sm text-gray-500">Chargement du dossier médical...</div>
+          )}
+          {!isMedicalRecordLoading && selectedPatient && (
             <div className="space-y-6 py-4">
               <div className="grid grid-cols-2 gap-6">
                 <div className="space-y-4">
@@ -1367,7 +1473,8 @@ function PatientHistory({ patientId }) {
     setLoading(true);
     apiService.patients.getById(patientId)
       .then(res => {
-        const data = res?.data?.data || res?.data || res;
+        const payload = res?.data;
+        const data = payload?.data || payload;
         setPatient(data);
       })
       .catch(() => toast.error('Erreur lors du chargement de l\'historique'))
@@ -1399,12 +1506,17 @@ function PatientHistory({ patientId }) {
           <h5 className="font-medium text-sm text-teal-700 mb-1">Consultations ({patient.consultations.length})</h5>
           <div className="space-y-1">
             {patient.consultations.map(c => (
-              <div key={c.id} className="text-xs bg-white rounded p-2 border flex justify-between items-start">
+              <div key={c.id} className="text-xs bg-white rounded p-2 border flex flex-col gap-2">
                 <div>
                   <span className="font-medium">{formatDate(c.date || c.consultation_date)}</span>
                   {' — '}{c.motif || c.reason || 'Motif non spécifié'}
                   {(c.diagnostic || c.diagnosis) && <span className="text-gray-500"> — {c.diagnostic || c.diagnosis}</span>}
                 </div>
+                {c.antecedents_medicaux && (
+                  <div className="text-gray-600 text-xs whitespace-pre-wrap">
+                    <span className="font-medium">Antécédents médicaux :</span> {c.antecedents_medicaux}
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X } from 'lucide-react';
+import { ConfirmModal } from '../components/ui/Modal.jsx';
+import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -20,6 +21,7 @@ export default function MedicinesPage() {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [editingMedicine, setEditingMedicine] = useState(null);
   const [viewingMedicine, setViewingMedicine] = useState(null);
+  const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, medicine: null });
 
   const [formData, setFormData] = useState({
     nom: '',
@@ -140,18 +142,26 @@ export default function MedicinesPage() {
     }
   };
 
-  const handleDelete = async (medicine) => {
-    if (!window.confirm(`Supprimer "${medicine.nom}" ?`)) return;
+  const handleDeleteClick = (medicine) => {
+    setDeleteConfirm({ isOpen: true, medicine });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const medicine = deleteConfirm.medicine;
+    if (!medicine) return;
     try {
       const res = await apiService.deleteMedicine(medicine.id);
       if (res.success) {
         toast.success('Supprimé');
         loadData();
+        setDeleteConfirm({ isOpen: false, medicine: null });
       } else {
+        setDeleteConfirm({ isOpen: false, medicine: null });
         toast.error('Erreur lors de la suppression');
       }
     } catch (err) {
       console.error('Delete error:', err);
+      setDeleteConfirm({ isOpen: false, medicine: null });
       toast.error('Erreur de connexion au serveur');
     }
   };
@@ -224,10 +234,21 @@ export default function MedicinesPage() {
           <h1 className="text-3xl font-bold text-gray-900">Médicaments</h1>
           <p className="text-gray-600 mt-1">Gestion du stock des médicaments</p>
         </div>
-        <Button onClick={handleAdd} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Ajouter
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={loadData}
+            disabled={loading}
+            className="flex items-center gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+          <Button onClick={handleAdd} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Ajouter
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -354,7 +375,7 @@ export default function MedicinesPage() {
                           <Button variant="outline" size="sm" onClick={() => handleEdit(medicine)} className="flex items-center gap-1">
                             <Edit className="h-3 w-3" />
                           </Button>
-                          <Button variant="outline" size="sm" onClick={() => handleDelete(medicine)} className="flex items-center gap-1 text-red-600 hover:text-red-700">
+                          <Button variant="outline" size="sm" onClick={() => handleDeleteClick(medicine)} className="flex items-center gap-1 text-red-600 hover:text-red-700">
                             <Trash2 className="h-3 w-3" />
                           </Button>
                         </div>
@@ -512,6 +533,17 @@ export default function MedicinesPage() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Modal de confirmation de suppression */}
+      <ConfirmModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, medicine: null })}
+        onConfirm={handleDeleteConfirm}
+        title="Supprimer le médicament"
+        message={`Êtes-vous sûr de vouloir supprimer "${deleteConfirm.medicine?.nom || ''}" ? Cette action est irréversible.`}
+        confirmText="Supprimer"
+        cancelText="Annuler"
+      />
     </div>
   );
 }

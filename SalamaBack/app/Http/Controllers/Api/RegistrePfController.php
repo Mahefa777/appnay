@@ -90,6 +90,15 @@ class RegistrePfController extends Controller
             $validated['date_registre'] = Carbon::today()->format('Y-m-d');
         }
 
+        // Déterminer et affecter l'etablissement_id
+        if (empty($validated['etablissement_id'])) {
+            $etabId = $request->header('X-Etablissement-Id') ?? $request->header('X-Etablissement');
+            if (!$etabId && auth()->check() && auth()->user()->etablissement_id) {
+                $etabId = auth()->user()->etablissement_id;
+            }
+            $validated['etablissement_id'] = $etabId ?? 1;
+        }
+
         try {
             $registre = RegistrePf::create($validated);
 
@@ -137,6 +146,15 @@ class RegistrePfController extends Controller
         $registre = RegistrePf::findOrFail($id);
         
         $validated = $request->validate(RegistrePf::validationRulesUpdate());
+
+        // Déterminer et affecter l'etablissement_id si fourni
+        if (empty($validated['etablissement_id'])) {
+            $etabId = $request->header('X-Etablissement-Id') ?? $request->header('X-Etablissement');
+            if (!$etabId && auth()->check() && auth()->user()->etablissement_id) {
+                $etabId = auth()->user()->etablissement_id;
+            }
+            $validated['etablissement_id'] = $etabId ?? 1;
+        }
 
         try {
             $registre->update($validated);

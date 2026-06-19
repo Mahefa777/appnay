@@ -22,7 +22,8 @@ import {
   Stethoscope,
   Pill,
   TestTube,
-  Users
+  Users,
+  RefreshCw
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -561,6 +562,15 @@ export default function PatientsPageEnhanced() {
           <p className="text-gray-500">Gérez les informations des patients et leurs dossiers médicaux.</p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={fetchPatients}
+            disabled={loading}
+            className="flex items-center gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
           <Button variant="outline" onClick={exportData}>
             <Download className="mr-2 h-4 w-4" />
             Exporter

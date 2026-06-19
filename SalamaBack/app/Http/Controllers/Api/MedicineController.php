@@ -7,6 +7,7 @@ use App\Models\Medicine;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Validator;
 
 class MedicineController extends Controller
 {
@@ -223,5 +224,87 @@ class MedicineController extends Controller
                 $request->merge([$fr => $request->input($en)]);
             }
         }
+    }
+
+    // ── Validation en temps réel pour l'UI (existe, règles, stock) ───────
+    public function validateFields(Request $request): JsonResponse
+    {
+        $this->normalizeMedicineRequest($request);
+
+        $data  = $request->all();
+        $rules = Medicine::validationRules();
+
+        // Make rules optional for realtime checks: drop 'required' when field not present
+        $adjusted = [];
+        foreach ($rules as $field => $rule) {
+            if (!$request->filled($field)) {
+                $parts = is_array($rule) ? $rule : explode('|', $rule);
+                $parts = array_filter($parts, function ($p) {
+                    return trim($p) !== 'required' && strpos($p, 'required') === false;
+                });
+                $adjusted[$field] = implode('|', $parts);
+            } else {
+                $adjusted[$field] = $rule;
+            }
+        }
+
+        $validator = Validator::make($data, $adjusted);
+
+        $result = [
+            'valid' => !$validator->fails(),
+            'errors' => $validator->errors()->toArray(),
+            'checks' => []
+        ];
+
+        // Existence check by name/nom within same etablissement (if provided)
+        $name = $request->input('nom') ?? $request->input('name');
+        $etab = $request->input('etablissement_id', 1);
+        if ($name) {
+            $existsQuery = Medicine::where('etablissement_id', $etab)
+                ->where(function ($q) use ($name) {
+                    $q->where('nom', $name)
+                      ->orWhere('name', $name);
+                });
+            if ($request->filled('id')) {
+                $existsQuery->where('id', '!=', $request->input('id'));
+            }
+            $exists = $existsQuery->exists();
+            $result['checks']['exists'] = $exists;
+            if ($exists) {
+                $result['valid'] = false;
+                $result['errors']['nom'] = ["Un médicament avec ce nom existe déjà dans ce centre."];
+            }
+        }
+
+        // Stock availability check: client can pass 'required_quantity' and either 'id' or name
+        if ($request->filled('required_quantity')) {
+            $required = (int) $request->input('required_quantity');
+            $medicine = null;
+            if ($request->filled('id')) {
+                $medicine = Medicine::find($request->input('id'));
+            } elseif ($name) {
+                $medicine = Medicine::where('etablissement_id', $etab)
+                    ->where(function ($q) use ($name) {
+                        $q->where('nom', $name)->orWhere('name', $name);
+                    })->first();
+            }
+
+            if ($medicine) {
+                $available = $medicine->quantite ?? $medicine->stock_quantity ?? 0;
+                $ok = $available >= $required;
+                $result['checks']['stock_ok'] = $ok;
+                $result['checks']['available_quantity'] = $available;
+                if (!$ok) {
+                    $result['valid'] = false;
+                    $result['errors']['required_quantity'] = ["Stock insuffisant (disponible: {$available})."];
+                }
+            } else {
+                $result['checks']['stock_ok'] = false;
+                $result['errors']['required_quantity'] = ["Médicament introuvable pour vérifier le stock."];
+                $result['valid'] = false;
+            }
+        }
+
+        return response()->json(['success' => true, 'data' => $result]);
     }
 }

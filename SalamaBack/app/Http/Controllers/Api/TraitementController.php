@@ -56,6 +56,7 @@ class TraitementController extends Controller
             'temperature'  => 'nullable|string|max:10',
             'spo2'         => 'nullable|string|max:10',
             'fc'           => 'nullable|string|max:10',
+            'glycemie'     => 'nullable|string|max:10',
             'traitements'                   => 'nullable|array',
             'traitements.*.medicament'      => 'required|string|max:255',
             'traitements.*.date'            => 'required|date',
@@ -91,7 +92,7 @@ class TraitementController extends Controller
             // 2. Create TraitementPatient (dossier de traitement)
             $patientData = $request->only([
                 'nom','prenom','age','sexe','adresse','profession','telephone',
-                'ta','temperature','spo2','fc'
+                'ta','temperature','spo2','fc','glycemie'
             ]);
 
             if ($personnel) {
@@ -108,32 +109,45 @@ class TraitementController extends Controller
                 foreach ($request->traitements as $ligne) {
                     $med = trim($ligne['medicament'] ?? '');
                     if ($med === '') continue;
-                    $grouped[$med][] = [
+                    $type = trim($ligne['type_traitement'] ?? '');
+                    $notes = trim($ligne['notes'] ?? '');
+                    $heure = trim($ligne['heure_prise'] ?? '');
+                    $nbrJours = $ligne['nbr_jours'] ?? 1;
+                    $key = implode('|', [$med, $type, $notes, $heure, $nbrJours]);
+
+                    if (!isset($grouped[$key])) {
+                        $grouped[$key] = [
+                            'medicament' => $med,
+                            'type' => $type !== '' ? $type : null,
+                            'notes' => $notes !== '' ? $notes : null,
+                            'heure_prise' => $heure !== '' ? $heure : null,
+                            'nbr_jours' => $nbrJours,
+                            'entries' => [],
+                        ];
+                    }
+
+                    $grouped[$key]['entries'][] = [
                         'date' => $ligne['date'] ?? null,
                         'dose' => $ligne['qte'] ?? null,
-                        'type' => $ligne['type_traitement'] ?? null,
-                        'notes' => $ligne['notes'] ?? null,
-                        'heure_prise' => $ligne['heure_prise'] ?? null,
-                        'nbr_jours' => $ligne['nbr_jours'] ?? 1,
                     ];
                 }
 
-                foreach ($grouped as $medName => $entries) {
+                foreach ($grouped as $group) {
                     $data = [
                         'traitement_patient_id' => $patient->id,
-                        'medicament' => $medName,
-                        'type' => $entries[0]['type'] ?? null,
-                        'notes' => $entries[0]['notes'] ?? null,
-                        'heure_prise' => $entries[0]['heure_prise'] ?? null,
-                        'nbr_jours' => $entries[0]['nbr_jours'] ?? 1,
+                        'medicament' => $group['medicament'],
+                        'type' => $group['type'],
+                        'notes' => $group['notes'],
+                        'heure_prise' => $group['heure_prise'],
+                        'nbr_jours' => $group['nbr_jours'],
                         'ordre' => 0,
                     ];
 
                     // Fill up to 5 date/dose columns
                     for ($i = 0; $i < 5; $i++) {
-                        $idx = $i;
-                        $data['date_' . ($i + 1)] = isset($entries[$idx]['date']) ? $entries[$idx]['date'] : null;
-                        $data['dose_' . ($i + 1)] = isset($entries[$idx]['dose']) ? (string)$entries[$idx]['dose'] : null;
+                        $entry = $group['entries'][$i] ?? null;
+                        $data['date_' . ($i + 1)] = $entry['date'] ?? null;
+                        $data['dose_' . ($i + 1)] = isset($entry['dose']) ? (string)$entry['dose'] : null;
                     }
 
                     if ($personnel) {
@@ -185,6 +199,7 @@ class TraitementController extends Controller
             'temperature'  => 'nullable|string|max:10',
             'spo2'         => 'nullable|string|max:10',
             'fc'           => 'nullable|string|max:10',
+            'glycemie'     => 'nullable|string|max:10',
             'traitements'                   => 'nullable|array',
             'traitements.*.medicament'      => 'required|string|max:255',
             'traitements.*.date'            => 'required|date',
@@ -199,7 +214,7 @@ class TraitementController extends Controller
         try {
             $dossier->update($request->only([
                 'nom','prenom','age','sexe','adresse','profession','telephone',
-                'ta','temperature','spo2','fc'
+                'ta','temperature','spo2','fc','glycemie'
             ]));
 
             // Delete old medication lines for this dossier
@@ -211,31 +226,44 @@ class TraitementController extends Controller
                 foreach ($request->traitements as $ligne) {
                     $med = trim($ligne['medicament'] ?? '');
                     if ($med === '') continue;
-                    $grouped[$med][] = [
+                    $type = trim($ligne['type_traitement'] ?? '');
+                    $notes = trim($ligne['notes'] ?? '');
+                    $heure = trim($ligne['heure_prise'] ?? '');
+                    $nbrJours = $ligne['nbr_jours'] ?? 1;
+                    $key = implode('|', [$med, $type, $notes, $heure, $nbrJours]);
+
+                    if (!isset($grouped[$key])) {
+                        $grouped[$key] = [
+                            'medicament' => $med,
+                            'type' => $type !== '' ? $type : null,
+                            'notes' => $notes !== '' ? $notes : null,
+                            'heure_prise' => $heure !== '' ? $heure : null,
+                            'nbr_jours' => $nbrJours,
+                            'entries' => [],
+                        ];
+                    }
+
+                    $grouped[$key]['entries'][] = [
                         'date' => $ligne['date'] ?? null,
                         'dose' => $ligne['qte'] ?? null,
-                        'type' => $ligne['type_traitement'] ?? null,
-                        'notes' => $ligne['notes'] ?? null,
-                        'heure_prise' => $ligne['heure_prise'] ?? null,
-                        'nbr_jours' => $ligne['nbr_jours'] ?? 1,
                     ];
                 }
 
-                foreach ($grouped as $medName => $entries) {
+                foreach ($grouped as $group) {
                     $data = [
                         'traitement_patient_id' => $dossier->id,
-                        'medicament' => $medName,
-                        'type' => $entries[0]['type'] ?? null,
-                        'notes' => $entries[0]['notes'] ?? null,
-                        'heure_prise' => $entries[0]['heure_prise'] ?? null,
-                        'nbr_jours' => $entries[0]['nbr_jours'] ?? 1,
+                        'medicament' => $group['medicament'],
+                        'type' => $group['type'],
+                        'notes' => $group['notes'],
+                        'heure_prise' => $group['heure_prise'],
+                        'nbr_jours' => $group['nbr_jours'],
                         'ordre' => 0,
                     ];
 
                     for ($i = 0; $i < 5; $i++) {
-                        $idx = $i;
-                        $data['date_' . ($i + 1)] = isset($entries[$idx]['date']) ? $entries[$idx]['date'] : null;
-                        $data['dose_' . ($i + 1)] = isset($entries[$idx]['dose']) ? (string)$entries[$idx]['dose'] : null;
+                        $entry = $group['entries'][$i] ?? null;
+                        $data['date_' . ($i + 1)] = $entry['date'] ?? null;
+                        $data['dose_' . ($i + 1)] = isset($entry['dose']) ? (string)$entry['dose'] : null;
                     }
 
                     if ($personnel) {

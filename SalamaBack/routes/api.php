@@ -302,6 +302,7 @@ Route::prefix('vaccinations')->group(function () {
 
 // Medicines
 Route::get('/medicines/statistiques', [MedicineController::class, 'statistiques']);
+Route::post('/medicines/validate', [MedicineController::class, 'validateFields']);
 Route::get('/medicines/categories', [MedicineController::class, 'categories']);
 Route::get('/medicines/stock-alerts', [MedicineController::class, 'stockAlerts']);
 Route::get('/medicines',              [MedicineController::class, 'index']);
@@ -360,6 +361,7 @@ Route::post('/etablissement/create', [EtablissementAuthController::class, 'creat
 Route::post('/personnel/register', [PersonnelAuthController::class, 'register']);
 Route::post('/personnel/login',    [PersonnelAuthController::class, 'login']);
 Route::post('/personnel/logout',   [PersonnelAuthController::class, 'logout']);
+Route::get('/personnel', [PersonnelAuthController::class, 'index']);
 
 // Authentication
 Route::prefix('auth')->group(function () {

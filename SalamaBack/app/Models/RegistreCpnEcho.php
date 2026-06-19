@@ -14,6 +14,7 @@ class RegistreCpnEcho extends Model
     protected $table = 'registre_cpn_echo';
 
     protected $fillable = [
+        'etablissement_id',
         'date_registre',
         'nom',
         'prenom',
@@ -50,6 +51,7 @@ class RegistreCpnEcho extends Model
     public static function validationRules(): array
     {
         return [
+            'etablissement_id' => 'nullable|integer|exists:etablissements,id',
             'date_registre' => 'nullable|date|before_or_equal:today',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
@@ -75,6 +77,7 @@ class RegistreCpnEcho extends Model
     public static function validationRulesUpdate(): array
     {
         return [
+            'etablissement_id' => 'nullable|integer|exists:etablissements,id',
             'date_registre' => 'required|date',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',

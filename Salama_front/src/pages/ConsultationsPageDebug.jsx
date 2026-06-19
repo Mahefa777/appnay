@@ -403,7 +403,7 @@ export default function ConsultationsPageDebug() {
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Calendar className="h-4 w-4 text-gray-400" />
-{formatDate(consultation.date || consultation.consultation_date)}
+                            {formatDate(consultation.date || consultation.consultation_date)}
                         </div>
                       </TableCell>
                       

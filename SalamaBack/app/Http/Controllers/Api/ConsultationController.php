@@ -27,47 +27,50 @@ class ConsultationController extends Controller
 
             // Filtrage par date
             if ($request->filled('date_from')) {
-                $query->whereDate('consultation_date', '>=', $request->get('date_from'));
+                $query->whereDate('date', '>=', $request->get('date_from'));
             }
             if ($request->filled('date_to')) {
-                $query->whereDate('consultation_date', '<=', $request->get('date_to'));
+                $query->whereDate('date', '<=', $request->get('date_to'));
             }
             if ($request->filled('date')) {
-                $query->whereDate('consultation_date', $request->get('date'));
+                $query->whereDate('date', $request->get('date'));
             }
 
-            // Filtrage par statut_paiement — frontend envoie 'statut' ou 'payment_status'
-            $statutPaiement = $request->filled('payment_status') ? $request->get('payment_status')
-                : ($request->filled('statut_paiement') ? $request->get('statut_paiement')
-                : ($request->filled('statut') ? $request->get('statut') : null));
+            // Filtrage par statut_paiement — frontend envoie 'statut_paiement' ou 'payment_status'
+            $statutPaiement = $request->filled('statut_paiement') ? $request->get('statut_paiement')
+                : ($request->filled('payment_status') ? $request->get('payment_status') : null);
             if ($statutPaiement) {
-                $query->where('payment_status', $statutPaiement);
+                $query->where('statut_paiement', $statutPaiement);
             }
 
-            // Filtrage par type
+            // Filtrage par type de consultation
             if ($request->filled('type')) {
                 $query->where('type_consultation', $request->get('type'));
             }
 
-            // Recherche sur les colonnes confirmées
+            // Recherche sur les colonnes existantes dans la table
             $search = $request->get('search');
             if ($search !== null && $search !== '') {
                 $query->where(function ($q) use ($search) {
                     $q->where('reason', 'LIKE', "%{$search}%")
-                      ->orWhere('diagnosis', 'LIKE', "%{$search}%")
-                      ->orWhere('treatment', 'LIKE', "%{$search}%")
-                      ->orWhere('symptoms', 'LIKE', "%{$search}%")
+                      ->orWhere('diagnostic', 'LIKE', "%{$search}%")
+                      ->orWhere('traitement', 'LIKE', "%{$search}%")
+                      ->orWhere('symptomes', 'LIKE', "%{$search}%")
+                      ->orWhere('motif', 'LIKE', "%{$search}%")
                       ->orWhere('nom', 'LIKE', "%{$search}%")
                       ->orWhere('prenom', 'LIKE', "%{$search}%")
                       ->orWhere('telephone', 'LIKE', "%{$search}%");
                 });
             }
 
-            // Tri
-            $sortBy = $request->get('sort_by', 'consultation_date');
+            // Tri sur les colonnes existantes
+            $sortBy = $request->get('sort_by', 'date');
             $sortOrder = $request->get('sort_order', 'desc');
-            if (in_array($sortBy, ['consultation_date', 'consultation_time', 'created_at'])) {
+            if (in_array($sortBy, ['date', 'heure', 'created_at', 'nom', 'prenom'])) {
                 $query->orderBy($sortBy, $sortOrder);
+            } else {
+                // Par défaut, trier par date décroissante
+                $query->orderBy('date', 'desc');
             }
 
             // Pagination — frontend envoie 'limit', Laravel utilise 'per_page'
@@ -205,7 +208,7 @@ class ConsultationController extends Controller
     }
 
     // Fix format date
-    foreach (['consultation_date', 'ddr', 'dpa'] as $dateField) {
+    foreach (['consultation_date', 'date', 'ddr', 'dpa'] as $dateField) {
         if (!empty($validated[$dateField])) {
             try {
                 $validated[$dateField] = \Carbon\Carbon::parse($validated[$dateField])->format('Y-m-d');
@@ -268,7 +271,7 @@ class ConsultationController extends Controller
     {
         $consultations = Consultation::with(['patient', 'doctor'])
             ->where('patient_id', $patientId)
-            ->orderBy('consultation_date', 'desc')
+            ->orderBy('date', 'desc')
             ->get();
 
         return response()->json([
@@ -281,7 +284,7 @@ class ConsultationController extends Controller
     {
         $consultations = Consultation::with(['patient', 'doctor'])
             ->where('doctor_id', $doctorId)
-            ->orderBy('consultation_date', 'desc')
+            ->orderBy('date', 'desc')
             ->get();
 
         return response()->json([
@@ -298,8 +301,8 @@ class ConsultationController extends Controller
         ]);
 
         $consultations = Consultation::with(['patient', 'doctor'])
-            ->whereBetween('consultation_date', [$validated['start_date'], $validated['end_date']])
-            ->orderBy('consultation_date', 'desc')
+            ->whereBetween('date', [$validated['start_date'], $validated['end_date']])
+            ->orderBy('date', 'desc')
             ->get();
 
         return response()->json([

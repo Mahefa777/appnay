@@ -120,4 +120,16 @@ class PersonnelAuthController extends Controller
     {
         return response()->json(['success' => true, 'message' => 'Déconnecté']);
     }
+
+    public function index(Request $request)
+    {
+        $personnel = Personnel::where('is_active', true)
+            ->get(['id', 'nom', 'prenom', 'poste']);
+
+        return response()->json([
+            'success' => true,
+            'data' => $personnel,
+            'message' => 'Liste du personnel récupérée avec succès'
+        ]);
+    }
 }
