@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { X, Calendar, User, Phone, Briefcase, FileText, Clock } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { X, Calendar, User, Phone, Briefcase, FileText, Clock, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
@@ -7,6 +7,7 @@ import { Textarea } from './ui/Textarea.jsx';
 import { Label } from './ui/Label.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
 import registrePfService from '../services/registrePfService.js';
+import { apiService } from '../services/api.js';
 
 const initialFormData = {
   date_registre: new Date().toISOString().split('T')[0], // Automatiquement la date du jour
@@ -66,17 +67,71 @@ const getRdvStatusColor = (status) => {
   }
 };
 
-export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingRegistre, defaultValues }) {
+export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingRegistre, defaultValues, currentPersonnel }) {
   const [formData, setFormData] = useState(initialFormData);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  const [personnelList, setPersonnelList] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
+  const inputRef = useRef(null);
+  const dropdownRef = useRef(null);
+
+  // Charger la liste du personnel
+  useEffect(() => {
+    if (isOpen) {
+      apiService.personnel.getAll()
+        .then(response => {
+          const data = response.data?.data || response.data || [];
+          setPersonnelList(Array.isArray(data) ? data : []);
+        })
+        .catch(() => {});
+    }
+  }, [isOpen]);
+
+  // Fermer le dropdown au clic extérieur
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target) &&
+          inputRef.current && !inputRef.current.contains(e.target)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Obtenir le segment courant (après la dernière virgule)
+  const getCurrentSegment = (value) => {
+    const parts = value.split(',');
+    return parts[parts.length - 1].trim();
+  };
+
+  // Remplacer le dernier segment
+  const replaceLastSegment = (value, selection) => {
+    const parts = value.split(',');
+    parts[parts.length - 1] = selection;
+    return parts.join(', ');
+  };
+
+  // Filtrer les suggestions selon le segment courant
+  const filteredSuggestions = personnelList
+    .filter(p => {
+      const segment = getCurrentSegment(formData.agent_sante).toLowerCase();
+      if (!segment) return false;
+      const fullName = (p.nom_complet || `${p.prenom || ''} ${p.nom || ''}`.trim()).toLowerCase();
+      return fullName.includes(segment) && !formData.agent_sante.split(',').some(existing =>
+        existing.trim().toLowerCase() === fullName
+      );
+    })
+    .slice(0, 8);
 
   // Réinitialiser le formulaire quand la modal s'ouvre/se ferme
   useEffect(() => {
     if (isOpen) {
       if (editingRegistre) {
         setFormData({
-          date_registre: editingRegistre.date_registre || new Date().toISOString().split('T')[0], // Garder la date originale pour l'édition
+          date_registre: editingRegistre.date_registre || new Date().toISOString().split('T')[0],
           nom_et_prenom: editingRegistre.nom_et_prenom || '',
           age: editingRegistre.age || '',
           add_tel_prof: editingRegistre.add_tel_prof || '',
@@ -94,11 +149,16 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
           add_tel_prof:  defaultValues.add_tel_prof  || '',
         }));
       } else {
-        setFormData(initialFormData);
+        setFormData({
+          ...initialFormData,
+          agent_sante: currentPersonnel?.nom_complet || '',
+        });
       }
       setErrors({});
+      setShowSuggestions(false);
+      setActiveSuggestionIndex(-1);
     }
-  }, [isOpen, editingRegistre, defaultValues]);
+  }, [isOpen, editingRegistre, defaultValues, currentPersonnel]);
 
   // Gérer les changements dans le formulaire
   const handleInputChange = (field, value) => {
@@ -106,8 +166,6 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
       ...prev,
       [field]: value
     }));
-    
-    // Effacer l'erreur pour ce champ
     if (errors[field]) {
       setErrors(prev => ({
         ...prev,
@@ -116,15 +174,47 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
     }
   };
 
+  // Gérer le champ agent_sante avec suggestions
+  const handleAgentSanteChange = (e) => {
+    const value = e.target.value;
+    handleInputChange('agent_sante', value);
+    setShowSuggestions(true);
+    setActiveSuggestionIndex(-1);
+  };
+
+  const selectSuggestion = (person) => {
+    const name = person.nom_complet || `${person.prenom || ''} ${person.nom || ''}`.trim();
+    const currentVal = formData.agent_sante;
+    const newVal = replaceLastSegment(currentVal, name);
+    handleInputChange('agent_sante', newVal);
+    setShowSuggestions(false);
+    setActiveSuggestionIndex(-1);
+    inputRef.current?.focus();
+  };
+
+  const handleAgentSanteKeyDown = (e) => {
+    if (!showSuggestions || filteredSuggestions.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveSuggestionIndex(prev => (prev < filteredSuggestions.length - 1 ? prev + 1 : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveSuggestionIndex(prev => (prev > 0 ? prev - 1 : filteredSuggestions.length - 1));
+    } else if (e.key === 'Enter' && activeSuggestionIndex >= 0) {
+      e.preventDefault();
+      selectSuggestion(filteredSuggestions[activeSuggestionIndex]);
+    } else if (e.key === 'Escape') {
+      setShowSuggestions(false);
+    }
+  };
+
   // Valider le formulaire
   const validateForm = () => {
     const newErrors = {};
-
-    // La date du registre est automatiquement définie, plus besoin de la valider
     if (!formData.nom_et_prenom.trim()) {
       newErrors.nom_et_prenom = 'Le nom et prénom sont obligatoires';
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -132,16 +222,12 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
   // Soumettre le formulaire
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (!validateForm()) {
-      return;
-    }
+    if (!validateForm()) return;
 
     setLoading(true);
     try {
       const dataToSubmit = {
         ...formData,
-        // Ne pas envoyer les champs vides comme null
         age: formData.age || null,
         add_tel_prof: formData.add_tel_prof || null,
         agent_sante: formData.agent_sante || null,
@@ -171,11 +257,8 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
     }
   };
 
-  // Fermer la modal
   const handleClose = () => {
-    if (!loading) {
-      onClose();
-    }
+    if (!loading) onClose();
   };
 
   if (!isOpen) return null;
@@ -256,18 +339,54 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
               />
             </div>
 
-            <div>
+            <div className="relative">
               <Label htmlFor="agent_sante" className="text-sm font-medium text-gray-700">
                 Agent de santé (Équipe de garde)
               </Label>
-              <Input
-                id="agent_sante"
-                value={formData.agent_sante}
-                onChange={(e) => handleInputChange('agent_sante', e.target.value)}
-                placeholder="Ex: Inf. Marie K."
-                className="mt-1"
-                disabled={loading}
-              />
+              <div className="relative mt-1">
+                <Input
+                  ref={inputRef}
+                  id="agent_sante"
+                  value={formData.agent_sante}
+                  onChange={handleAgentSanteChange}
+                  onFocus={() => { if (getCurrentSegment(formData.agent_sante)) setShowSuggestions(true); }}
+                  onKeyDown={handleAgentSanteKeyDown}
+                  placeholder="Ex: Inf. Marie K., Dr. Jean D."
+                  disabled={loading}
+                />
+                {showSuggestions && filteredSuggestions.length > 0 && (
+                  <div
+                    ref={dropdownRef}
+                    className="absolute z-50 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto"
+                  >
+                    {filteredSuggestions.map((person, index) => {
+                      const name = person.nom_complet || `${person.prenom || ''} ${person.nom || ''}`.trim();
+                      return (
+                        <button
+                          key={person.id}
+                          type="button"
+                          onMouseDown={(e) => { e.preventDefault(); selectSuggestion(person); }}
+                          className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 hover:bg-blue-50 ${
+                            index === activeSuggestionIndex ? 'bg-blue-50' : ''
+                          }`}
+                        >
+                          <User className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
+                          <span className="flex-1 truncate">{name}</span>
+                          {person.poste && (
+                            <span className="text-xs text-gray-400 capitalize">{person.poste}</span>
+                          )}
+                          {index === activeSuggestionIndex && (
+                            <Check className="h-3.5 w-3.5 text-blue-600 flex-shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-gray-400 mt-1">
+                Saisissez le nom pour voir les suggestions. Séparez plusieurs agents par des virgules.
+              </p>
             </div>
           </div>
 

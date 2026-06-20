@@ -4,8 +4,11 @@ import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/Dialog.jsx';
+import Autocomplete from '../components/ui/Autocomplete.jsx';
+import { cn } from '../lib/utils';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { toast } from 'sonner';
+import apiService from '../services/apiService.js';
 
 export default function PrescriptionsPage() {
   const { user } = useAuth();
@@ -186,20 +189,56 @@ export default function PrescriptionsPage() {
                   <h3 className="font-medium">Médicaments</h3>
                   <Button size="sm" variant="outline" onClick={handleAddMedication}>+ Ajouter</Button>
                 </div>
-                {formData.medications.map((med, idx) => (
-                  <div key={idx} className="border rounded-lg p-3 space-y-2">
-                    <div className="grid grid-cols-3 gap-2">
-                      <Input value={med.name} onChange={(e) => handleUpdateMedication(idx, 'name', e.target.value)} placeholder="Médicament" />
-                      <Input value={med.dosage} onChange={(e) => handleUpdateMedication(idx, 'dosage', e.target.value)} placeholder="Dosage (ex: 10mg)" />
-                      <Input value={med.frequency} onChange={(e) => handleUpdateMedication(idx, 'frequency', e.target.value)} placeholder="Fréquence" />
+                  {formData.medications.map((med, idx) => (
+                    <div key={idx} className="border rounded-lg p-3 space-y-2">
+                      <div className="grid grid-cols-3 gap-2">
+                        <Autocomplete
+                          value={med.name}
+                          onChange={(value) => {
+                            const name = typeof value === 'object' ? (value.nom || value.name || '') : value;
+                            handleUpdateMedication(idx, 'name', name);
+                            if (typeof value === 'object' && value) {
+                              handleUpdateMedication(idx, '_medicineData', value);
+                            }
+                          }}
+                          onSearch={async (query) => {
+                            if (!query || !query.trim()) return [];
+                            const response = await apiService.getMedicines({ search: query.trim(), per_page: 50 });
+                            if (!response.success) return [];
+                            const data = Array.isArray(response.data) ? response.data : response.data?.data || [];
+                            return data.map((m) => ({ ...m, nom: m.nom || m.name || '', id: m.id }));
+                          }}
+                          placeholder="Médicament"
+                          displayField="nom"
+                          valueField="id"
+                          renderSuggestion={(s) => (
+                            <div className="flex flex-col">
+                              <span className="font-medium">{s.nom}</span>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <span className={cn(
+                                  'text-xs font-medium px-1.5 py-0.5 rounded',
+                                  (s.quantite ?? s.stock_quantity ?? 0) <= 0
+                                    ? 'bg-red-100 text-red-700'
+                                    : (s.quantite ?? s.stock_quantity ?? 0) <= (s.seuil_alerte ?? s.min_stock_level ?? 0)
+                                      ? 'bg-yellow-100 text-yellow-700'
+                                      : 'bg-green-100 text-green-700'
+                                )}>
+                                  Stock: {s.quantite ?? s.stock_quantity ?? 0}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        />
+                        <Input value={med.dosage} onChange={(e) => handleUpdateMedication(idx, 'dosage', e.target.value)} placeholder="Dosage (ex: 10mg)" />
+                        <Input value={med.frequency} onChange={(e) => handleUpdateMedication(idx, 'frequency', e.target.value)} placeholder="Fréquence" />
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <Input value={med.duration} onChange={(e) => handleUpdateMedication(idx, 'duration', e.target.value)} placeholder="Durée" />
+                        <Input value={med.note} onChange={(e) => handleUpdateMedication(idx, 'note', e.target.value)} placeholder="Notes" />
+                        <Button size="sm" variant="destructive" onClick={() => handleRemoveMedication(idx)}>Supprimer</Button>
+                      </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      <Input value={med.duration} onChange={(e) => handleUpdateMedication(idx, 'duration', e.target.value)} placeholder="Durée" />
-                      <Input value={med.note} onChange={(e) => handleUpdateMedication(idx, 'note', e.target.value)} placeholder="Notes" />
-                      <Button size="sm" variant="destructive" onClick={() => handleRemoveMedication(idx)}>Supprimer</Button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
               </div>
 
               <div>

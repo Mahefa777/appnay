@@ -542,6 +542,7 @@ export default function RegistrePfPage() {
         onSuccess={() => { setIsModalOpen(false); setDefaultValues(null); fetchRegistres(); }}
         editingRegistre={editingRegistre}
         defaultValues={defaultValues}
+        currentPersonnel={personnel}
       />
 
       {/* Modal de détails du registre PF */}

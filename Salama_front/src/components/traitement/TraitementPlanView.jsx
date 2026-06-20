@@ -24,7 +24,7 @@ function creerPremierJour() {
   };
 }
 
-export default function TraitementPlanView({ patient, onRetour, joursExistants, onSave, saving }) {
+export default function TraitementPlanView({ patient, onRetour, joursExistants, onSave, saving, statut }) {
   const [jours, setJours] = useState(() =>
     joursExistants && joursExistants.length > 0
       ? joursExistants
@@ -126,6 +126,7 @@ export default function TraitementPlanView({ patient, onRetour, joursExistants, 
               onAjouterJour={estDernierJour(jour.id) ? handleAjouterJour : undefined}
               onUpdateMedicament={handleUpdateMedicament}
               onAjouterMedicament={handleAjouterMedicament}
+              statut={statut}
             />
           ))}
         </div>

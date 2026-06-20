@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
-import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X, RefreshCw } from 'lucide-react';
+import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X, RefreshCw, PlusCircle, MinusCircle } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -15,6 +15,9 @@ export default function MedicinesPage() {
   const [stats, setStats] = useState({ total: 0, stock_bas: 0, expires: 0, expire_bientot: 0 });
   const [search, setSearch] = useState('');
   const [filtre, setFiltre] = useState('tous');
+  const [sortBy, setSortBy] = useState(() => localStorage.getItem('medicines_sort_by') || '');
+  const [sortOrder, setSortOrder] = useState(() => localStorage.getItem('medicines_sort_order') || 'asc');
+  const [sortKey, setSortKey] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -22,6 +25,8 @@ export default function MedicinesPage() {
   const [editingMedicine, setEditingMedicine] = useState(null);
   const [viewingMedicine, setViewingMedicine] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, medicine: null });
+  const [stockAdjust, setStockAdjust] = useState({ isOpen: false, medicine: null, mode: 'increase' });
+  const [adjustForm, setAdjustForm] = useState({ unites: 'pieces', quantite: '', plaquettesParBoite: '', comprimesParPlaquette: '' });
 
   const [formData, setFormData] = useState({
     nom: '',
@@ -32,39 +37,41 @@ export default function MedicinesPage() {
     description: ''
   });
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const params = { page, per_page: 15, search };
-      if (filtre === 'stock_bas') params.stock_bas = 'true';
-      if (filtre === 'expire') params.expire = 'true';
-      if (filtre === 'expire_bientot') params.expire_bientot = 'true';
-
-      const [dataRes, statsRes] = await Promise.all([
-        apiService.getMedicines(params),
-        apiService.getStatistiquesMedicines()
-      ]);
-
-      if (dataRes.success) {
-        setData(dataRes.data.data || []);
-        setTotalPages(dataRes.data.last_page || 1);
-      }
-      if (statsRes.success) setStats(statsRes.data);
-    } catch (err) {
-      console.error('Fetch data error:', err);
-      toast.error('Erreur de connexion au serveur');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [page, search, filtre]);
-
   useEffect(() => {
     setPage(1);
-  }, [search, filtre]);
+  }, [search, filtre, sortBy, sortOrder]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const params = { page, per_page: 15, search };
+        if (filtre === 'stock_bas') params.stock_bas = 'true';
+        if (filtre === 'expire') params.expire = 'true';
+        if (filtre === 'expire_bientot') params.expire_bientot = 'true';
+        if (sortBy) { params.sort_by = sortBy; params.sort_order = sortOrder; }
+
+        const [dataRes, statsRes] = await Promise.all([
+          apiService.getMedicines(params),
+          apiService.getStatistiquesMedicines()
+        ]);
+
+        if (dataRes.success) {
+          setData(dataRes.data.data || []);
+          setTotalPages(dataRes.data.last_page || 1);
+        }
+        if (statsRes.success) setStats(statsRes.data);
+      } catch (err) {
+        console.error('Fetch data error:', err);
+        toast.error('Erreur de connexion au serveur');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [page, search, filtre, sortBy, sortOrder, sortKey]);
+
+  const loadData = () => setSortKey((k) => k + 1);
 
   const handleAdd = () => {
     setEditingMedicine(null);
@@ -162,6 +169,61 @@ export default function MedicinesPage() {
     } catch (err) {
       console.error('Delete error:', err);
       setDeleteConfirm({ isOpen: false, medicine: null });
+      toast.error('Erreur de connexion au serveur');
+    }
+  };
+
+  const handleStockAdjustOpen = (medicine, mode) => {
+    setStockAdjust({ isOpen: true, medicine, mode });
+    setAdjustForm({ unites: 'pieces', quantite: '', plaquettesParBoite: '', comprimesParPlaquette: '' });
+  };
+
+  const handleStockAdjustConfirm = async () => {
+    const { medicine, mode } = stockAdjust;
+    if (!medicine || !adjustForm.quantite) return;
+    const qte = parseInt(adjustForm.quantite, 10);
+    if (!qte || qte <= 0) {
+      toast.error('Quantité invalide');
+      return;
+    }
+
+    // Calculer le nombre réel d'unités selon le conditionnement
+    let totalUnites = qte;
+    if (adjustForm.unites === 'boite') {
+      const ppb = parseInt(adjustForm.plaquettesParBoite, 10);
+      const cpp = parseInt(adjustForm.comprimesParPlaquette, 10);
+      if (!ppb || !cpp) {
+        toast.error('Veuillez remplir tous les champs de la boîte');
+        return;
+      }
+      totalUnites = qte * ppb * cpp;
+    } else if (adjustForm.unites === 'plaquette') {
+      const cpp = parseInt(adjustForm.comprimesParPlaquette, 10);
+      if (!cpp) {
+        toast.error('Veuillez indiquer le nombre de comprimés par plaquette');
+        return;
+      }
+      totalUnites = qte * cpp;
+    }
+
+    const newQuantite = mode === 'increase'
+      ? (medicine.quantite || 0) + totalUnites
+      : Math.max(0, (medicine.quantite || 0) - totalUnites);
+
+    try {
+      const payload = { ...medicine, quantite: newQuantite };
+      const res = await apiService.updateMedicine(medicine.id, payload);
+      if (res.success) {
+        toast.success(mode === 'increase'
+          ? `+${totalUnites} unité${totalUnites > 1 ? 's' : ''} ajouté${totalUnites > 1 ? 'es' : ''} au stock`
+          : `-${totalUnites} unité${totalUnites > 1 ? 's' : ''} retiré${totalUnites > 1 ? 'es' : ''} du stock`);
+        setStockAdjust({ isOpen: false, medicine: null, mode: 'increase' });
+        loadData();
+      } else {
+        toast.error(res.message || 'Erreur lors de la mise à jour');
+      }
+    } catch (err) {
+      console.error('Stock adjust error:', err);
       toast.error('Erreur de connexion au serveur');
     }
   };
@@ -327,6 +389,38 @@ export default function MedicinesPage() {
               <option value="expire">Expirés</option>
               <option value="expire_bientot">Expirent bientôt</option>
             </select>
+            <select
+              value={sortBy ? sortBy + '|' + sortOrder : ''}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (!val) {
+                  localStorage.setItem('medicines_sort_by', '');
+                  localStorage.setItem('medicines_sort_order', 'asc');
+                  setSortBy('');
+                  setSortOrder('asc');
+                } else {
+                  const [by, order] = val.split('|');
+                  localStorage.setItem('medicines_sort_by', by);
+                  localStorage.setItem('medicines_sort_order', order);
+                  setSortBy(by);
+                  setSortOrder(order);
+                }
+                setSortKey((k) => k + 1);
+              }}
+              className="h-10 px-3 rounded-md border border-input bg-background text-sm min-w-[180px]"
+            >
+              <option value="">Tri par défaut</option>
+              <option value="nom|asc">Nom (A-Z)</option>
+              <option value="nom|desc">Nom (Z-A)</option>
+              <option value="quantite|asc">Stock (croissant)</option>
+              <option value="quantite|desc">Stock (décroissant)</option>
+              <option value="prix|asc">Prix (croissant)</option>
+              <option value="prix|desc">Prix (décroissant)</option>
+              <option value="updated_at|desc">Modif. (récent → ancien)</option>
+              <option value="updated_at|asc">Modif. (ancien → récent)</option>
+              <option value="date_expiration|asc">Expiration (proche → lointain)</option>
+              <option value="date_expiration|desc">Expiration (lointain → proche)</option>
+            </select>
           </div>
         </CardContent>
       </Card>
@@ -368,7 +462,13 @@ export default function MedicinesPage() {
                       <td className="py-3 px-4">{getExpirationBadge(medicine)}</td>
                       <td className="py-3 px-4">{formatDate(medicine.created_at)}</td>
                       <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="sm" onClick={() => handleStockAdjustOpen(medicine, 'increase')} className="flex items-center gap-1 text-green-600 hover:text-green-700 hover:bg-green-50" title="Augmenter le stock">
+                            <PlusCircle className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleStockAdjustOpen(medicine, 'decrease')} className="flex items-center gap-1 text-orange-600 hover:text-orange-700 hover:bg-orange-50" title="Diminuer le stock">
+                            <MinusCircle className="h-3.5 w-3.5" />
+                          </Button>
                           <Button variant="outline" size="sm" onClick={() => handleView(medicine)} className="flex items-center gap-1">
                             <Eye className="h-3 w-3" />
                           </Button>
@@ -544,6 +644,100 @@ export default function MedicinesPage() {
         confirmText="Supprimer"
         cancelText="Annuler"
       />
+
+      {/* Modal ajustement stock */}
+      <Dialog open={stockAdjust.isOpen} onOpenChange={(v) => { if (!v) setStockAdjust({ isOpen: false, medicine: null, mode: 'increase' }); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {stockAdjust.mode === 'increase' ? (
+                <PlusCircle className="h-5 w-5 text-green-600" />
+              ) : (
+                <MinusCircle className="h-5 w-5 text-orange-600" />
+              )}
+              {stockAdjust.mode === 'increase' ? 'Augmenter le stock' : 'Diminuer le stock'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-gray-600">
+              <strong>{stockAdjust.medicine?.nom}</strong> — Stock actuel : <strong>{stockAdjust.medicine?.quantite ?? 0}</strong>
+            </p>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Unité</label>
+              <select
+                value={adjustForm.unites}
+                onChange={(e) => setAdjustForm({ ...adjustForm, unites: e.target.value })}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="pieces">Par pièces</option>
+                <option value="boite">Par boîte</option>
+                <option value="plaquette">Par plaquette</option>
+                <option value="sachet">Par sachet</option>
+                <option value="flacon">Par flacon</option>
+              </select>
+            </div>
+
+            {adjustForm.unites === 'boite' && (
+              <div className="space-y-3 pl-3 border-l-2 border-blue-200">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Plaquettes par boîte</label>
+                  <Input
+                    type="number"
+                    min="1"
+                    placeholder="Ex: 4"
+                    value={adjustForm.plaquettesParBoite}
+                    onChange={(e) => setAdjustForm({ ...adjustForm, plaquettesParBoite: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Comprimés par plaquette</label>
+                  <Input
+                    type="number"
+                    min="1"
+                    placeholder="Ex: 7"
+                    value={adjustForm.comprimesParPlaquette}
+                    onChange={(e) => setAdjustForm({ ...adjustForm, comprimesParPlaquette: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
+
+            {adjustForm.unites === 'plaquette' && (
+              <div className="pl-3 border-l-2 border-green-200">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Comprimés par plaquette</label>
+                  <Input
+                    type="number"
+                    min="1"
+                    placeholder="Ex: 7"
+                    value={adjustForm.comprimesParPlaquette}
+                    onChange={(e) => setAdjustForm({ ...adjustForm, comprimesParPlaquette: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Quantité</label>
+              <Input
+                type="number"
+                min="1"
+                placeholder="Entrez la quantité"
+                value={adjustForm.quantite}
+                onChange={(e) => setAdjustForm({ ...adjustForm, quantite: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setStockAdjust({ isOpen: false, medicine: null, mode: 'increase' })}>
+              Annuler
+            </Button>
+            <Button onClick={handleStockAdjustConfirm} className={stockAdjust.mode === 'increase' ? 'bg-green-600 hover:bg-green-700' : 'bg-orange-600 hover:bg-orange-700'}>
+              {stockAdjust.mode === 'increase' ? 'Ajouter' : 'Retirer'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

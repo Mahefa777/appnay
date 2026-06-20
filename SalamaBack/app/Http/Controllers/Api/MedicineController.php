@@ -43,7 +43,18 @@ class MedicineController extends Controller
                 $query->whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)]);
             }
 
-            $query->orderByRaw('COALESCE(nom, name)');
+            // Tri personnalisé
+            $allowedSortFields = ['nom', 'prix', 'quantite', 'stock_quantity', 'seuil_alerte', 'date_expiration', 'created_at', 'updated_at'];
+            $sortBy = in_array($request->get('sort_by'), $allowedSortFields) ? $request->get('sort_by') : null;
+            $sortOrder = $request->get('sort_order', 'asc') === 'desc' ? 'desc' : 'asc';
+
+            if ($sortBy === 'nom') {
+                $query->orderByRaw('COALESCE(nom, name) ' . $sortOrder);
+            } elseif ($sortBy) {
+                $query->orderBy($sortBy, $sortOrder);
+            } else {
+                $query->orderByRaw('COALESCE(nom, name)');
+            }
             $perPage = $request->get('per_page', 15);
             $data    = $query->paginate($perPage);
 

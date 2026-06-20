@@ -10,6 +10,7 @@ export default function TraitementJourAccordion({
   onUpdateMedicament,
   onAjouterMedicament,
   editable,
+  statut,
 }) {
   const [ouvert, setOuvert] = useState(estOuvertParDefaut);
 
@@ -86,6 +87,7 @@ export default function TraitementJourAccordion({
                 medicament={med}
                 onUpdateMedicament={handleUpdateMedicament}
                 editable={editable}
+                statut={statut}
               />
             ))
           ) : (

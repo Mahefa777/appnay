@@ -11,7 +11,8 @@ export default function Autocomplete({
   className = '',
   displayField = 'nom',
   valueField = 'id',
-  floatingTop = false
+  floatingTop = false,
+  renderSuggestion = null
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -204,19 +205,43 @@ export default function Autocomplete({
                         selectedIndex === index && 'bg-teal-50 text-teal-600'
                       )}
                     >
-                      <div className="flex flex-col">
-                        <span className="font-medium">{suggestion[displayField]}</span>
-                        {(suggestion.role || suggestion.specialization) && (
-                          <span className="text-sm text-gray-500">
-                            {suggestion.role && `${suggestion.role}`}
-                            {suggestion.role && suggestion.specialization && ' • '}
-                            {suggestion.specialization && `${suggestion.specialization}`}
-                          </span>
-                        )}
-                        {suggestion.email && (
-                          <span className="text-xs text-gray-400">{suggestion.email}</span>
-                        )}
-                      </div>
+                      {renderSuggestion ? (
+                        renderSuggestion(suggestion)
+                      ) : (
+                        <div className="flex flex-col">
+                          <span className="font-medium">{suggestion[displayField]}</span>
+                          {(suggestion.role || suggestion.specialization) && (
+                            <span className="text-sm text-gray-500">
+                              {suggestion.role && `${suggestion.role}`}
+                              {suggestion.role && suggestion.specialization && ' • '}
+                              {suggestion.specialization && `${suggestion.specialization}`}
+                            </span>
+                          )}
+                          {suggestion.email && (
+                            <span className="text-xs text-gray-400">{suggestion.email}</span>
+                          )}
+                          {/* Stock info when available */}
+                          {(suggestion.quantite !== undefined || suggestion.stock_quantity !== undefined) && (
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className={cn(
+                                'text-xs font-medium px-1.5 py-0.5 rounded',
+                                (suggestion.quantite ?? suggestion.stock_quantity) <= 0
+                                  ? 'bg-red-100 text-red-700'
+                                  : (suggestion.quantite ?? suggestion.stock_quantity) <= (suggestion.seuil_alerte ?? suggestion.min_stock_level ?? 0)
+                                    ? 'bg-yellow-100 text-yellow-700'
+                                    : 'bg-green-100 text-green-700'
+                              )}>
+                                Stock: {suggestion.quantite ?? suggestion.stock_quantity}
+                              </span>
+                              {(suggestion.prix !== undefined || suggestion.price !== undefined) && (
+                                <span className="text-xs text-gray-400">
+                                  {(suggestion.prix ?? suggestion.price)?.toLocaleString()} F
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (

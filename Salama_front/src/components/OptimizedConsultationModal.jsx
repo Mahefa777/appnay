@@ -296,7 +296,7 @@ export default function OptimizedConsultationModal({ isOpen, onClose, onSuccess,
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-white/30">
       <div className="relative w-full max-w-4xl bg-white rounded-xl shadow-2xl max-h-[90vh] overflow-hidden border border-gray-200">
         {/* Header optimisé */}
         <div className="bg-white border-b border-gray-200 px-6 py-4">

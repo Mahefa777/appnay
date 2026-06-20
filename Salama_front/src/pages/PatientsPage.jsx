@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Search, 
@@ -39,6 +39,7 @@ import {
   TestTube,
   RefreshCw
 } from 'lucide-react';
+import { formatDate } from '../lib/utils.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
@@ -55,7 +56,7 @@ import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { getTypeConsultationLabel, getSexeLabel } from '../lib/statusUtils.js';
 import { ExportButton } from '../components/ExportButton.jsx';
 import { toast } from 'sonner';
-import { apiService } from '../services/api.js';
+import api, { apiService } from '../services/api.js';
 
 export default function PatientsPage() {
   const { user } = useAuth();
@@ -154,6 +155,10 @@ export default function PatientsPage() {
     }
   };
   
+  const [personnelSearchQuery, setPersonnelSearchQuery] = useState('');
+  const [personnelSuggestions, setPersonnelSuggestions] = useState([]);
+  const [showPersonnelSuggestions, setShowPersonnelSuggestions] = useState(false);
+
   const [formData, setFormData] = useState({
     medicalRecordNumber: '',
     name: '',
@@ -177,6 +182,7 @@ export default function PatientsPage() {
     insurance: '',
     insuranceNumber: '',
     primaryDoctor: '',
+    primaryDoctorNames: [],
     notes: '',
     photo: null
   });
@@ -301,11 +307,15 @@ export default function PatientsPage() {
   const endIndex = startIndex + itemsPerPage;
   const currentPatients = sortedPatients.slice(startIndex, endIndex);
 
+  const [submitting, setSubmitting] = useState(false);
+
   const handleSubmit = async () => {
     if (!formData.name || !formData.phone) {
       toast.error('Veuillez remplir les champs obligatoires');
       return;
     }
+
+    setSubmitting(true);
 
     // Mapper les champs camelCase du formulaire vers snake_case pour l'API
     const nameParts = (formData.name || '').trim().split(/\s+/);
@@ -358,6 +368,8 @@ export default function PatientsPage() {
     } catch (err) {
       console.error('Erreur lors de la sauvegarde du patient:', err);
       toast.error('Erreur lors de la sauvegarde du patient');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -384,16 +396,53 @@ export default function PatientsPage() {
       insurance: '',
       insuranceNumber: '',
       primaryDoctor: '',
+      primaryDoctorNames: [],
       notes: '',
       photo: null
     });
   };
 
+  const handlePersonnelSearch = useCallback(async (e) => {
+    const query = e.target.value;
+    setPersonnelSearchQuery(query);
+    if (!query || query.trim().length < 1) {
+      setPersonnelSuggestions([]);
+      setShowPersonnelSuggestions(false);
+      return;
+    }
+    try {
+      const response = await api.get('/staff/search', { params: { q: query.trim() } });
+      const data = response.data?.data || [];
+      const mapped = data.map(p => ({
+        id: p.id,
+        name: p.name || `${p.first_name || ''} ${p.last_name || ''}`.trim(),
+        role: p.role || p.specialization || ''
+      }));
+      setPersonnelSuggestions(mapped.filter(p => !formData.primaryDoctorNames?.includes(p.name)));
+      setShowPersonnelSuggestions(true);
+    } catch {
+      setPersonnelSuggestions([]);
+    }
+  }, [formData.primaryDoctorNames]);
+
+  const addPersonnel = useCallback((person) => {
+    if (formData.primaryDoctorNames?.includes(person.name)) return;
+    const newNames = [...(formData.primaryDoctorNames || []), person.name];
+    setFormData(prev => ({ ...prev, primaryDoctorNames: newNames, primaryDoctor: newNames.join(', ') }));
+    setPersonnelSearchQuery('');
+    setPersonnelSuggestions([]);
+    setShowPersonnelSuggestions(false);
+  }, [formData.primaryDoctorNames]);
+
   const handleEdit = (patient) => {
+    const existing = patient.primaryDoctor || '';
+    const names = existing ? existing.split(',').map(s => s.trim()).filter(Boolean) : [];
     setFormData({
       ...patient,
       dateOfBirth: patient.dateOfBirth || '',
-      gender: patient.gender || 'M'
+      gender: patient.gender || 'M',
+      primaryDoctor: existing,
+      primaryDoctorNames: names
     });
     setEditingPatient(patient);
     setIsAddDialogOpen(true);
@@ -546,7 +595,7 @@ export default function PatientsPage() {
                 'Date de naissance': p.dateOfBirth || 'N/A',
                 Âge: getAge(p.dateOfBirth),
                 Genre: p.gender || 'N/A',
-                'Groupe sanguin': p.bloodType || 'N/A',
+                'Groupe sanguin': p.bloodType || 'Pas encore obtenu',
                 Assurance: p.insurance || 'Non',
               }))}
             />
@@ -556,6 +605,10 @@ export default function PatientsPage() {
               <Button className="bg-teal-600 hover:bg-teal-700" onClick={() => {
                 resetForm();
                 setEditingPatient(null);
+                const nom = user?.nom_complet || user?.name || '';
+                if (nom) {
+                  setFormData(prev => ({ ...prev, primaryDoctor: nom, primaryDoctorNames: [nom] }));
+                }
               }}>
                 <UserPlus className="mr-2 h-4 w-4" /> Nouveau Patient
               </Button>
@@ -655,7 +708,7 @@ export default function PatientsPage() {
                           onChange={(e) => setFormData({...formData, bloodType: e.target.value})}
                           className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
                         >
-                          <option value="">Sélectionner</option>
+                          <option value="">Pas encore obtenu</option>
                           <option value="A+">A+</option>
                           <option value="A-">A-</option>
                           <option value="B+">B+</option>
@@ -794,17 +847,57 @@ export default function PatientsPage() {
 
                     <div>
                       <Label htmlFor="primaryDoctor">Médecin traitant</Label>
-                      <select
-                        id="primaryDoctor"
-                        value={formData.primaryDoctor}
-                        onChange={(e) => setFormData({...formData, primaryDoctor: e.target.value})}
-                        className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
-                      >
-                        <option value="">Sélectionner un médecin</option>
-                        {doctors?.map(doctor => (
-                          <option key={doctor.id} value={doctor.id}>{doctor.name}</option>
-                        ))}
-                      </select>
+                      <div className="relative" id="primaryDoctor">
+                        <div className="flex flex-wrap items-center gap-1 p-1.5 min-h-[2.5rem] rounded-md border border-input bg-background text-sm">
+                          {formData.primaryDoctorNames?.length > 0 && formData.primaryDoctorNames.map((name, i) => (
+                            <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 bg-teal-100 text-teal-800 rounded-full text-xs">
+                              {name}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const newNames = formData.primaryDoctorNames.filter((_, j) => j !== i);
+                                  setFormData({...formData, primaryDoctorNames: newNames, primaryDoctor: newNames.join(', ')});
+                                }}
+                                className="hover:text-red-600"
+                              >×</button>
+                            </span>
+                          ))}
+                          <input
+                            value={personnelSearchQuery}
+                            onChange={handlePersonnelSearch}
+                            onFocus={() => setShowPersonnelSuggestions(true)}
+                            onBlur={() => setTimeout(() => setShowPersonnelSuggestions(false), 200)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Backspace' && !e.target.value && formData.primaryDoctorNames?.length > 0) {
+                                const newNames = formData.primaryDoctorNames.slice(0, -1);
+                                setFormData({...formData, primaryDoctorNames: newNames, primaryDoctor: newNames.join(', ')});
+                              }
+                              if (e.key === 'Enter' && personnelSearchQuery) {
+                                const match = personnelSuggestions?.[0];
+                                if (match) {
+                                  addPersonnel(match);
+                                }
+                              }
+                            }}
+                            placeholder={formData.primaryDoctorNames?.length > 0 ? 'Ajouter un médecin...' : 'Rechercher un médecin...'}
+                            className="flex-1 min-w-[120px] border-none outline-none bg-transparent p-1 text-sm"
+                          />
+                        </div>
+                        {showPersonnelSuggestions && personnelSuggestions?.length > 0 && (
+                          <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                            {personnelSuggestions.map((person) => (
+                              <div
+                                key={person.id}
+                                onMouseDown={() => addPersonnel(person)}
+                                className="px-3 py-2 cursor-pointer hover:bg-teal-50 border-b border-gray-100 last:border-b-0"
+                              >
+                                <div className="font-medium text-sm">{person.name}</div>
+                                {person.role && <div className="text-xs text-gray-500">{person.role}</div>}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div>
@@ -837,8 +930,18 @@ export default function PatientsPage() {
                   <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
                     Annuler
                   </Button>
-                  <Button className="bg-teal-600 hover:bg-teal-700" onClick={handleSubmit}>
-                    {editingPatient ? 'Mettre à jour' : 'Ajouter'}
+                  <Button className="bg-teal-600 hover:bg-teal-700" onClick={handleSubmit} disabled={submitting}>
+                    {submitting ? (
+                      <span className="flex items-center gap-2">
+                        <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        {editingPatient ? 'Mise à jour...' : 'Ajout...'}
+                      </span>
+                    ) : (
+                      editingPatient ? 'Mettre à jour' : 'Ajouter'
+                    )}
                   </Button>
                 </div>
               </div>
@@ -1219,7 +1322,7 @@ export default function PatientsPage() {
                   <div className="grid grid-cols-2 gap-2 text-sm">
                     <div>
                       <span className="text-gray-500">Groupe:</span>
-                      <span className="ml-1 font-medium">{patient.bloodType || 'N/A'}</span>
+                      <span className="ml-1 font-medium">{patient.bloodType || 'Pas encore obtenu'}</span>
                     </div>
                     <div className="col-span-2">
                       <span className="text-gray-500">Téléphone:</span>
@@ -1332,11 +1435,11 @@ export default function PatientsPage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <div><span className="font-medium">Date de naissance:</span> {selectedPatient.dateOfBirth || 'N/A'}</div>
+                    <div><span className="font-medium">Date de naissance:</span> {selectedPatient.dateOfBirth ? formatDate(selectedPatient.dateOfBirth) : 'N/A'}</div>
                     <div><span className="font-medium">Âge:</span> {getAge(selectedPatient.dateOfBirth)} ans</div>
                     <div><span className="font-medium">Genre:</span> {getSexeLabel(selectedPatient.gender || selectedPatient.sexe) || 'N/A'}</div>
                     <div><span className="font-medium">Profession:</span> {selectedPatient.profession || 'N/A'}</div>
-                    <div><span className="font-medium">Groupe sanguin:</span> {selectedPatient.bloodType || 'N/A'}</div>
+                    <div><span className="font-medium">Groupe sanguin:</span> {selectedPatient.bloodType || 'Pas encore obtenu'}</div>
                   </div>
                 </div>
                 
@@ -1410,7 +1513,7 @@ export default function PatientsPage() {
                   <Button variant="outline" onClick={() => setIsMedicalRecordOpen(false)}>
                     Fermer
                   </Button>
-                  <Button onClick={() => handleEdit(selectedPatient)}>
+                  <Button onClick={() => { setIsMedicalRecordOpen(false); handleEdit(selectedPatient); }}>
                     <Edit className="mr-2 h-4 w-4" />
                     Modifier
                   </Button>
@@ -1483,11 +1586,6 @@ function PatientHistory({ patientId }) {
 
   if (loading) return <p className="text-sm text-gray-500">Chargement...</p>;
   if (!patient) return null;
-
-  const formatDate = (d) => {
-    if (!d) return '';
-    try { return new Date(d).toLocaleDateString('fr-FR'); } catch { return d; }
-  };
 
   const statusBadge = (statut) => {
     if (!statut || statut === 'en attente') {

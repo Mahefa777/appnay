@@ -232,6 +232,31 @@ export default function TraitementsPage() {
   const handleSavePlan = async (patientPlan) => {
     if (!patientPlan?.patient?.id) return;
 
+    // Vérifier le stock des médicaments avant la soumission
+    const stockErrors = [];
+    patientPlan.jours.forEach((jour) => {
+      jour.medicaments.forEach((med) => {
+        const medicineData = med._medicineData;
+        if (!medicineData) return;
+        const stockQty = medicineData.quantite ?? medicineData.stock_quantity;
+        if (stockQty === undefined) return;
+        if (stockQty <= 0) {
+          stockErrors.push('"' + med.nom + '" est en rupture de stock');
+        } else {
+          const seuil = medicineData.seuil_alerte ?? medicineData.min_stock_level ?? 0;
+          if (stockQty <= seuil) {
+            stockErrors.push('"' + med.nom + '" a un stock faible (' + stockQty + ' restant' + (seuil > 0 ? ', seuil: ' + seuil : '') + ')');
+          }
+        }
+      });
+    });
+
+    if (stockErrors.length > 0) {
+      toast.error('Stock insuffisant :\n' + stockErrors.join('\n'), { duration: 6000 });
+      setIsSavingPlan(false);
+      return;
+    }
+
     setIsSavingPlan(true);
     try {
       const traitements = [];
@@ -349,6 +374,7 @@ export default function TraitementsPage() {
           }}
           onSave={handleSavePlan}
           saving={isSavingPlan}
+          statut={transferData?.statut || planPatient.patient?.statut || 'ambulatoire'}
         />
       </div>
     );
