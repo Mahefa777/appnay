@@ -27,24 +27,16 @@ import PatientsPage from './pages/PatientsPage';
 import PharmacyPage from './pages/PharmacyPage';
 import MedicinesPage from './pages/MedicinesPage';
 
-const RdvPage = () => (
-  <div className="p-6">
-    <h1 className="text-2xl font-bold mb-4">Rendez-vous</h1>
-    <p className="text-gray-600">Page Rendez-vous en cours de développement...</p>
-  </div>
-);
+// Module rendez-vous
+import RdvPage from './pages/RendezVousPage';
+
+// Module statistiques
+import StatisticsPage from './pages/StatisticsPage';
 
 const EchoCpnPage = () => (
   <div className="p-6">
     <h1 className="text-2xl font-bold mb-4">Echo CPN</h1>
     <p className="text-gray-600">Page Echo CPN en cours de développement...</p>
-  </div>
-);
-
-const StatisticsPage = () => (
-  <div className="p-6">
-    <h1 className="text-2xl font-bold mb-4">Statistiques</h1>
-    <p className="text-gray-600">Page Statistiques en cours de développement...</p>
   </div>
 );
 

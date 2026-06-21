@@ -7,8 +7,7 @@ import {
   TrendingUp,
   DollarSign,
   Clock,
-  AlertCircle,
-  CheckCircle
+  AlertCircle
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -18,13 +17,113 @@ import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { getConsultationStatutLabel, getPaymentStatusLabel } from '../lib/statusUtils.js';
 import { useState, useEffect } from 'react';
+import { Line, Bar } from 'react-chartjs-2';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  Tooltip,
+  Filler
+} from 'chart.js';
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Filler);
 
 export default function DashboardPageWorking() {
   const { personnel } = usePersonnel();
   const [stats, setStats] = useState(null);
   const [recentConsultations, setRecentConsultations] = useState([]);
+  const [monthlyStats, setMonthlyStats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const monthsFr = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
+
+  const formatMonth = (ym) => {
+    const [y, m] = ym.split('-');
+    return monthsFr[parseInt(m) - 1] + ' ' + y;
+  };
+
+  const chartData = monthlyStats.length > 0
+    ? monthlyStats.slice(-6)
+    : [];
+
+  const revenueData = {
+    labels: chartData.map(d => formatMonth(d.month)),
+    datasets: [{
+      label: 'Revenus',
+      data: chartData.map(d => d.revenue || 0),
+      borderColor: '#0d9488',
+      backgroundColor: 'rgba(13, 148, 136, 0.08)',
+      borderWidth: 2,
+      pointBackgroundColor: '#0d9488',
+      pointBorderColor: '#fff',
+      pointBorderWidth: 2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      tension: 0.4,
+      fill: true
+    }]
+  };
+
+  const consultationsData = {
+    labels: chartData.map(d => formatMonth(d.month)),
+    datasets: [{
+      label: 'Consultations',
+      data: chartData.map(d => d.consultations_count || 0),
+      backgroundColor: 'rgba(59, 130, 246, 0.7)',
+      borderColor: '#3b82f6',
+      borderWidth: 1,
+      borderRadius: 4,
+      barPercentage: 0.6
+    }]
+  };
+
+  const revenueOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => ctx.parsed.y.toLocaleString() + ' Ar'
+        }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        grid: { color: 'rgba(0,0,0,0.05)' },
+        ticks: {
+          callback: (v) => v >= 1000000 ? (v/1000000).toFixed(1)+'M' : v >= 1000 ? (v/1000).toFixed(0)+'k' : v
+        }
+      },
+      x: { grid: { display: false } }
+    }
+  };
+
+  const consultationsOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => ctx.parsed.y + ' consultation' + (ctx.parsed.y > 1 ? 's' : '')
+        }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        grid: { color: 'rgba(0,0,0,0.05)' },
+        ticks: { stepSize: 1 }
+      },
+      x: { grid: { display: false } }
+    }
+  };
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -41,6 +140,12 @@ export default function DashboardPageWorking() {
         const consultationsResponse = await apiService.getRecentConsultations(5);
         if (consultationsResponse.success) {
           setRecentConsultations(consultationsResponse.data || []);
+        }
+
+        // Fetch monthly statistics for charts
+        const monthlyResponse = await apiService.getMonthlyStats();
+        if (monthlyResponse.success) {
+          setMonthlyStats(monthlyResponse.data || []);
         }
 
       } catch (err) {
@@ -235,7 +340,7 @@ export default function DashboardPageWorking() {
         </CardContent>
       </Card>
 
-      {/* Placeholder pour les charts */}
+      {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
@@ -246,11 +351,14 @@ export default function DashboardPageWorking() {
             <CardDescription>Revenus mensuels des 6 derniers mois</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
-              <div className="text-center text-gray-500">
-                <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>Graphique en cours de développement</p>
-              </div>
+            <div className="h-64 relative">
+              {chartData.length > 0 ? (
+                <Line data={revenueData} options={revenueOptions} />
+              ) : (
+                <div className="h-full flex items-center justify-center text-gray-500">
+                  <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -264,11 +372,14 @@ export default function DashboardPageWorking() {
             <CardDescription>Nombre de consultations par mois</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
-              <div className="text-center text-gray-500">
-                <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>Graphique en cours de développement</p>
-              </div>
+            <div className="h-64 relative">
+              {chartData.length > 0 ? (
+                <Bar data={consultationsData} options={consultationsOptions} />
+              ) : (
+                <div className="h-full flex items-center justify-center text-gray-500">
+                  <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

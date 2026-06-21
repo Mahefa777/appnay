@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   Plus, 
   Edit, 
@@ -35,6 +35,7 @@ import { getStatusLabel, getStatusColor, getTypeConsultationLabel, getPaymentSta
 export default function ConsultationsPageDebug() {
   const { personnel } = usePersonnel();
   const navigate = useNavigate();
+  const location = useLocation();
   const { setTransfer } = usePatientTransfer();
   
   // Hook pour la gestion des consultations
@@ -49,9 +50,20 @@ export default function ConsultationsPageDebug() {
     isEmpty
   } = useSimpleConsultationsDebug();
 
+  // Pré-remplir depuis location.state (ex: depuis RendezVousPage)
+  useEffect(() => {
+    if (location.state?.prefillPatient) {
+      setPrefillPatient(location.state.prefillPatient);
+      setEditingConsultation(null);
+      setIsModalOpen(true);
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
+
   // États locaux pour la modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingConsultation, setEditingConsultation] = useState(null);
+  const [prefillPatient, setPrefillPatient] = useState(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [consultationToDelete, setConsultationToDelete] = useState(null);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
@@ -463,9 +475,10 @@ export default function ConsultationsPageDebug() {
       {/* Modal */}
       <SimpleConsultationModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => { setIsModalOpen(false); setPrefillPatient(null); }}
         onSuccess={handleConsultationSuccess}
         editingConsultation={editingConsultation}
+        prefillPatient={prefillPatient}
       />
 
       {/* Modal de confirmation de suppression */}

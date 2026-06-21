@@ -97,7 +97,7 @@ const buildInitialFormData = (userId, userName) => ({
   traitement_recu: ''
 });
 
-export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, editingConsultation }) {
+export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, editingConsultation, prefillPatient }) {
   const { personnel } = usePersonnel();
   const { etablissement } = useEtablissement();
   const etablissementId = (etablissement && etablissement.id) || (localStorage.getItem('etablissement_data') ? JSON.parse(localStorage.getItem('etablissement_data')).id : null);
@@ -146,6 +146,22 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
     }));
   }
 }, [editingConsultation]);
+
+  // Pré-remplir depuis prefillPatient (ex: depuis RendezVousPage)
+  useEffect(() => {
+    if (prefillPatient && !editingConsultation) {
+      setFormData(prev => ({
+        ...prev,
+        nom: prefillPatient.nom || '',
+        prenom: prefillPatient.prenom || '',
+        telephone: prefillPatient.telephone || '',
+        adresse: prefillPatient.adresse || '',
+        age: prefillPatient.age || '',
+        sexe: prefillPatient.sexe || '',
+        profession: prefillPatient.profession || '',
+      }));
+    }
+  }, [prefillPatient, editingConsultation]);
 
   // Reset when modal is closed
   useEffect(() => {

@@ -47,7 +47,7 @@ class User extends Authenticatable
      *
      * @var array
      */
-    protected $appends = ['nom_complet', 'role_libelle'];
+    protected $appends = ['nom_complet', 'role_libelle', 'nom', 'prenom'];
 
     /**
      * Get the attributes that should be cast.
@@ -78,5 +78,21 @@ class User extends Authenticatable
     public function getRoleLibelleAttribute(): string
     {
         return ucfirst($this->role ?? 'Utilisateur');
+    }
+
+    /**
+     * Alias pour compatibilité avec le module RDV
+     */
+    public function getNomAttribute(): string
+    {
+        return $this->name ?? '';
+    }
+
+    /**
+     * Alias pour compatibilité avec le module RDV
+     */
+    public function getPrenomAttribute(): string
+    {
+        return '';
     }
 }

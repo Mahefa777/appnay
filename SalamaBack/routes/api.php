@@ -40,6 +40,50 @@ Route::prefix('appointments')->group(function () {
     Route::get('/patient/{patientId}', [App\Http\Controllers\Api\AppointmentController::class, 'getByPatient']);
 });
 
+// Rendez-vous (RDV)
+Route::prefix('rdv')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\RdvController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\RdvController::class, 'store']);
+    Route::get('/agenda', [App\Http\Controllers\Api\RdvController::class, 'getAgenda']);
+    Route::get('/today', [App\Http\Controllers\Api\RdvController::class, 'getToday']);
+    Route::get('/week', [App\Http\Controllers\Api\RdvController::class, 'getWeek']);
+    Route::get('/patient/{patientId}', [App\Http\Controllers\Api\RdvController::class, 'getByPatient']);
+    Route::get('/medecin/{medecinId}', [App\Http\Controllers\Api\RdvController::class, 'getByMedecin']);
+    Route::put('/{id}/confirm', [App\Http\Controllers\Api\RdvController::class, 'confirm']);
+    Route::put('/{id}/cancel', [App\Http\Controllers\Api\RdvController::class, 'cancel']);
+    Route::put('/{id}/complete', [App\Http\Controllers\Api\RdvController::class, 'complete']);
+    Route::get('/{id}', [App\Http\Controllers\Api\RdvController::class, 'show']);
+    Route::put('/{id}', [App\Http\Controllers\Api\RdvController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\RdvController::class, 'destroy']);
+});
+
+// Notifications globales (agrégation des alertes)
+Route::get('/notifications', [App\Http\Controllers\Api\NotificationController::class, 'index']);
+
+// Utilisateurs (liste simple pour les dropdowns RDV - utilise Personnel)
+Route::get('/utilisateurs/liste', function () {
+    try {
+        $medecins = \App\Models\Personnel::select('id', 'nom', 'prenom', 'poste')
+            ->whereIn('poste', ['medecin', 'docteur'])
+            ->where('is_active', true)
+            ->orderBy('prenom')
+            ->get()
+            ->map(function ($p) {
+                return [
+                    'id'           => $p->id,
+                    'nom'          => $p->nom,
+                    'prenom'       => $p->prenom,
+                    'nom_complet'  => $p->nom_complet,
+                    'role'         => $p->poste,
+                    'role_libelle' => ucfirst($p->poste),
+                ];
+            });
+        return response()->json(['success' => true, 'data' => $medecins]);
+    } catch (\Exception $e) {
+        return response()->json(['success' => false, 'message' => 'Erreur: ' . $e->getMessage()], 500);
+    }
+});
+
 // Doctors
 Route::prefix('doctors')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\DoctorController::class, 'index']);
@@ -253,6 +297,15 @@ Route::prefix('dashboard')->group(function () {
     Route::get('/stats', [App\Http\Controllers\Api\DashboardController::class, 'stats']);
     Route::get('/monthly-stats', [App\Http\Controllers\Api\DashboardController::class, 'monthlyStats']);
     Route::post('/clear-cache', [App\Http\Controllers\Api\DashboardController::class, 'clearCache']);
+});
+
+// Statistiques globales
+Route::prefix('stats')->group(function () {
+    Route::get('/overview', [App\Http\Controllers\Api\StatsController::class, 'overview']);
+    Route::get('/consultations', [App\Http\Controllers\Api\StatsController::class, 'consultations']);
+    Route::get('/revenus', [App\Http\Controllers\Api\StatsController::class, 'revenus']);
+    Route::get('/patients', [App\Http\Controllers\Api\StatsController::class, 'patients']);
+    Route::get('/rdv', [App\Http\Controllers\Api\StatsController::class, 'rdv']);
 });
 
 // Prescriptions

@@ -62,46 +62,47 @@ export default function RegistreCpnEchoModal({
   }, [isOpen, defaultTab]);
 
   // ── Pré-remplir si modification ─────────────────────────────────────────────
+  const buildFormData = (tab, entry) => {
+    const defaults = tab === 'cpn' ? initialCpn : initialEcho;
+    const base = {
+      date_registre: cleanDate(entry?.date_registre) || defaults.date_registre,
+      nom:        entry?.nom        || defaults.nom,
+      prenom:     entry?.prenom     || defaults.prenom,
+      age:        entry?.age        || defaults.age,
+      telephone:  entry?.telephone  || defaults.telephone,
+      adresse:    entry?.adresse    || defaults.adresse,
+      profession: entry?.profession || defaults.profession,
+      gestite:    entry?.gestite    || defaults.gestite,
+      parite:     entry?.parite     || defaults.parite,
+      avortement: entry?.avortement || defaults.avortement,
+      sa:         entry?.sa         || defaults.sa,
+      observations: entry?.observations ?? '',
+      ...(tab === 'cpn'
+        ? {
+            rdv_cpn: cleanDate(entry?.rdv_cpn) || defaults.rdv_cpn,
+            ddr:     cleanDate(entry?.ddr)     || defaults.ddr,
+            dpa:     cleanDate(entry?.dpa)     || defaults.dpa,
+          }
+        : {
+            rdv_echo:          cleanDate(entry?.rdv_echo)  || defaults.rdv_echo,
+            ddr:               cleanDate(entry?.ddr)       || defaults.ddr,
+            dpa_echo:          cleanDate(entry?.dpa_echo)  || defaults.dpa_echo,
+            presentation:      entry?.presentation      || defaults.presentation,
+            biometrie:         entry?.biometrie         || defaults.biometrie,
+            placenta:          entry?.placenta          || defaults.placenta,
+            liquide_amniotique: entry?.liquide_amniotique || defaults.liquide_amniotique,
+            compte_rendu:      entry?.compte_rendu      || defaults.compte_rendu,
+          }),
+    };
+    return base;
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     setErrors({});
 
     if (editingEntry) {
-      const base = {
-        date_registre: cleanDate(editingEntry.date_registre) || today(),
-        nom:        editingEntry.nom        || '',
-        prenom:     editingEntry.prenom     || '',
-        age:        editingEntry.age        || '',
-        telephone:  editingEntry.telephone  || '',
-        adresse:    editingEntry.adresse    || '',
-        profession: editingEntry.profession || '',
-        gestite:    editingEntry.gestite    || '',
-        parite:     editingEntry.parite     || '',
-        avortement: editingEntry.avortement || '',
-        sa:         editingEntry.sa         || '',
-        observations: editingEntry.observations || '',
-      };
-
-      if (activeTab === 'cpn') {
-        setFormData({
-          ...base,
-          rdv_cpn: cleanDate(editingEntry.rdv_cpn) || '',
-          ddr:     cleanDate(editingEntry.ddr)     || '',
-          dpa:     cleanDate(editingEntry.dpa)     || '',
-        });
-      } else {
-        setFormData({
-          ...base,
-          rdv_echo:          cleanDate(editingEntry.rdv_echo)  || '',
-          ddr:               cleanDate(editingEntry.ddr)       || '',
-          dpa_echo:          cleanDate(editingEntry.dpa_echo)  || '',
-          presentation:      editingEntry.presentation      || '',
-          biometrie:         editingEntry.biometrie         || '',
-          placenta:          editingEntry.placenta          || '',
-          liquide_amniotique: editingEntry.liquide_amniotique || '',
-          compte_rendu:      editingEntry.compte_rendu      || '',
-        });
-      }
+      setFormData(buildFormData(activeTab, editingEntry));
     } else if (defaultValues) {
       setFormData({
         ...initialCpn,
@@ -114,7 +115,7 @@ export default function RegistreCpnEchoModal({
         profession: defaultValues.profession || '',
       });
     } else {
-      setFormData(activeTab === 'cpn' ? initialCpn : initialEcho);
+      setFormData(activeTab === 'cpn' ? { ...initialCpn } : { ...initialEcho });
     }
   }, [isOpen, editingEntry, activeTab, defaultValues]);
 
@@ -123,9 +124,10 @@ export default function RegistreCpnEchoModal({
     if (loading) return;
     setActiveTab(tab);
     setErrors({});
-    // Réinitialiser si création (pas de modification en cours)
-    if (!editingEntry) {
-      setFormData(tab === 'cpn' ? initialCpn : initialEcho);
+    if (editingEntry) {
+      setFormData(buildFormData(tab, editingEntry));
+    } else {
+      setFormData(tab === 'cpn' ? { ...initialCpn } : { ...initialEcho });
     }
   };
 

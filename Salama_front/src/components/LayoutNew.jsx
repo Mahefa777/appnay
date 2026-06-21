@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { 
   LayoutDashboard, 
   Users, 
@@ -12,7 +13,6 @@ import {
   Settings,
   LogOut,
   Search,
-  Bell,
   Menu,
   X,
   Heart,
@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
+import NotificationDropdown from './NotificationDropdown.jsx';
 // import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions.jsx';
 import { toast } from 'sonner';
@@ -114,7 +115,9 @@ const navigation = [
 
 export default function LayoutNew() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const { personnel, logout } = usePersonnel();
+  const { etablissement } = useEtablissement();
   const { 
     canAccessConsultations, 
     canAccessPatients, 
@@ -136,6 +139,7 @@ export default function LayoutNew() {
     } catch (error) {
       toast.error('Erreur lors de la déconnexion');
     }
+    setShowLogoutConfirm(false);
   };
 
   const filteredNavigation = navigation.filter(item => {
@@ -152,6 +156,7 @@ export default function LayoutNew() {
   });
 
   return (
+    <>
     <div className="min-h-screen" style={{ backgroundColor: 'var(--background)' }}>
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
@@ -172,7 +177,7 @@ export default function LayoutNew() {
               <Heart className="h-5 w-5 text-white" />
             </div>
             <span className="ml-2 text-xl font-semibold" style={{ color: 'var(--foreground)' }}>
-              Centre Médical
+              {etablissement?.nom || 'Centre Médical'}
             </span>
           </div>
           <button
@@ -260,14 +265,11 @@ export default function LayoutNew() {
             </div>
 
             <div className="flex items-center space-x-4">
-              {/* Notifications */}
-              <Button variant="ghost" size="sm">
-                <Bell className="h-5 w-5 text-gray-500" />
-              </Button>
+              <NotificationDropdown />
 
               {/* User menu */}
               <div className="relative">
-                <Button variant="ghost" size="sm" onClick={handleLogout}>
+                <Button variant="ghost" size="sm" onClick={() => setShowLogoutConfirm(true)}>
                   <LogOut className="h-5 w-5 text-gray-500" />
                 </Button>
               </div>
@@ -281,5 +283,37 @@ export default function LayoutNew() {
         </main>
       </div>
     </div>
+
+    {/* Logout confirmation modal */}
+    {showLogoutConfirm && (
+      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6 animate-in zoom-in-95">
+          <div className="flex flex-col items-center text-center">
+            <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mb-4">
+              <LogOut className="h-7 w-7 text-red-600" />
+            </div>
+            <h3 className="text-lg font-semibold text-gray-900">Déconnexion</h3>
+            <p className="mt-2 text-sm text-gray-500">
+              Êtes-vous sûr de vouloir vous déconnecter ?
+            </p>
+          </div>
+          <div className="mt-6 flex gap-3">
+            <button
+              onClick={() => setShowLogoutConfirm(false)}
+              className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors"
+            >
+              Se déconnecter
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

@@ -77,7 +77,7 @@ class Rdv extends Model
      */
     public function utilisateur(): BelongsTo
     {
-        return $this->belongsTo(Utilisateur::class, 'id_utilisateur');
+        return $this->belongsTo(Personnel::class, 'id_utilisateur');
     }
 
     /**
@@ -184,7 +184,7 @@ class Rdv extends Model
      */
     public function getDateCouleurAttribute(): string
     {
-        if ($this->est_aujourd'hui) {
+        if ($this->est_aujourdhui) {
             return 'orange';
         }
         
@@ -204,7 +204,7 @@ class Rdv extends Model
      */
     public function getStatutTemporelAttribute(): string
     {
-        if ($this->est_aujourd_hui) {
+        if ($this->est_aujourdhui) {
             return 'Aujourd\'hui';
         }
         
@@ -255,7 +255,7 @@ class Rdv extends Model
     {
         return [
             'id_patient' => 'required|exists:patients,id',
-            'id_utilisateur' => 'required|exists:utilisateurs,id',
+            'id_utilisateur' => 'required|exists:personnel,id',
             'date_rdv' => 'required|date|after_or_equal:today',
             'heure_rdv' => 'required|date_format:H:i:s',
             'motif' => 'required|string|max:1000',
@@ -273,7 +273,7 @@ class Rdv extends Model
     {
         return [
             'id_patient' => 'sometimes|exists:patients,id',
-            'id_utilisateur' => 'sometimes|exists:utilisateurs,id',
+            'id_utilisateur' => 'sometimes|exists:personnel,id',
             'date_rdv' => 'sometimes|date|after_or_equal:today',
             'heure_rdv' => 'sometimes|date_format:H:i:s',
             'motif' => 'sometimes|string|max:1000',

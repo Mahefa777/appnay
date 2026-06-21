@@ -148,10 +148,10 @@ class DashboardController extends Controller
             SUM(CASE WHEN statut = "completed" THEN 1 ELSE 0 END) as completed_consultations,
             SUM(CASE WHEN statut = "pending" THEN 1 ELSE 0 END) as pending_consultations,
             SUM(CASE WHEN statut = "cancelled" THEN 1 ELSE 0 END) as cancelled_consultations,
-            SUM(CASE WHEN statut_paiement = "paid" THEN 1 ELSE 0 END) as paid_consultations,
+            SUM(CASE WHEN statut_paiement = "paye" THEN 1 ELSE 0 END) as paid_consultations,
             SUM(CASE WHEN statut_paiement = "unpaid" THEN 1 ELSE 0 END) as unpaid_consultations,
             SUM(CASE WHEN statut_paiement = "pending" THEN 1 ELSE 0 END) as pending_payments,
-            COALESCE(SUM(CASE WHEN statut_paiement = "paid" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as total_revenue
+            COALESCE(SUM(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as total_revenue
         ', [$today->format('Y-m-d')])->first();
 
         return [
@@ -195,8 +195,8 @@ class DashboardController extends Controller
     private function getRevenueStats(): array
     {
         $monthlyRevenue = Consultation::selectRaw('
-            COALESCE(SUM(CASE WHEN statut_paiement = "paid" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as monthly_revenue,
-            COUNT(CASE WHEN statut_paiement = "paid" AND montant IS NOT NULL THEN 1 END) as paid_consultations_with_fee
+            COALESCE(SUM(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as monthly_revenue,
+            COUNT(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN 1 END) as paid_consultations_with_fee
         ')
         ->whereMonth('created_at', Carbon::now()->month)
         ->whereYear('created_at', Carbon::now()->year)
@@ -353,7 +353,7 @@ class DashboardController extends Controller
                     return Consultation::selectRaw('
                         DATE_FORMAT(created_at, "%Y-%m") as month,
                         COUNT(*) as consultations_count,
-                        SUM(CASE WHEN statut_paiement = "paid" THEN montant ELSE 0 END) as revenue
+                        SUM(CASE WHEN statut_paiement = "paye" THEN montant ELSE 0 END) as revenue
                     ')
                 ->where('created_at', '>=', Carbon::now()->subMonths(12))
                 ->groupBy('month')

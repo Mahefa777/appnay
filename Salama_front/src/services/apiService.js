@@ -458,7 +458,16 @@ class ApiService {
   }
 
   // ============= RENDEZ-VOUS =============
-  
+
+  async getNotifications() {
+    try {
+      const response = await apiClient.get('/notifications');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   async getRdv(params = {}) {
     try {
       const response = await apiClient.get('/rdv', { params });
@@ -533,45 +542,45 @@ class ApiService {
 
   // ============= STATISTIQUES =============
   
-  async getStatsOverview() {
+  async getStatsOverview(period = '30') {
     try {
-      const response = await apiClient.get('/stats/overview');
+      const response = await apiClient.get('/stats/overview', { params: { period } });
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);
     }
   }
 
-  async getStatsConsultations(params = {}) {
+  async getStatsConsultations(period = '30') {
     try {
-      const response = await apiClient.get('/stats/consultations', { params });
+      const response = await apiClient.get('/stats/consultations', { params: { period } });
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);
     }
   }
 
-  async getStatsRevenus(params = {}) {
+  async getStatsRevenus(period = '30') {
     try {
-      const response = await apiClient.get('/stats/revenus', { params });
+      const response = await apiClient.get('/stats/revenus', { params: { period } });
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);
     }
   }
 
-  async getStatsAnalysesTypes() {
+  async getStatsPatients(period = '30') {
     try {
-      const response = await apiClient.get('/stats/analyses/types');
+      const response = await apiClient.get('/stats/patients', { params: { period } });
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);
     }
   }
 
-  async getStatsPatientsDemographie() {
+  async getStatsRdv(period = '30') {
     try {
-      const response = await apiClient.get('/stats/patients/demographie');
+      const response = await apiClient.get('/stats/rdv', { params: { period } });
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);
@@ -1064,7 +1073,7 @@ class ApiService {
   }
 
   // ============= UTILITAIRES =============
-  
+
   async healthCheck() {
     try {
       const response = await apiClient.get('/health');

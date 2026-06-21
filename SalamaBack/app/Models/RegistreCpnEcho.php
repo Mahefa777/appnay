@@ -31,6 +31,12 @@ class RegistreCpnEcho extends Model
         'parite',
         'avortement',
         'sa',
+        'observations',
+        'presentation',
+        'biometrie',
+        'placenta',
+        'liquide_amniotique',
+        'compte_rendu',
     ];
 
     protected $casts = [
@@ -52,22 +58,28 @@ class RegistreCpnEcho extends Model
     {
         return [
             'etablissement_id' => 'nullable|integer|exists:etablissements,id',
-            'date_registre' => 'nullable|date|before_or_equal:today',
+            'date_registre' => 'nullable|date',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
             'age' => 'nullable|string|max:10',
             'telephone' => 'nullable|string|max:20',
             'adresse' => 'nullable|string|max:255',
             'profession' => 'nullable|string|max:100',
-            'rdv_cpn' => 'nullable|date|after_or_equal:date_registre',
+            'rdv_cpn' => 'nullable|date',
             'ddr' => 'nullable|date',
             'dpa' => 'nullable|date',
-            'rdv_echo' => 'nullable|date|after_or_equal:date_registre',
+            'rdv_echo' => 'nullable|date',
             'dpa_echo' => 'nullable|date',
             'gestite' => 'nullable|string|max:10',
             'parite' => 'nullable|string|max:10',
             'avortement' => 'nullable|string|max:10',
             'sa' => 'nullable|string|max:20',
+            'observations' => 'nullable|string',
+            'presentation' => 'nullable|string',
+            'biometrie' => 'nullable|string',
+            'placenta' => 'nullable|string',
+            'liquide_amniotique' => 'nullable|string',
+            'compte_rendu' => 'nullable|string',
         ];
     }
 
@@ -94,6 +106,12 @@ class RegistreCpnEcho extends Model
             'parite' => 'nullable|string|max:10',
             'avortement' => 'nullable|string|max:10',
             'sa' => 'nullable|string|max:20',
+            'observations' => 'nullable|string',
+            'presentation' => 'nullable|string',
+            'biometrie' => 'nullable|string',
+            'placenta' => 'nullable|string',
+            'liquide_amniotique' => 'nullable|string',
+            'compte_rendu' => 'nullable|string',
         ];
     }
 

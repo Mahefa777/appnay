@@ -27,4 +27,9 @@ class Personnel extends Authenticatable
     {
         return $this->belongsTo(Etablissement::class);
     }
+
+    public function rdvs()
+    {
+        return $this->hasMany(Rdv::class, 'id_utilisateur');
+    }
 }
