@@ -147,21 +147,51 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
   }
 }, [editingConsultation]);
 
+  // Pré-remplir depuis un patient existant (recherche ou prefill externe)
+  const handlePatientSelect = useCallback((patient) => {
+    setFormData(prev => ({
+      ...prev,
+      nom: patient.nom || '',
+      prenom: patient.prenom || '',
+      telephone: patient.telephone || patient.phone || '',
+      adresse: patient.adresse || patient.address || '',
+      age: patient.age || '',
+      sexe: patient.sexe || patient.gender || '',
+      profession: patient.profession || '',
+      ddr: patient.ddr || '',
+      dpa: patient.dpa || '',
+      groupe_sanguin: patient.groupe_sanguin || patient.blood_type || '',
+      antecedents_medicaux: patient.antecedents_medicaux || patient.medical_history || '',
+    }));
+  }, []);
+
   // Pré-remplir depuis prefillPatient (ex: depuis RendezVousPage)
   useEffect(() => {
     if (prefillPatient && !editingConsultation) {
-      setFormData(prev => ({
-        ...prev,
-        nom: prefillPatient.nom || '',
-        prenom: prefillPatient.prenom || '',
-        telephone: prefillPatient.telephone || '',
-        adresse: prefillPatient.adresse || '',
-        age: prefillPatient.age || '',
-        sexe: prefillPatient.sexe || '',
-        profession: prefillPatient.profession || '',
-      }));
+      handlePatientSelect(prefillPatient);
     }
-  }, [prefillPatient, editingConsultation]);
+  }, [prefillPatient, editingConsultation, handlePatientSelect]);
+
+  // Auto-remplir DDR/DPA selon le statut quand on a un patient sélectionné
+  useEffect(() => {
+    if (editingConsultation) return;
+    const sexe = formData.sexe;
+    const statut = formData.statut;
+
+    if (sexe === 'F') {
+      if (statut === 'consultation_prenatale' && !formData.ddr) {
+        setFormData(prev => ({ ...prev, ddr: new Date().toISOString().split('T')[0] }));
+      }
+      if (statut === 'echographie' && !formData.dpa && formData.ddr) {
+        const ddr = new Date(formData.ddr);
+        if (!isNaN(ddr)) {
+          const dpa = new Date(ddr);
+          dpa.setDate(dpa.getDate() + 280);
+          setFormData(prev => ({ ...prev, dpa: dpa.toISOString().split('T')[0] }));
+        }
+      }
+    }
+  }, [formData.statut, formData.sexe]);
 
   // Reset when modal is closed
   useEffect(() => {
@@ -363,6 +393,16 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                   <Label className="text-sm font-medium text-gray-700 mb-4 block">
                     Informations du patient <span className="text-red-500">*</span>
                   </Label>
+
+                  {/* Recherche patient existant pour pré-remplissage */}
+                  {!editingConsultation && (
+                    <div className="mb-4">
+                      <Label className="text-sm text-gray-500 mb-1 block">
+                        Rechercher un patient existant (pré-remplit automatiquement)
+                      </Label>
+                      <PatientSearchInput onPatientSelect={handlePatientSelect} loading={loading} />
+                    </div>
+                  )}
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>

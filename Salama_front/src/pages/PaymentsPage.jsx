@@ -1,0 +1,231 @@
+import { useState, useEffect, useCallback } from 'react';
+import apiService from '../services/apiService.js';
+import { Card, CardContent, CardHeader } from '../components/ui/Card.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
+import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Modal.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { Label } from '../components/ui/Label.jsx';
+import { ExportButton } from '../components/ExportButton.jsx';
+import { toast } from 'sonner';
+import { Plus, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+
+const STATUS_LABELS = { completed: 'Complété', pending: 'En attente', failed: 'Échoué', refunded: 'Remboursé' };
+const STATUS_VARIANTS = { completed: 'success', pending: 'warning', failed: 'destructive', refunded: 'info' };
+const METHOD_LABELS = {
+  cash: 'Espèces', credit_card: 'Carte bancaire',
+  bank_transfer: 'Virement', insurance: 'Assurance', mobile_money: 'Mobile Money',
+};
+
+const initialForm = {
+  invoice_id: '', patient_id: '', amount: '', payment_date: new Date().toISOString().slice(0, 16),
+  payment_method: 'cash', transaction_reference: '', status: 'completed', notes: '',
+};
+
+export default function PaymentsPage() {
+  const [payments, setPayments] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState(initialForm);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+
+  const fetchPayments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiService.getPayments({ page });
+      if (res.success) {
+        setPayments(Array.isArray(res.data) ? res.data : res.data?.data || []);
+      }
+    } catch {} finally { setLoading(false); }
+  }, [page]);
+
+  const fetchInvoices = useCallback(async () => {
+    try {
+      const res = await apiService.get('/invoices');
+      if (res.success) setInvoices(Array.isArray(res.data) ? res.data : []);
+    } catch {}
+  }, []);
+
+  useEffect(() => { fetchPayments(); }, [fetchPayments]);
+  useEffect(() => { if (showModal) fetchInvoices(); }, [showModal, fetchInvoices]);
+
+  const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const res = await apiService.createPayment(form);
+      if (res.success) {
+        toast.success('Paiement enregistré');
+        setShowModal(false);
+        setForm(initialForm);
+        fetchPayments();
+      } else {
+        toast.error(res.message || 'Erreur');
+      }
+    } catch { toast.error('Erreur lors de l\'enregistrement'); } finally { setSubmitting(false); }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      const res = await apiService.deletePayment(id);
+      if (res.success || res.status === 204) {
+        toast.success('Paiement supprimé');
+        setConfirmDelete(null);
+        fetchPayments();
+      } else {
+        toast.error(res.message || 'Erreur de suppression');
+      }
+    } catch { toast.error('Erreur de suppression'); }
+  };
+
+  const openCreate = () => {
+    setForm(initialForm);
+    setShowModal(true);
+  };
+
+  const exportData = payments.map(p => ({
+    Référence: p.transaction_reference || `PAY-${String(p.id).padStart(5, '0')}`,
+    Patient: p.patient?.nom_complet || p.invoice?.patient?.nom_complet || 'N/A',
+    Montant: p.amount,
+    Méthode: METHOD_LABELS[p.payment_method] || p.payment_method,
+    Statut: STATUS_LABELS[p.status] || p.status,
+    Date: p.payment_date ? new Date(p.payment_date).toLocaleDateString('fr-FR') : '',
+    Notes: p.notes || '',
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Paiements</h1>
+          <p className="text-sm text-gray-500 mt-1">Gestion des paiements — {payments.length} paiement(s)</p>
+        </div>
+        <div className="flex gap-2">
+          <ExportButton data={exportData} fileName="paiements" title="Paiements" variant="outline" size="sm" />
+          <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white">
+            <Plus className="h-4 w-4 mr-2" /> Nouveau paiement
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-200 bg-gray-50">
+                  <th className="text-left px-4 py-3 font-medium text-gray-600">Réf.</th>
+                  <th className="text-left px-4 py-3 font-medium text-gray-600">Patient</th>
+                  <th className="text-right px-4 py-3 font-medium text-gray-600">Montant</th>
+                  <th className="text-left px-4 py-3 font-medium text-gray-600">Méthode</th>
+                  <th className="text-left px-4 py-3 font-medium text-gray-600">Statut</th>
+                  <th className="text-left px-4 py-3 font-medium text-gray-600">Date</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-600">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={7} className="text-center py-12 text-gray-500">
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-teal-600 mx-auto" />
+                  </td></tr>
+                ) : payments.length === 0 ? (
+                  <tr><td colSpan={7} className="text-center py-12 text-gray-500">Aucun paiement</td></tr>
+                ) : (
+                  payments.map((p) => (
+                    <tr key={p.id} className="border-b border-gray-100 hover:bg-gray-50">
+                      <td className="px-4 py-3 font-medium text-gray-900">{p.transaction_reference || `PAY-${String(p.id).padStart(5, '0')}`}</td>
+                      <td className="px-4 py-3 text-gray-700">{p.patient?.nom_complet || p.invoice?.patient?.nom_complet || 'N/A'}</td>
+                      <td className="px-4 py-3 text-right font-medium">{p.amount?.toLocaleString('fr-FR')} FCFA</td>
+                      <td className="px-4 py-3">{METHOD_LABELS[p.payment_method] || p.payment_method}</td>
+                      <td className="px-4 py-3"><Badge variant={STATUS_VARIANTS[p.status] || 'default'}>{STATUS_LABELS[p.status] || p.status}</Badge></td>
+                      <td className="px-4 py-3 text-gray-500 text-xs">{p.payment_date ? new Date(p.payment_date).toLocaleDateString('fr-FR') : '—'}</td>
+                      <td className="px-4 py-3 text-center">
+                        <button onClick={() => setConfirmDelete(p)} className="p-1.5 rounded-md text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors" title="Supprimer">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Nouveau paiement" size="lg">
+        <form onSubmit={handleSubmit}>
+          <ModalBody>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <Label>Facture</Label>
+                <select value={form.invoice_id} onChange={(e) => handleChange('invoice_id', e.target.value)} required
+                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <option value="">Sélectionner une facture</option>
+                  {invoices.map((inv) => (
+                    <option key={inv.id} value={inv.id}>{inv.invoice_number} — {inv.patient?.nom_complet || 'N/A'} ({inv.total_amount?.toLocaleString('fr-FR')} FCFA)</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label>Patient ID</Label>
+                <Input type="number" value={form.patient_id} onChange={(e) => handleChange('patient_id', e.target.value)} required />
+              </div>
+              <div>
+                <Label>Montant</Label>
+                <Input type="number" step="0.01" min="0.01" value={form.amount} onChange={(e) => handleChange('amount', e.target.value)} required />
+              </div>
+              <div>
+                <Label>Date de paiement</Label>
+                <Input type="datetime-local" value={form.payment_date} onChange={(e) => handleChange('payment_date', e.target.value)} required />
+              </div>
+              <div>
+                <Label>Méthode</Label>
+                <select value={form.payment_method} onChange={(e) => handleChange('payment_method', e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  {Object.entries(METHOD_LABELS).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
+                </select>
+              </div>
+              <div>
+                <Label>Référence transaction</Label>
+                <Input value={form.transaction_reference} onChange={(e) => handleChange('transaction_reference', e.target.value)} />
+              </div>
+              <div>
+                <Label>Statut</Label>
+                <select value={form.status} onChange={(e) => handleChange('status', e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  {Object.entries(STATUS_LABELS).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
+                </select>
+              </div>
+              <div className="col-span-2">
+                <Label>Notes</Label>
+                <textarea value={form.notes} onChange={(e) => handleChange('notes', e.target.value)} rows={2}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <div className="flex justify-end gap-3">
+              <Button type="button" variant="outline" onClick={() => setShowModal(false)}>Annuler</Button>
+              <Button type="submit" disabled={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
+                {submitting ? 'Enregistrement...' : 'Enregistrer'}
+              </Button>
+            </div>
+          </ModalFooter>
+        </form>
+      </Modal>
+
+      <ConfirmModal isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)}
+        onConfirm={() => handleDelete(confirmDelete.id)}
+        title="Supprimer le paiement"
+        message={`Supprimer le paiement de ${confirmDelete?.amount?.toLocaleString('fr-FR')} FCFA ? Cette action est réversible.`}
+        confirmText="Supprimer"
+      />
+    </div>
+  );
+}

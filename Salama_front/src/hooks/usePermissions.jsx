@@ -170,19 +170,19 @@ export function usePermissions() {
   };
 
   // Permissions pour les utilisateurs
-  const canAccessPesonnels = () => {
+  const canAccessPersonnels = () => {
     return safeHasPermission('personnels.view') || safeIsAdmin();
   };
 
-  const canCreatePesonnels = () => {
+  const canCreatePersonnels = () => {
     return safeHasPermission('personnels.create') || safeIsAdmin();
   };
 
-  const canEditPesonnels = () => {
+  const canEditPersonnels = () => {
     return safeHasPermission('personnels.edit') || safeIsAdmin();
   };
 
-  const canDeletePesonnels = () => {
+  const canDeletePersonnels = () => {
     return safeHasPermission('personnels.delete') || safeIsAdmin();
   };
 
@@ -224,10 +224,10 @@ export function usePermissions() {
     canDeleteRDV,
 
     // Utilisateurs
-    canAccessPesonnels,
-    canCreatePesonnels,
-    canEditPesonnels,
-    canDeletePesonnels,
+    canAccessPersonnels,
+    canCreatePersonnels,
+    canEditPersonnels,
+    canDeletePersonnels,
 
     // Rôles
     isAdmin: safeIsAdmin,

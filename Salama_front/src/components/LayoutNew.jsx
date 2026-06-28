@@ -23,7 +23,9 @@ import {
   Activity,
   Building2,
   HeartPulse,
-  Pill
+  Pill,
+  Shield,
+  DollarSign
 } from 'lucide-react';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
@@ -106,9 +108,39 @@ const navigation = [
     permission: null,
   },
   {
+    name: 'Dashboard Finances',
+    href: '/transactions/dashboard',
+    icon: BarChart3,
+    permission: 'admin',
+  },
+  {
+    name: 'Mouvements',
+    href: '/transactions',
+    icon: CreditCard,
+    permission: 'admin',
+  },
+  {
+    name: 'Paiements',
+    href: '/payments',
+    icon: DollarSign,
+    permission: 'admin',
+  },
+  {
+    name: 'Assurances',
+    href: '/assurances',
+    icon: Shield,
+    permission: 'admin',
+  },
+  {
     name: 'Utilisateurs',
     href: '/users',
     icon: UserCog,
+    permission: 'admin',
+  },
+  {
+    name: 'Paramètres',
+    href: '/settings',
+    icon: Settings,
     permission: 'admin',
   },
 ];
@@ -125,7 +157,7 @@ export default function LayoutNew() {
     canAccessTraitements, 
     canAccessMedicaments, 
     canAccessRDV, 
-    canAccessPesonnels,
+    canAccessPersonnels,
     isAdmin
   } = usePermissions();
   const location = useLocation();
@@ -151,7 +183,7 @@ export default function LayoutNew() {
     if (item.permission === 'traitements.view') return canAccessTraitements();
     if (item.permission === 'medicaments.view') return canAccessMedicaments();
     if (item.permission === 'rdv.view') return canAccessRDV();
-    if (item.permission === 'personnels.view') return canAccessPesonnels();
+    if (item.permission === 'personnels.view') return canAccessPersonnels();
     return true;
   });
 

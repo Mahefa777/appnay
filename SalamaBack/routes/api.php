@@ -431,9 +431,55 @@ Route::prefix('auth')->group(function () {
     });
 });
 
+// ---- Routes Admin ----
+// Note: l'authentification est gérée côté frontend (PersonnelContext)
+Route::prefix('admin')->group(function () {
+    // Stats dashboard super admin
+    Route::get('stats', function () {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'etablissements' => \App\Models\Etablissement::count(),
+                'utilisateurs' => \App\Models\Utilisateur::count(),
+                'personnel' => \App\Models\Personnel::count(),
+            ]
+        ]);
+    });
+
+    // Utilisateurs
+    Route::get('utilisateurs', [App\Http\Controllers\Api\UtilisateurController::class, 'index']);
+    Route::post('utilisateurs', [App\Http\Controllers\Api\UtilisateurController::class, 'store']);
+    Route::get('utilisateurs/{id}', [App\Http\Controllers\Api\UtilisateurController::class, 'show']);
+    Route::put('utilisateurs/{id}', [App\Http\Controllers\Api\UtilisateurController::class, 'update']);
+    Route::delete('utilisateurs/{id}', [App\Http\Controllers\Api\UtilisateurController::class, 'destroy']);
+    Route::put('utilisateurs/{id}/role', [App\Http\Controllers\Api\UtilisateurController::class, 'updateRole']);
+    Route::put('utilisateurs/{id}/actif', [App\Http\Controllers\Api\UtilisateurController::class, 'toggleActif']);
+    Route::put('utilisateurs/{id}/reset-password', [App\Http\Controllers\Api\UtilisateurController::class, 'resetPassword']);
+
+    // Paramètres du centre
+    Route::prefix('parametres')->group(function () {
+        Route::get('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'index']);
+        Route::put('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'update']);
+        Route::get('/centre-info', [App\Http\Controllers\Api\ParametresCentreController::class, 'getCentreInfo']);
+    });
+
+    // Transactions financières (admin uniquement)
+    Route::prefix('transactions')->group(function () {
+        Route::get('/', [App\Http\Controllers\Api\AdminTransactionController::class, 'index']);
+        Route::get('/stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'stats']);
+        Route::get('/invoice-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'invoiceStats']);
+        Route::get('/payment-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'paymentStats']);
+        Route::get('/combined-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'combinedStats']);
+        Route::get('/invoices/{id}', [App\Http\Controllers\Api\AdminTransactionController::class, 'invoiceDetail']);
+    });
+});
+
 // ---- Routes pour les nouvelles fonctionnalités (Centre Médical Complet) ----
 Route::apiResource('departments', App\Http\Controllers\DepartmentController::class);
 Route::apiResource('insurances', App\Http\Controllers\InsuranceController::class);
 Route::apiResource('payments', App\Http\Controllers\PaymentController::class);
 Route::apiResource('medical-documents', App\Http\Controllers\MedicalDocumentController::class);
 Route::apiResource('admissions', App\Http\Controllers\AdmissionController::class);
+Route::apiResource('patient-insurances', App\Http\Controllers\PatientInsuranceController::class);
+Route::get('patient-insurances/by-patient/{patientId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByPatient']);
+Route::get('patient-insurances/by-insurance/{insuranceId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByInsurance']);

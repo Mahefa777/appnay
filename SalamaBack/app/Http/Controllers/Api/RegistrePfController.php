@@ -303,10 +303,10 @@ class RegistrePfController extends Controller
             $query->where('nom_et_prenom', 'LIKE', "%{$search}%");
         }
 
-        if ($request->has('date_debut')) {
+        if ($request->filled('date_debut')) {
             $query->where('date_registre', '>=', $request->get('date_debut'));
         }
-        if ($request->has('date_fin')) {
+        if ($request->filled('date_fin')) {
             $query->where('date_registre', '<=', $request->get('date_fin'));
         }
 

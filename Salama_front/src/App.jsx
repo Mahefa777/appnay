@@ -11,6 +11,9 @@ import LayoutNew from './components/LayoutNew';
 import EtablissementLoginPage from './pages/EtablissementLoginPage.jsx';
 import PersonnelLoginPage from './pages/PersonnelLoginPage.jsx';
 import PersonnelRegisterPage from './pages/PersonnelRegisterPage.jsx';
+import SuperAdminDashboardPage from './pages/SuperAdminDashboardPage.jsx';
+import SuperAdminUsersPage from './pages/SuperAdminUsersPage.jsx';
+import SuperAdminSettingsPage from './pages/SuperAdminSettingsPage.jsx';
 import SuperadminEtablissementCreatePage from './pages/SuperadminEtablissementCreatePage.jsx';
 
 // Pages existantes
@@ -33,17 +36,18 @@ import RdvPage from './pages/RendezVousPage';
 // Module statistiques
 import StatisticsPage from './pages/StatisticsPage';
 
+// Pages admin
+import UsersPage from './pages/UsersPage';
+import SettingsPage from './pages/SettingsPage';
+import TransactionsPage from './pages/TransactionsPage';
+import PaymentsPage from './pages/PaymentsPage';
+import InsurancesPage from './pages/InsurancesPage';
+import FinancialDashboardPage from './pages/FinancialDashboardPage';
+
 const EchoCpnPage = () => (
   <div className="p-6">
     <h1 className="text-2xl font-bold mb-4">Echo CPN</h1>
     <p className="text-gray-600">Page Echo CPN en cours de développement...</p>
-  </div>
-);
-
-const UsersPage = () => (
-  <div className="p-6">
-    <h1 className="text-2xl font-bold mb-4">Utilisateurs</h1>
-    <p className="text-gray-600">Page Utilisateurs en cours de développement...</p>
   </div>
 );
 
@@ -165,9 +169,12 @@ function AppRouter() {
   return (
       <Routes>
 
-        {/* Hidden creation page accessible without établissement login */}
+        {/* Super Admin dashboard & sub-routes - accessible sans établissement */}
+        <Route path="/tritor52" element={<SuperAdminDashboardPage />} />
+        <Route path="/tritor52/utilisateurs" element={<SuperAdminUsersPage />} />
+        <Route path="/tritor52/parametres" element={<SuperAdminSettingsPage />} />
         <Route
-          path="/tritor52"
+          path="/tritor52/etablissements/create"
           element={<SuperadminEtablissementCreatePage enabled={secretRouteEnabled} prefill={personnelPrefill} />}
         />
 
@@ -287,10 +294,29 @@ function AppRouter() {
                 element={<UsersPage />}
               />
 
-              {/* Hidden creation page accessible without établissement login */}
               <Route
-                path="/tritor52"
-                element={<SuperadminEtablissementCreatePage enabled={secretRouteEnabled} />}
+                path="/settings"
+                element={<SettingsPage />}
+              />
+
+              <Route
+                path="/transactions"
+                element={<TransactionsPage />}
+              />
+
+              <Route
+                path="/transactions/dashboard"
+                element={<FinancialDashboardPage />}
+              />
+
+              <Route
+                path="/payments"
+                element={<PaymentsPage />}
+              />
+
+              <Route
+                path="/assurances"
+                element={<InsurancesPage />}
               />
 
               <Route

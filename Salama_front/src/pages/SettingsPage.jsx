@@ -1,369 +1,183 @@
-import { useState } from 'react';
-import { Settings, Building, Phone, Mail, Globe, Palette, Bell, Database, Shield, Save, RefreshCw } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
+import { Label } from '../components/ui/Label.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
-import { useAuth } from '../contexts/AuthContext.jsx';
 import { toast } from 'sonner';
+import { Save, Building2 } from 'lucide-react';
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState('general');
-  const [loading, setLoading] = useState(false);
-  
-  const [generalSettings, setGeneralSettings] = useState({
-    centerName: 'Centre Médical Salama',
-    address: '123 Rue de la Santé, Antananarivo, Madagascar',
-    phone: '+261 34 00 000 00',
-    email: 'contact@salama-medical.mg',
-    website: 'www.salama-medical.mg',
-    logo: '',
-    timezone: 'Indian/Antananarivo',
-    language: 'fr',
-    currency: 'MGA'
+  const [form, setForm] = useState({
+    nom_centre: '',
+    adresse: '',
+    telephone: '',
+    email: '',
+    logo_url: '',
+    devise: 'Ar',
+    medecin_directeur: '',
   });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const [notificationSettings, setNotificationSettings] = useState({
-    emailNotifications: true,
-    smsNotifications: false,
-    appointmentReminders: true,
-    lowStockAlerts: true,
-    systemUpdates: false,
-    marketingEmails: false
-  });
+  useEffect(() => {
+    loadParams();
+  }, []);
 
-  const [systemSettings, setSystemSettings] = useState({
-    backupFrequency: 'daily',
-    dataRetention: '365',
-    sessionTimeout: '30',
-    maxFileSize: '10',
-    enableTwoFactor: false,
-    maintenanceMode: false
-  });
-
-  const [appearanceSettings, setAppearanceSettings] = useState({
-    theme: 'light',
-    primaryColor: '#14b8a6',
-    sidebarCollapsed: false,
-    compactMode: false,
-    showTooltips: true
-  });
-
-  const tabs = [
-    { id: 'general', label: 'Général', icon: Building },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'system', label: 'Système', icon: Database },
-    { id: 'appearance', label: 'Apparence', icon: Palette },
-    { id: 'security', label: 'Sécurité', icon: Shield }
-  ];
-
-  const handleSave = async (section) => {
+  const loadParams = async () => {
     setLoading(true);
     try {
-      // Simuler la sauvegarde
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      toast.success('Paramètres sauvegardés avec succès');
-    } catch (error) {
-      toast.error('Erreur lors de la sauvegarde des paramètres');
+      const res = await apiService.getParametresCentre();
+      if (res.success && res.data) {
+        const p = res.data;
+        setForm({
+          nom_centre: p.nom_centre || '',
+          adresse: p.adresse || '',
+          telephone: p.telephone || '',
+          email: p.email || '',
+          logo_url: p.logo_url || '',
+          devise: p.devise || 'Ar',
+          medecin_directeur: p.medecin_directeur || '',
+        });
+      }
+    } catch {
+      toast.error('Erreur de chargement des paramètres');
     } finally {
       setLoading(false);
     }
   };
 
-  const renderGeneralSettings = () => (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <label className="text-sm font-medium">Nom du centre</label>
-          <Input
-            value={generalSettings.centerName}
-            onChange={(e) => setGeneralSettings({...generalSettings, centerName: e.target.value})}
-          />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Téléphone</label>
-          <Input
-            value={generalSettings.phone}
-            onChange={(e) => setGeneralSettings({...generalSettings, phone: e.target.value})}
-          />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Email</label>
-          <Input
-            type="email"
-            value={generalSettings.email}
-            onChange={(e) => setGeneralSettings({...generalSettings, email: e.target.value})}
-          />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Site web</label>
-          <Input
-            value={generalSettings.website}
-            onChange={(e) => setGeneralSettings({...generalSettings, website: e.target.value})}
-          />
-        </div>
-        <div className="md:col-span-2">
-          <label className="text-sm font-medium">Adresse</label>
-          <Input
-            value={generalSettings.address}
-            onChange={(e) => setGeneralSettings({...generalSettings, address: e.target.value})}
-          />
-        </div>
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div>
-          <label className="text-sm font-medium">Fuseau horaire</label>
-          <select
-            value={generalSettings.timezone}
-            onChange={(e) => setGeneralSettings({...generalSettings, timezone: e.target.value})}
-            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
-          >
-            <option value="Indian/Antananarivo">Indian/Antananarivo</option>
-            <option value="Europe/Paris">Europe/Paris</option>
-            <option value="UTC">UTC</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-sm font-medium">Langue</label>
-          <select
-            value={generalSettings.language}
-            onChange={(e) => setGeneralSettings({...generalSettings, language: e.target.value})}
-            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
-          >
-            <option value="fr">Français</option>
-            <option value="en">English</option>
-            <option value="mg">Malagasy</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-sm font-medium">Devise</label>
-          <select
-            value={generalSettings.currency}
-            onChange={(e) => setGeneralSettings({...generalSettings, currency: e.target.value})}
-            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
-          >
-            <option value="MGA">MGA - Ariary Malgache</option>
-            <option value="EUR">EUR - Euro</option>
-            <option value="USD">USD - Dollar Américain</option>
-          </select>
-        </div>
-      </div>
-    </div>
-  );
+  const handleChange = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
-  const renderNotificationSettings = () => (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {Object.entries({
-          emailNotifications: 'Notifications par email',
-          smsNotifications: 'Notifications par SMS',
-          appointmentReminders: 'Rappels de rendez-vous',
-          lowStockAlerts: 'Alertes de stock faible',
-          systemUpdates: 'Mises à jour système',
-          marketingEmails: 'Emails marketing'
-        }).map(([key, label]) => (
-          <div key={key} className="flex items-center justify-between p-4 border rounded-lg">
-            <div>
-              <div className="font-medium">{label}</div>
-              <div className="text-sm text-gray-500">
-                {key === 'emailNotifications' && 'Recevoir les notifications par email'}
-                {key === 'smsNotifications' && 'Recevoir les notifications par SMS'}
-                {key === 'appointmentReminders' && 'Rappels automatiques des rendez-vous'}
-                {key === 'lowStockAlerts' && 'Alertes quand le stock est faible'}
-                {key === 'systemUpdates' && 'Notifications des mises à jour système'}
-                {key === 'marketingEmails' && 'Emails promotionnels et newsletters'}
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={notificationSettings[key]}
-              onChange={(e) => setNotificationSettings({...notificationSettings, [key]: e.target.checked})}
-              className="w-5 h-5 text-teal-600 rounded focus:ring-teal-500"
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  const renderSystemSettings = () => (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <label className="text-sm font-medium">Fréquence de sauvegarde</label>
-          <select
-            value={systemSettings.backupFrequency}
-            onChange={(e) => setSystemSettings({...systemSettings, backupFrequency: e.target.value})}
-            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
-          >
-            <option value="hourly">Toutes les heures</option>
-            <option value="daily">Quotidienne</option>
-            <option value="weekly">Hebdomadaire</option>
-            <option value="monthly">Mensuelle</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-sm font-medium">Rétention des données (jours)</label>
-          <Input
-            type="number"
-            value={systemSettings.dataRetention}
-            onChange={(e) => setSystemSettings({...systemSettings, dataRetention: e.target.value})}
-          />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Timeout de session (minutes)</label>
-          <Input
-            type="number"
-            value={systemSettings.sessionTimeout}
-            onChange={(e) => setSystemSettings({...systemSettings, sessionTimeout: e.target.value})}
-          />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Taille max fichier (MB)</label>
-          <Input
-            type="number"
-            value={systemSettings.maxFileSize}
-            onChange={(e) => setSystemSettings({...systemSettings, maxFileSize: e.target.value})}
-          />
-        </div>
-      </div>
-      
-      <div className="space-y-4">
-        <div className="flex items-center justify-between p-4 border rounded-lg">
-          <div>
-            <div className="font-medium">Authentification à deux facteurs</div>
-            <div className="text-sm text-gray-500">Renforcer la sécurité avec 2FA</div>
-          </div>
-          <input
-            type="checkbox"
-            checked={systemSettings.enableTwoFactor}
-            onChange={(e) => setSystemSettings({...systemSettings, enableTwoFactor: e.target.checked})}
-            className="w-5 h-5 text-teal-600 rounded focus:ring-teal-500"
-          />
-        </div>
-        
-        <div className="flex items-center justify-between p-4 border rounded-lg">
-          <div>
-            <div className="font-medium">Mode maintenance</div>
-            <div className="text-sm text-gray-500">Mettre le site en maintenance</div>
-          </div>
-          <input
-            type="checkbox"
-            checked={systemSettings.maintenanceMode}
-            onChange={(e) => setSystemSettings({...systemSettings, maintenanceMode: e.target.checked})}
-            className="w-5 h-5 text-teal-600 rounded focus:ring-teal-500"
-          />
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderAppearanceSettings = () => (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <label className="text-sm font-medium">Thème</label>
-          <select
-            value={appearanceSettings.theme}
-            onChange={(e) => setAppearanceSettings({...appearanceSettings, theme: e.target.value})}
-            className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
-          >
-            <option value="light">Clair</option>
-            <option value="dark">Sombre</option>
-            <option value="auto">Automatique</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-sm font-medium">Couleur principale</label>
-          <Input
-            type="color"
-            value={appearanceSettings.primaryColor}
-            onChange={(e) => setAppearanceSettings({...appearanceSettings, primaryColor: e.target.value})}
-          />
-        </div>
-      </div>
-      
-      <div className="space-y-4">
-        {Object.entries({
-          sidebarCollapsed: 'Barre latérale réduite',
-          compactMode: 'Mode compact',
-          showTooltips: 'Afficher les info-bulles'
-        }).map(([key, label]) => (
-          <div key={key} className="flex items-center justify-between p-4 border rounded-lg">
-            <div>
-              <div className="font-medium">{label}</div>
-              <div className="text-sm text-gray-500">
-                {key === 'sidebarCollapsed' && 'Réduire la barre latérale par défaut'}
-                {key === 'compactMode' && 'Affichage plus compact de l\'interface'}
-                {key === 'showTooltips' && 'Afficher les info-bulles au survol'}
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={appearanceSettings[key]}
-              onChange={(e) => setAppearanceSettings({...appearanceSettings, [key]: e.target.checked})}
-              className="w-5 h-5 text-teal-600 rounded focus:ring-teal-500"
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'general':
-        return renderGeneralSettings();
-      case 'notifications':
-        return renderNotificationSettings();
-      case 'system':
-        return renderSystemSettings();
-      case 'appearance':
-        return renderAppearanceSettings();
-      default:
-        return renderGeneralSettings();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await apiService.updateParametresCentre(form);
+      if (res.success) {
+        toast.success('Paramètres mis à jour avec succès');
+      } else {
+        toast.error(res.message || 'Erreur de sauvegarde');
+      }
+    } catch {
+      toast.error('Erreur de sauvegarde');
+    } finally {
+      setSaving(false);
     }
   };
 
-  return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Paramètres</h1>
-          <p className="text-gray-500">Configurez les paramètres du système et de l'application.</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline">
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Réinitialiser
-          </Button>
-          <Button className="bg-teal-600 hover:bg-teal-700" onClick={() => handleSave(activeTab)} disabled={loading}>
-            <Save className="mr-2 h-4 w-4" />
-            {loading ? 'Sauvegarde...' : 'Sauvegarder'}
-          </Button>
-        </div>
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
       </div>
+    );
+  }
 
-      <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-              activeTab === tab.id
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <tab.icon className="h-4 w-4" />
-            {tab.label}
-          </button>
-        ))}
+  return (
+    <div className="max-w-3xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">Paramètres du centre</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          Configurez les informations de votre établissement médical
+        </p>
       </div>
 
       <Card>
-        <CardContent className="p-6">
-          {renderContent()}
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-100">
+              <Building2 className="h-5 w-5 text-teal-600" />
+            </div>
+            <div>
+              <CardTitle>Informations générales</CardTitle>
+              <p className="text-sm text-gray-500">Ces informations apparaissent sur les documents et factures</p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="md:col-span-2">
+                <Label>Nom du centre médical</Label>
+                <Input
+                  value={form.nom_centre}
+                  onChange={(e) => handleChange('nom_centre', e.target.value)}
+                  placeholder="Centre Médical Salama"
+                  required
+                />
+              </div>
+              <div className="md:col-span-2">
+                <Label>Adresse</Label>
+                <Input
+                  value={form.adresse}
+                  onChange={(e) => handleChange('adresse', e.target.value)}
+                  placeholder="Rue Exemple, Antananarivo"
+                />
+              </div>
+              <div>
+                <Label>Téléphone</Label>
+                <Input
+                  value={form.telephone}
+                  onChange={(e) => handleChange('telephone', e.target.value)}
+                  placeholder="034 00 000 00"
+                />
+              </div>
+              <div>
+                <Label>Email</Label>
+                <Input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => handleChange('email', e.target.value)}
+                  placeholder="contact@centre.mg"
+                />
+              </div>
+              <div>
+                <Label>Médecin directeur</Label>
+                <Input
+                  value={form.medecin_directeur}
+                  onChange={(e) => handleChange('medecin_directeur', e.target.value)}
+                  placeholder="Dr. Nom du directeur"
+                />
+              </div>
+              <div>
+                <Label>Devise</Label>
+                <Input
+                  value={form.devise}
+                  onChange={(e) => handleChange('devise', e.target.value)}
+                  placeholder="Ar"
+                  maxLength={10}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <Label>Logo (URL)</Label>
+                <Input
+                  value={form.logo_url}
+                  onChange={(e) => handleChange('logo_url', e.target.value)}
+                  placeholder="https://exemple.com/logo.png"
+                />
+                {form.logo_url && (
+                  <div className="mt-2">
+                    <img
+                      src={form.logo_url}
+                      alt="Aperçu du logo"
+                      className="h-16 w-auto object-contain rounded border"
+                      onError={(e) => { e.target.style.display = 'none'; }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-4 border-t border-gray-200">
+              <Button type="submit" disabled={saving} className="bg-teal-600 hover:bg-teal-700 text-white">
+                <Save className="h-4 w-4 mr-2" />
+                {saving ? 'Enregistrement...' : 'Enregistrer les paramètres'}
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
     </div>

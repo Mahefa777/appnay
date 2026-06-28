@@ -426,7 +426,6 @@ class Consultation extends Model
             'type_consultation' => 'nullable|string|max:100',
             'diagnosis' => 'nullable|string|max:2000',
             'symptoms' => 'nullable|string|max:2000',
-            'treatment' => 'nullable|string|max:2000',
             'hdm' => 'nullable|string|max:2000',
             'cat' => 'nullable|string|max:1000',
             'consultation_fee' => 'nullable|numeric|min:0',

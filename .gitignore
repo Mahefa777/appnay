@@ -11,3 +11,9 @@ _ARCHIVED_FILES/
 deploy.sh
 DOCUMENTATION_PARTIE_3_FRONTEND.md
 SYNTHESE_FILTRES_TEMPS_REEL.md
+
+# =========================
+# Environment / secrets
+# =========================
+SalamaBack/.env
+**.env

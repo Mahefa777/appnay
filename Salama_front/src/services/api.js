@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Configuration de l'API
-const API_BASE_URL = 'http://localhost:8000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 
 // Créer une instance axios avec configuration par défaut
 const api = axios.create({
@@ -16,7 +16,7 @@ const api = axios.create({
 // Intercepteur pour ajouter le token d'authentification + établissement
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('auth_token');
+    const token = localStorage.getItem('jwt_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -45,7 +45,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401 && !error.config.url.includes('/auth/login')) {
       // Token expiré ou invalide
-      localStorage.removeItem('auth_token');
+      localStorage.removeItem('jwt_token');
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }

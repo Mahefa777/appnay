@@ -18,9 +18,9 @@ return new class extends Migration
             // La FK n'existe pas, on continue
         }
 
-        // Ajouter la FK correcte vers la table 'users'
+        // Ajouter la FK correcte vers la table 'personnel'
         Schema::table('rdvs', function (Blueprint $table) {
-            $table->foreign('id_utilisateur')->references('id')->on('users')->onDelete('cascade');
+            $table->foreign('id_utilisateur')->references('id')->on('personnel')->onDelete('cascade');
         });
     }
 

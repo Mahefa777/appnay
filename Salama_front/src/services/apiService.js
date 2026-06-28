@@ -1072,6 +1072,321 @@ class ApiService {
     }
   }
 
+  // ============= UTILISATEURS (Admin) =============
+
+  async getUtilisateurs(params = {}) {
+    try {
+      const response = await apiClient.get('/admin/utilisateurs', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getUtilisateur(id) {
+    try {
+      const response = await apiClient.get(`/admin/utilisateurs/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createUtilisateur(data) {
+    try {
+      const response = await apiClient.post('/admin/utilisateurs', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateUtilisateur(id, data) {
+    try {
+      const response = await apiClient.put(`/admin/utilisateurs/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteUtilisateur(id) {
+    try {
+      const response = await apiClient.delete(`/admin/utilisateurs/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateUtilisateurRole(id, role) {
+    try {
+      const response = await apiClient.put(`/admin/utilisateurs/${id}/role`, { role });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async toggleUtilisateurActif(id) {
+    try {
+      const response = await apiClient.put(`/admin/utilisateurs/${id}/actif`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async resetUtilisateurPassword(id, data) {
+    try {
+      const response = await apiClient.put(`/admin/utilisateurs/${id}/reset-password`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= PARAMÈTRES CENTRE (Admin) =============
+
+  async getParametresCentre() {
+    try {
+      const response = await apiClient.get('/admin/parametres');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateParametresCentre(data) {
+    try {
+      const response = await apiClient.put('/admin/parametres', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getCentreInfo() {
+    try {
+      const response = await apiClient.get('/admin/parametres/centre-info');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= ADMIN TRANSACTIONS =============
+
+  async getAdminTransactions(params = {}) {
+    try {
+      const response = await apiClient.get('/admin/transactions', { params });
+      const payload = response.data;
+      const paginatedData = payload.data
+        ? { data: payload.data, pagination: payload.pagination }
+        : { data: payload, pagination: null };
+      return {
+        success: payload.success !== false,
+        ...paginatedData,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAdminTransactionStats() {
+    try {
+      const response = await apiClient.get('/admin/transactions/stats');
+      const payload = response.data;
+      return {
+        success: payload.success !== false,
+        data: payload.data || payload,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAdminInvoiceStats() {
+    try {
+      const response = await apiClient.get('/admin/transactions/invoice-stats');
+      const payload = response.data;
+      return {
+        success: payload.success !== false,
+        data: payload.data || payload,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAdminPaymentStats() {
+    try {
+      const response = await apiClient.get('/admin/transactions/payment-stats');
+      const payload = response.data;
+      return {
+        success: payload.success !== false,
+        data: payload.data || payload,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAdminCombinedStats() {
+    try {
+      const response = await apiClient.get('/admin/transactions/combined-stats');
+      const payload = response.data;
+      return {
+        success: payload.success !== false,
+        data: payload.data || payload,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getAdminInvoiceDetail(id) {
+    try {
+      const response = await apiClient.get(`/admin/transactions/invoices/${id}`);
+      const payload = response.data;
+      return {
+        success: payload.success !== false,
+        data: payload.data || payload,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= PAYMENTS =============
+
+  async getPayments(params = {}) {
+    try {
+      const response = await apiClient.get('/payments', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPayment(id) {
+    try {
+      const response = await apiClient.get(`/payments/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createPayment(data) {
+    try {
+      const response = await apiClient.post('/payments', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deletePayment(id) {
+    try {
+      const response = await apiClient.delete(`/payments/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= INSURANCES =============
+
+  async getInsurances(params = {}) {
+    try {
+      const response = await apiClient.get('/insurances', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getInsurance(id) {
+    try {
+      const response = await apiClient.get(`/insurances/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createInsurance(data) {
+    try {
+      const response = await apiClient.post('/insurances', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateInsurance(id, data) {
+    try {
+      const response = await apiClient.put(`/insurances/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteInsurance(id) {
+    try {
+      const response = await apiClient.delete(`/insurances/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= PATIENT INSURANCES =============
+
+  async getPatientInsurances(params = {}) {
+    try {
+      const response = await apiClient.get('/patient-insurances', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createPatientInsurance(data) {
+    try {
+      const response = await apiClient.post('/patient-insurances', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updatePatientInsurance(id, data) {
+    try {
+      const response = await apiClient.put(`/patient-insurances/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deletePatientInsurance(id) {
+    try {
+      const response = await apiClient.delete(`/patient-insurances/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // ============= UTILITAIRES =============
 
   async healthCheck() {

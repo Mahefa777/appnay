@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('rdvs', function (Blueprint $table) {
             $table->id();
             $table->foreignId('id_patient')->constrained('patients')->onDelete('cascade');
-            $table->foreignId('id_utilisateur')->constrained('utilisateurs')->onDelete('cascade');
+            $table->foreignId('id_utilisateur')->constrained('personnel')->onDelete('cascade');
             $table->date('date_rdv');
             $table->time('heure_rdv');
             $table->string('motif', 1000);

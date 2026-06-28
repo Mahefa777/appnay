@@ -17,9 +17,10 @@ export default function PatientSearchInput({ onPatientSelect, loading = false })
 
     setIsLoading(true);
     try {
-      const response = await apiService.searchPatients(term);
+      const response = await apiService.searchPatients({ q: term });
       if (response.success) {
-        setPatients(response.data || []);
+        const patientsData = response.data?.patients || response.data?.data || response.data || [];
+        setPatients(Array.isArray(patientsData) ? patientsData : []);
       } else {
         toast.error('Erreur lors de la recherche');
         setPatients([]);
