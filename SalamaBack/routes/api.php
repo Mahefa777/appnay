@@ -12,6 +12,9 @@ use App\Http\Controllers\Api\PersonnelAuthController;
 
 // API routes for medical center management
 
+// ── Routes protégées par authentification personnel ──
+Route::middleware('personnel')->group(function () {
+
 // Patients
 Route::prefix('patients')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\PatientController::class, 'index']);
@@ -179,6 +182,7 @@ Route::prefix('analyses-registre')->group(function () {
 });
 
 // Traitements
+Route::put('/traitements/{id}/fait', [\App\Http\Controllers\Api\TraitementController::class, 'markAsFait']);
 Route::get('/traitements/statistiques', [TraitementController::class, 'statistiques']);
 Route::get('/traitements',              [TraitementController::class, 'index']);
 Route::post('/traitements',             [TraitementController::class, 'store']);
@@ -399,7 +403,8 @@ Route::prefix('inventory')->group(function () {
     Route::get('/out-of-stock', [App\Http\Controllers\Api\InventoryController::class, 'outOfStock']);
     Route::get('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'show']);
     Route::put('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'update']);
-    Route::delete('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'destroy']);
+        Route::delete('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'destroy']);
+});
 });
 
 // ── Auth Établissement (public — pas besoin d'être connecté) ──
@@ -413,8 +418,8 @@ Route::post('/etablissement/create', [EtablissementAuthController::class, 'creat
 // ── Auth Personnel ──
 Route::post('/personnel/register', [PersonnelAuthController::class, 'register']);
 Route::post('/personnel/login',    [PersonnelAuthController::class, 'login']);
-Route::post('/personnel/logout',   [PersonnelAuthController::class, 'logout']);
-Route::get('/personnel', [PersonnelAuthController::class, 'index']);
+Route::post('/personnel/logout',   [PersonnelAuthController::class, 'logout'])->middleware('personnel');
+Route::get('/personnel', [PersonnelAuthController::class, 'index'])->middleware('personnel');
 
 // Authentication
 Route::prefix('auth')->group(function () {
@@ -431,8 +436,8 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-// ---- Routes Admin ----
-// Note: l'authentification est gérée côté frontend (PersonnelContext)
+// ---- Routes Admin (protégées) ----
+Route::middleware('personnel')->group(function () {
 Route::prefix('admin')->group(function () {
     // Stats dashboard super admin
     Route::get('stats', function () {
@@ -483,3 +488,4 @@ Route::apiResource('admissions', App\Http\Controllers\AdmissionController::class
 Route::apiResource('patient-insurances', App\Http\Controllers\PatientInsuranceController::class);
 Route::get('patient-insurances/by-patient/{patientId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByPatient']);
 Route::get('patient-insurances/by-insurance/{insuranceId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByInsurance']);
+});

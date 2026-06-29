@@ -333,4 +333,23 @@ class TraitementController extends Controller
             ], 500);
         }
     }
+
+    public function markAsFait($id): JsonResponse
+    {
+        try {
+            $ligne = \App\Models\TraitementLigne::findOrFail($id);
+            $ligne->fait = true;
+            $ligne->save();
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Traitement marqué comme fait'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur: ' . $e->getMessage()
+            ], 500);
+        }
+    }
 }

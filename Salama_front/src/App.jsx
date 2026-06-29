@@ -4,6 +4,7 @@ import { EtablissementProvider, useEtablissement } from './contexts/Etablissemen
 import { PersonnelProvider, usePersonnel } from './contexts/PersonnelContext.jsx';
 import { PatientTransferProvider } from './contexts/PatientTransferContext.jsx';
 import { AuthProvider } from './contexts/AuthContext.jsx';
+import { SettingsProvider } from './contexts/SettingsContext.jsx';
 import { Toaster } from 'sonner';
 
 import LayoutNew from './components/LayoutNew';
@@ -67,11 +68,7 @@ function EtablissementGuard() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <EtablissementLoginPage
-        onSuccess={() => window.location.reload()}
-      />
-    );
+    return <EtablissementLoginPage />;
   }
 
   return <Outlet />;
@@ -342,10 +339,12 @@ export default function App() {
     <PatientTransferProvider>
       <EtablissementProvider>
       <PersonnelProvider>
+      <SettingsProvider>
         <BrowserRouter>
           <Toaster position="top-right" />
           <AppRouter />
         </BrowserRouter>
+      </SettingsProvider>
       </PersonnelProvider>
     </EtablissementProvider>
     </PatientTransferProvider>

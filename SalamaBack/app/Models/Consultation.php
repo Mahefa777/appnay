@@ -429,7 +429,7 @@ class Consultation extends Model
             'hdm' => 'nullable|string|max:2000',
             'cat' => 'nullable|string|max:1000',
             'consultation_fee' => 'nullable|numeric|min:0',
-            'payment_status' => 'nullable|in:paye,pending,impaye',
+            'payment_status' => 'nullable|in:paye,pending,impaye,non_paye',
             'statut' => 'nullable|in:consultation_generale,hospitalise,traitement_continue,echographie,analyses,planification_familiale,consultation_prenatale',
             
             // Champs patient (maintenant requis pour les consultations)

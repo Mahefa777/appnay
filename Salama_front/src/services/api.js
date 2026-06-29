@@ -16,7 +16,10 @@ const api = axios.create({
 // Intercepteur pour ajouter le token d'authentification + établissement
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('jwt_token');
+    let token = localStorage.getItem('jwt_token');
+    if (!token) {
+      token = localStorage.getItem('personnel_token');
+    }
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -46,6 +49,8 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !error.config.url.includes('/auth/login')) {
       // Token expiré ou invalide
       localStorage.removeItem('jwt_token');
+      localStorage.removeItem('personnel_token');
+      localStorage.removeItem('personnel_data');
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }

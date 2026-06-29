@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'jwt' => \App\Http\Middleware\JwtMiddleware::class,
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'permission' => \App\Http\Middleware\PermissionMiddleware::class,
+            'personnel' => \App\Http\Middleware\AuthenticatePersonnel::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

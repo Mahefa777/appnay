@@ -7,9 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { Badge } from '../components/ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/Dialog.jsx';
 import apiService from '../services/apiService.js';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 
 export default function MedicinesPage() {
+  const { devise } = useSettings();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState({ total: 0, stock_bas: 0, expires: 0, expire_bientot: 0 });
@@ -444,7 +446,7 @@ export default function MedicinesPage() {
                 <thead>
                   <tr className="border-b">
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Nom</th>
-                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Prix (Ar)</th>
+                    <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Prix ({devise})</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Quantité</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Seuil</th>
                     <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Date expiration</th>
@@ -525,7 +527,7 @@ export default function MedicinesPage() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium">Prix (Ar) *</label>
+                <label className="text-sm font-medium">Prix ({devise}) *</label>
                 <Input
                   type="number"
                   min="0"
@@ -601,7 +603,7 @@ export default function MedicinesPage() {
               <div className="space-y-2">
                 <div className="flex justify-between">
                   <span className="text-gray-600">Prix :</span>
-                  <span className="font-medium">{formatNumber(viewingMedicine.prix)} Ar Ar</span>
+                  <span className="font-medium">{formatNumber(viewingMedicine.prix)} {devise}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Quantité :</span>

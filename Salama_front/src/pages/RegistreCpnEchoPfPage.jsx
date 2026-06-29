@@ -626,16 +626,18 @@ export default function RegistreCpnEchoPfPage() {
         </div>
       )}
 
-      {/* Modals */}
-      <RegistreCpnEchoModal
-        isOpen={isModalOpen}
-        onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
-        onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); loadData(); }}
-        editingEntry={editingEntry}
-        defaultValues={defaultValues}
-        defaultTab={defaultTab}
-        mode={defaultTab}
-      />
+      {/* Modals — une seule à la fois selon l'onglet actif */}
+      {activeTab !== 'pf' && (
+        <RegistreCpnEchoModal
+          isOpen={isModalOpen}
+          onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
+          onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); loadData(); }}
+          editingEntry={editingEntry}
+          defaultValues={defaultValues}
+          defaultTab={defaultTab}
+          mode={defaultTab}
+        />
+      )}
       {activeTab === 'pf' && (
         <RegistrePfModal
           isOpen={isModalOpen}

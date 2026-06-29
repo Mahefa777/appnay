@@ -29,6 +29,7 @@ import ConsultationDetailsModal from '../components/ConsultationDetailsModal.jsx
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { useSimpleConsultationsDebug } from '../hooks/useSimpleConsultationsDebug.js';
+import { useDebounce } from '../hooks/useDebounce.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
 import { getStatusLabel, getStatusColor, getTypeConsultationLabel, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
 
@@ -47,8 +48,12 @@ export default function ConsultationsPageDebug() {
     refetch,
     deleteConsultation,
     hasError,
-    isEmpty
+    isEmpty,
+    totalPages,
+    total
   } = useSimpleConsultationsDebug();
+
+  const [page, setPage] = useState(1);
 
   // Pré-remplir depuis location.state (ex: depuis RendezVousPage)
   useEffect(() => {
@@ -160,21 +165,13 @@ export default function ConsultationsPageDebug() {
     }
   }, [navigate, setTransfer, refetch]);
 
-  // Gestion des changements de filtres avec debouncing pour le temps réel
-  const [debouncedFilters, setDebouncedFilters] = useState(filters);
+  // Debounce filters (300ms) and reset page when they change
+  const debouncedFilters = useDebounce(filters, 300);
 
-  // Debounce pour la recherche (300ms)
+  // Recharger les données quand les filtres ou la page changent
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedFilters(filters);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [filters]);
-
-  // Recharger les données quand les filtres changent
-  useEffect(() => {
-    refetch(debouncedFilters);
-  }, [debouncedFilters, refetch]);
+    refetch({ ...debouncedFilters, page });
+  }, [debouncedFilters, page, refetch]);
 
   // Gestionnaires d'événements pour les filtres
   const handleFilterChange = useCallback((key, value) => {
@@ -182,6 +179,7 @@ export default function ConsultationsPageDebug() {
       ...prev,
       [key]: value
     }));
+    setPage(1);
   }, []);
 
   const handleSort = useCallback((field) => {
@@ -225,7 +223,7 @@ export default function ConsultationsPageDebug() {
         <div className="flex gap-3">
           <Button
             variant="outline"
-            onClick={() => refetch(debouncedFilters)}
+            onClick={() => refetch({ ...debouncedFilters, page })}
             disabled={loading}
             className="flex items-center gap-2"
           >
@@ -471,6 +469,35 @@ export default function ConsultationsPageDebug() {
           )}
         </CardContent>
       </Card>
+
+      {/* Pagination */}
+      <div className="flex items-center justify-between px-4 py-3 bg-white border rounded-lg">
+        <div className="text-sm text-gray-600">
+          Page {page} sur {totalPages} ({total} résultats)
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage(p => Math.max(1, p - 1))}
+            disabled={page <= 1 || loading}
+            className="flex items-center gap-1"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Précédent
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+            disabled={page >= totalPages || loading}
+            className="flex items-center gap-1"
+          >
+            Suivant
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
 
       {/* Modal */}
       <SimpleConsultationModal

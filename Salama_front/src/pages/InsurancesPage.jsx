@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import apiService from '../services/apiService.js';
 import { Card, CardContent, CardHeader } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
@@ -6,6 +6,8 @@ import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Mo
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
+import { ExportButton } from '../components/ExportButton.jsx';
+import { useDebounce } from '../hooks/useDebounce.js';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2, Search, ChevronLeft, ChevronRight, Building2, Percent, Shield } from 'lucide-react';
 
@@ -18,6 +20,9 @@ export default function InsurancesPage() {
   const [insurances, setInsurances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [modalMode, setModalMode] = useState(null);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(initialForm);
@@ -25,22 +30,33 @@ export default function InsurancesPage() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [stats, setStats] = useState(null);
 
+  const debouncedSearch = useDebounce(search, 300);
+
   const fetchInsurances = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiService.getInsurances({ search });
+      const params = { page };
+      if (debouncedSearch) params.search = debouncedSearch;
+      const res = await apiService.getInsurances(params);
       if (res.success) {
-        const data = Array.isArray(res.data) ? res.data : res.data?.data || [];
+        const paginated = res.data?.data ? res.data : (Array.isArray(res.data) ? { data: res.data } : res.data);
+        const data = paginated.data || [];
         setInsurances(data);
-        const total = data.length;
-        const active = data.filter((i) => i.is_active).length;
-        const avgCoverage = total > 0 ? data.reduce((s, i) => s + parseFloat(i.coverage_percentage || 0), 0) / total : 0;
-        setStats({ total, active, inactive: total - active, avg_coverage: Math.round(avgCoverage) });
+        setTotalPages(paginated.last_page || 1);
+        setTotal(paginated.total || data.length);
+        const allData = res.data?.data || [];
+        const fullTotal = allData.length;
+        const active = allData.filter((i) => i.is_active).length;
+        const avgCoverage = fullTotal > 0 ? allData.reduce((s, i) => s + parseFloat(i.coverage_percentage || 0), 0) / fullTotal : 0;
+        setStats({ total: fullTotal, active, inactive: fullTotal - active, avg_coverage: Math.round(avgCoverage) });
       }
     } catch {} finally { setLoading(false); }
-  }, [search]);
+  }, [debouncedSearch, page]);
 
   useEffect(() => { fetchInsurances(); }, [fetchInsurances]);
+
+  // Reset page when search changes
+  useEffect(() => { setPage(1); }, [debouncedSearch]);
 
   const openCreate = () => {
     setSelected(null); setForm(initialForm); setModalMode('create');
@@ -87,6 +103,15 @@ export default function InsurancesPage() {
 
   const closeModal = () => { setModalMode(null); setSelected(null); setForm(initialForm); };
 
+  const exportData = useMemo(() => insurances.map(i => ({
+    Nom: i.name,
+    Email: i.contact_email || '',
+    Téléphone: i.contact_phone || '',
+    Adresse: i.address || '',
+    Couverture: `${i.coverage_percentage}%`,
+    Statut: i.is_active ? 'Active' : 'Inactive',
+  })), [insurances]);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -94,9 +119,12 @@ export default function InsurancesPage() {
           <h1 className="text-2xl font-bold text-gray-900">Assurances</h1>
           <p className="text-sm text-gray-500 mt-1">Gestion des compagnies d'assurance</p>
         </div>
-        <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white">
-          <Plus className="h-4 w-4 mr-2" /> Nouvelle assurance
-        </Button>
+        <div className="flex gap-2">
+          <ExportButton data={exportData} fileName="assurances" title="Assurances" variant="outline" size="sm" />
+          <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white">
+            <Plus className="h-4 w-4 mr-2" /> Nouvelle assurance
+          </Button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -129,6 +157,22 @@ export default function InsurancesPage() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-2 border-b border-gray-100">
+              <p className="text-xs text-gray-500">{total} assurance(s)</p>
+              <div className="flex items-center gap-2">
+                <button onClick={() => setPage(p => Math.max(1, p-1))} disabled={page === 1}
+                  className="p-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="text-xs text-gray-700 font-medium">{page}/{totalPages}</span>
+                <button onClick={() => setPage(p => Math.min(totalPages, p+1))} disabled={page === totalPages}
+                  className="p-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

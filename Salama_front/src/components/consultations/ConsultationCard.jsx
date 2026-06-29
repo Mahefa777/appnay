@@ -16,6 +16,7 @@ import { Button } from '../ui/Button.jsx';
 import { Card, CardContent, CardHeader } from '../ui/Card.jsx';
 import { formatDate, formatTime, formatCurrency } from '../../lib/utils';
 import { getPaymentStatusLabel, getPaymentStatusColor, getTypeConsultationLabel } from '../../lib/statusUtils.js';
+import { useSettings } from '../../contexts/SettingsContext.jsx';
 
 export default function ConsultationCard({ 
   consultation, 
@@ -25,6 +26,7 @@ export default function ConsultationCard({
   canEdit = false, 
   canDelete = false 
 }) {
+  const { devise } = useSettings();
   // Obtenir le statut de la consultation
   const getStatutBadge = (statut) => {
     const badges = {
@@ -137,7 +139,7 @@ export default function ConsultationCard({
             <div className="flex items-center gap-1 text-sm text-gray-600">
               <DollarSign className="h-4 w-4" />
               <span className="font-medium">
-                {consultation.montant ? formatCurrency(consultation.montant) : 'Non défini'}
+                {consultation.montant ? formatCurrency(consultation.montant, devise) : 'Non défini'}
               </span>
             </div>
             

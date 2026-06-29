@@ -15,7 +15,7 @@ class TraitementPatient extends Model
     protected $fillable = [
         'patient_id', 'personnel_id', 'etablissement_id',
         'nom', 'prenom', 'age', 'sexe', 'adresse', 'profession', 'telephone',
-        'ta', 'temperature', 'spo2', 'fc',
+        'ta', 'temperature', 'spo2', 'fc', 'glycemie',
     ];
 
     protected $casts = [

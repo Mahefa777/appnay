@@ -59,6 +59,10 @@ class PharmacyController extends Controller
         try {
             $validated = $request->validate(Pharmacy::validationRules());
 
+            if (isset($validated['heures_ouverture']) && is_array($validated['heures_ouverture'])) {
+                $validated['heures_ouverture'] = json_encode($validated['heures_ouverture']);
+            }
+
             $pharmacy = Pharmacy::create($validated);
 
             // Charger les relations
@@ -118,6 +122,10 @@ class PharmacyController extends Controller
             $pharmacy = Pharmacy::findOrFail($id);
 
             $validated = $request->validate(Pharmacy::validationRulesUpdate());
+
+            if (isset($validated['heures_ouverture']) && is_array($validated['heures_ouverture'])) {
+                $validated['heures_ouverture'] = json_encode($validated['heures_ouverture']);
+            }
 
             $pharmacy->update($validated);
 

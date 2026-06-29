@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useDebounce } from '../hooks/useDebounce.js';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
 import { 
   Plus, 
@@ -53,6 +54,12 @@ export default function RegistrePfPage() {
   const [statistiques, setStatistiques] = useState(null);
   const [alertes, setAlertes] = useState(null);
   const [deleteConfirmModal, setDeleteConfirmModal] = useState({ isOpen: false, registre: null });
+  const debouncedSearch = useDebounce(searchTerm, 300);
+
+  // Reset page to 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [debouncedSearch, dateDebut, dateFin, rdvStatus]);
 
   // Charger les données
   const fetchRegistres = useCallback(async () => {
@@ -61,7 +68,7 @@ export default function RegistrePfPage() {
       const params = {
         page: currentPage,
         per_page: 15,
-        search: searchTerm,
+        search: debouncedSearch,
         date_debut: dateDebut,
         date_fin: dateFin,
         rdv_status: rdvStatus,
@@ -81,7 +88,7 @@ export default function RegistrePfPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, searchTerm, dateDebut, dateFin, rdvStatus]);
+  }, [currentPage, debouncedSearch, dateDebut, dateFin, rdvStatus]);
 
   // Charger les statistiques
   const fetchStatistiques = useCallback(async () => {

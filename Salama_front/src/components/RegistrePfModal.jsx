@@ -251,7 +251,11 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
       }
     } catch (error) {
       console.error('Submit error:', error);
-      setErrors({ general: 'Erreur de connexion au serveur' });
+      if (error.response?.status === 422) {
+        setErrors({ ...error.response.data.errors, general: 'Veuillez corriger les erreurs ci-dessous' });
+      } else {
+        setErrors({ general: 'Erreur de connexion au serveur' });
+      }
     } finally {
       setLoading(false);
     }
@@ -306,6 +310,7 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
                   className="mt-1"
                   disabled={loading}
                 />
+                {errors.age && <p className="text-red-500 text-sm mt-1">{errors.age}</p>}
               </div>
 
               <div>
@@ -321,23 +326,25 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
                   disabled={loading}
                   min={formData.date_registre}
                 />
+                {errors.rdv && <p className="text-red-500 text-sm mt-1">{errors.rdv}</p>}
               </div>
             </div>
 
             <div>
-              <Label htmlFor="add_tel_prof" className="text-sm font-medium text-gray-700">
-                ADD / Téléphone / Profession
-              </Label>
-              <Textarea
-                id="add_tel_prof"
-                value={formData.add_tel_prof}
-                onChange={(e) => handleInputChange('add_tel_prof', e.target.value)}
-                placeholder="Adresse / Téléphone / Profession"
-                rows={2}
-                className="mt-1"
-                disabled={loading}
-              />
-            </div>
+                <Label htmlFor="add_tel_prof" className="text-sm font-medium text-gray-700">
+                  ADD / Téléphone / Profession
+                </Label>
+                <Textarea
+                  id="add_tel_prof"
+                  value={formData.add_tel_prof}
+                  onChange={(e) => handleInputChange('add_tel_prof', e.target.value)}
+                  placeholder="Adresse / Téléphone / Profession"
+                  rows={2}
+                  className="mt-1"
+                  disabled={loading}
+                />
+                {errors.add_tel_prof && <p className="text-red-500 text-sm mt-1">{errors.add_tel_prof}</p>}
+              </div>
 
             <div className="relative">
               <Label htmlFor="agent_sante" className="text-sm font-medium text-gray-700">
@@ -387,6 +394,7 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
               <p className="text-xs text-gray-400 mt-1">
                 Saisissez le nom pour voir les suggestions. Séparez plusieurs agents par des virgules.
               </p>
+              {errors.agent_sante && <p className="text-red-500 text-sm mt-1">{errors.agent_sante}</p>}
             </div>
           </div>
 
@@ -398,33 +406,35 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
             </h3>
 
             <div>
-              <Label htmlFor="produit_ddr" className="text-sm font-medium text-gray-700">
-                Produit / DDR
-              </Label>
-              <Input
-                id="produit_ddr"
-                value={formData.produit_ddr}
-                onChange={(e) => handleInputChange('produit_ddr', e.target.value)}
-                placeholder="Ex: DDR 2, Triclo, cl dése..."
-                className="mt-1"
-                disabled={loading}
-              />
-            </div>
+                <Label htmlFor="produit_ddr" className="text-sm font-medium text-gray-700">
+                  Produit / DDR
+                </Label>
+                <Input
+                  id="produit_ddr"
+                  value={formData.produit_ddr}
+                  onChange={(e) => handleInputChange('produit_ddr', e.target.value)}
+                  placeholder="Ex: DDR 2, Triclo, cl dése..."
+                  className="mt-1"
+                  disabled={loading}
+                />
+                {errors.produit_ddr && <p className="text-red-500 text-sm mt-1">{errors.produit_ddr}</p>}
+              </div>
 
             <div>
-              <Label htmlFor="ddr_pourcent" className="text-sm font-medium text-gray-700">
-                DDR % (détail DDR + observations)
-              </Label>
-              <Textarea
-                id="ddr_pourcent"
-                value={formData.ddr_pourcent}
-                onChange={(e) => handleInputChange('ddr_pourcent', e.target.value)}
-                placeholder="Détails DDR et observations"
-                rows={3}
-                className="mt-1"
-                disabled={loading}
-              />
-            </div>
+                <Label htmlFor="ddr_pourcent" className="text-sm font-medium text-gray-700">
+                  DDR % (détail DDR + observations)
+                </Label>
+                <Textarea
+                  id="ddr_pourcent"
+                  value={formData.ddr_pourcent}
+                  onChange={(e) => handleInputChange('ddr_pourcent', e.target.value)}
+                  placeholder="Détails DDR et observations"
+                  rows={3}
+                  className="mt-1"
+                  disabled={loading}
+                />
+                {errors.ddr_pourcent && <p className="text-red-500 text-sm mt-1">{errors.ddr_pourcent}</p>}
+              </div>
           </div>
 
           {/* Aperçu */}

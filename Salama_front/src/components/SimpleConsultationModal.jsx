@@ -23,6 +23,7 @@ import { Badge } from './ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { apiService } from '../services/apiService.js';
 import { toast } from 'sonner';
@@ -100,6 +101,7 @@ const buildInitialFormData = (userId, userName) => ({
 export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, editingConsultation, prefillPatient }) {
   const { personnel } = usePersonnel();
   const { etablissement } = useEtablissement();
+  const { devise } = useSettings();
   const etablissementId = (etablissement && etablissement.id) || (localStorage.getItem('etablissement_data') ? JSON.parse(localStorage.getItem('etablissement_data')).id : null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -882,7 +884,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                       <div className="flex items-center justify-between">
                         <span className="text-gray-600">Montant total:</span>
                         <span className="text-lg font-bold text-gray-900">
-                          {Number(formData.montant || 0).toLocaleString() + ' Ar'}
+                          {Number(formData.montant || 0).toLocaleString() + ' ' + devise}
                         </span>
                       </div>
                       <div className="flex items-center justify-between mt-2">

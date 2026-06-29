@@ -23,10 +23,14 @@ class AuthService {
 
   // Configuration des intercepteurs pour les requêtes et réponses
   setupInterceptors() {
-    // Intercepteur de requête : ajouter le token JWT + établissement
+    // Intercepteur de requête : ajouter le token personnel ou JWT + établissement
     apiClient.interceptors.request.use(
       (config) => {
-        const token = this.getToken();
+        // Priorité au personnel_token (utilisé par le middleware 'personnel' du backend)
+        let token = localStorage.getItem('personnel_token');
+        if (!token) {
+          token = this.getToken();
+        }
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
@@ -52,9 +56,14 @@ class AuthService {
       (response) => response,
       (error) => {
         if (error.response?.status === 401) {
-          // Token expiré ou invalide
-          this.logout();
-          window.location.href = '/login';
+          // Éviter la boucle de redirection si déjà sur /login
+          if (window.location.pathname !== '/login') {
+            this.clearAuth();
+            // Nettoyer aussi le token personnel (middleware 'personnel' du backend)
+            localStorage.removeItem('personnel_token');
+            localStorage.removeItem('personnel_data');
+            window.location.href = '/login';
+          }
         }
         return Promise.reject(error);
       }
@@ -99,9 +108,11 @@ class AuthService {
         await apiClient.post('/auth/logout');
       }
     } catch (error) {
-      console.error('Erreur lors de la déconnexion:', error);
+      // Silencieux : le token peut déjà être invalide
     } finally {
       this.clearAuth();
+      localStorage.removeItem('personnel_token');
+      localStorage.removeItem('personnel_data');
     }
   }
 

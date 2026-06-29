@@ -20,7 +20,7 @@ class AdminTransactionController extends Controller
         $perPage = $request->get('per_page', 20);
 
         $invoices = Invoice::with(['patient', 'payments'])
-            ->when($type && $type !== 'payment', function ($q) use ($status) {
+            ->when($type && $type === 'invoice', function ($q) use ($status) {
                 if ($status) $q->where('status', $status);
             })
             ->when($dateFrom, fn($q) => $q->whereDate('invoice_date', '>=', $dateFrom))
@@ -46,7 +46,7 @@ class AdminTransactionController extends Controller
             ]);
 
         $payments = Payment::with(['invoice', 'invoice.patient', 'patient'])
-            ->when($type && $type !== 'invoice', function ($q) use ($status) {
+            ->when($type && $type === 'payment', function ($q) use ($status) {
                 if ($status) $q->where('status', $status);
             })
             ->when($dateFrom, fn($q) => $q->whereDate('payment_date', '>=', $dateFrom))
@@ -74,7 +74,7 @@ class AdminTransactionController extends Controller
 
         $consultations = Consultation::with(['patient'])
             ->whereNotNull('montant')
-            ->when($type && $type !== 'invoice' && $type !== 'payment', function ($q) use ($status) {
+            ->when($type && $type === 'consultation', function ($q) use ($status) {
                 if ($status) $q->where('statut_paiement', $status);
             })
             ->when($dateFrom, fn($q) => $q->whereDate('created_at', '>=', $dateFrom))
@@ -99,6 +99,7 @@ class AdminTransactionController extends Controller
             ]);
 
         $transactions = collect(array_merge($invoices->toArray(), $payments->toArray(), $consultations->toArray()))
+            ->when($type, fn($col) => $col->where('type', $type))
             ->sortByDesc('date')
             ->values();
 
@@ -119,11 +120,24 @@ class AdminTransactionController extends Controller
         ]);
     }
 
-    public function stats()
+    public function stats(Request $request)
     {
-        $invoices = Invoice::all();
-        $payments = Payment::where('status', 'completed')->get();
-        $consultations = Consultation::whereNotNull('montant')->get();
+        $period = $request->get('period', 'all');
+        $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+
+        $invoicesQuery = Invoice::query();
+        $paymentsQuery = Payment::where('status', 'completed');
+        $consultationsQuery = Consultation::whereNotNull('montant');
+
+        if ($dateFrom) {
+            $invoicesQuery->whereDate('created_at', '>=', $dateFrom);
+            $paymentsQuery->whereDate('created_at', '>=', $dateFrom);
+            $consultationsQuery->whereDate('created_at', '>=', $dateFrom);
+        }
+
+        $invoices = $invoicesQuery->get();
+        $payments = $paymentsQuery->get();
+        $consultations = $consultationsQuery->get();
 
         $total_consultation_revenue = $consultations->where('statut_paiement', 'paye')->sum('montant');
         $total_invoice_revenue = $payments->sum('amount');
@@ -160,19 +174,26 @@ class AdminTransactionController extends Controller
         ]);
     }
 
-    public function invoiceStats()
+    public function invoiceStats(Request $request)
     {
-        $invoices = Invoice::with(['patient', 'payments'])->get();
+        $period = $request->get('period', 'all');
+        $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
 
-        $monthly = Invoice::selectRaw('
+        $invoicesQuery = Invoice::with(['patient', 'payments']);
+        $monthlyQuery = Invoice::selectRaw('
                 DATE_FORMAT(invoice_date, "%Y-%m") as mois,
                 COUNT(*) as total,
                 SUM(total_amount) as montant_total,
                 SUM(paid_amount) as montant_paye
-            ')
-            ->groupBy('mois')
-            ->orderBy('mois')
-            ->get();
+            ');
+
+        if ($dateFrom) {
+            $invoicesQuery->whereDate('invoice_date', '>=', $dateFrom);
+            $monthlyQuery->whereDate('invoice_date', '>=', $dateFrom);
+        }
+
+        $invoices = $invoicesQuery->get();
+        $monthly = $monthlyQuery->groupBy('mois')->orderBy('mois')->get();
 
         $aging = [
             '1_30' => Invoice::where('status', 'sent')->where('due_date', '>=', Carbon::now()->subDays(30))->sum('remaining_amount'),
@@ -201,9 +222,25 @@ class AdminTransactionController extends Controller
         ]);
     }
 
-    public function paymentStats()
+    public function paymentStats(Request $request)
     {
-        $payments = Payment::with(['invoice', 'patient'])->get();
+        $period = $request->get('period', 'all');
+        $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+
+        $paymentsQuery = Payment::with(['invoice', 'patient']);
+        $monthlyQuery = Payment::selectRaw('
+                DATE_FORMAT(payment_date, "%Y-%m") as mois,
+                COUNT(*) as total,
+                SUM(amount) as montant
+            ')
+            ->where('status', 'completed');
+
+        if ($dateFrom) {
+            $paymentsQuery->whereDate('payment_date', '>=', $dateFrom);
+            $monthlyQuery->whereDate('payment_date', '>=', $dateFrom);
+        }
+
+        $payments = $paymentsQuery->get();
         $completed = $payments->where('status', 'completed');
 
         $byMethod = $completed->groupBy('payment_method')->map(fn($items, $method) => [
@@ -212,15 +249,7 @@ class AdminTransactionController extends Controller
             'total' => round($items->sum('amount'), 2),
         ])->values();
 
-        $monthly = Payment::selectRaw('
-                DATE_FORMAT(payment_date, "%Y-%m") as mois,
-                COUNT(*) as total,
-                SUM(amount) as montant
-            ')
-            ->where('status', 'completed')
-            ->groupBy('mois')
-            ->orderBy('mois')
-            ->get();
+        $monthly = $monthlyQuery->groupBy('mois')->orderBy('mois')->get();
 
         return response()->json([
             'success' => true,
@@ -269,33 +298,38 @@ class AdminTransactionController extends Controller
         ]);
     }
 
-    public function combinedStats()
+    public function combinedStats(Request $request)
     {
-        $consultationRevenue = Consultation::selectRaw('
+        $period = $request->get('period', 'all');
+        $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+
+        $consultationQuery = Consultation::selectRaw('
                 DATE_FORMAT(created_at, "%Y-%m") as mois,
                 SUM(CASE WHEN statut_paiement = "paye" THEN montant ELSE 0 END) as paye,
                 SUM(CASE WHEN statut_paiement = "impaye" THEN montant ELSE 0 END) as impaye,
                 SUM(montant) as total
             ')
-            ->whereNotNull('montant')
-            ->groupBy('mois')
-            ->orderBy('mois')
-            ->get();
+            ->whereNotNull('montant');
 
-        $invoiceRevenue = Invoice::selectRaw('
+        $invoiceQuery = Invoice::selectRaw('
                 DATE_FORMAT(invoice_date, "%Y-%m") as mois,
                 COUNT(*) as factures,
                 SUM(total_amount) as montant_facture,
                 SUM(paid_amount) as montant_encaisse
-            ')
-            ->groupBy('mois')
-            ->orderBy('mois')
-            ->get();
+            ');
 
-        $paymentMethodStats = Payment::where('status', 'completed')
-            ->selectRaw('payment_method, COUNT(*) as count, SUM(amount) as total')
-            ->groupBy('payment_method')
-            ->get();
+        $paymentMethodQuery = Payment::where('status', 'completed')
+            ->selectRaw('payment_method, COUNT(*) as count, SUM(amount) as total');
+
+        if ($dateFrom) {
+            $consultationQuery->where('created_at', '>=', $dateFrom);
+            $invoiceQuery->whereDate('invoice_date', '>=', $dateFrom);
+            $paymentMethodQuery->whereDate('payment_date', '>=', $dateFrom);
+        }
+
+        $consultationRevenue = $consultationQuery->groupBy('mois')->orderBy('mois')->get();
+        $invoiceRevenue = $invoiceQuery->groupBy('mois')->orderBy('mois')->get();
+        $paymentMethodStats = $paymentMethodQuery->groupBy('payment_method')->get();
 
         return response()->json([
             'success' => true,

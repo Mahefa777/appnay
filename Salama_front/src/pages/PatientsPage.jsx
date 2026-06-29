@@ -58,6 +58,23 @@ import { ExportButton } from '../components/ExportButton.jsx';
 import { toast } from 'sonner';
 import api, { apiService } from '../services/api.js';
 
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
+  const pages = [];
+  if (current <= 4) {
+    for (let i = 1; i <= 5; i++) pages.push(i);
+    pages.push('...', total);
+  } else if (current >= total - 3) {
+    pages.push(1, '...');
+    for (let i = total - 4; i <= total; i++) pages.push(i);
+  } else {
+    pages.push(1, '...');
+    for (let i = current - 1; i <= current + 1; i++) pages.push(i);
+    pages.push('...', total);
+  }
+  return pages;
+}
+
 export default function PatientsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -307,6 +324,7 @@ export default function PatientsPage() {
   const endIndex = startIndex + itemsPerPage;
   const currentPatients = sortedPatients.slice(startIndex, endIndex);
 
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
@@ -367,13 +385,18 @@ export default function PatientsPage() {
       setEditingPatient(null);
     } catch (err) {
       console.error('Erreur lors de la sauvegarde du patient:', err);
-      toast.error('Erreur lors de la sauvegarde du patient');
+      if (err.response?.status === 422) {
+        setFieldErrors(err.response.data.errors || {});
+      } else {
+        toast.error('Erreur lors de la sauvegarde du patient');
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
   const resetForm = () => {
+    setFieldErrors({});
     setFormData({
       medicalRecordNumber: '',
       name: '',
@@ -435,6 +458,7 @@ export default function PatientsPage() {
   }, [formData.primaryDoctorNames]);
 
   const handleEdit = (patient) => {
+    setFieldErrors({});
     const existing = patient.primaryDoctor || '';
     const names = existing ? existing.split(',').map(s => s.trim()).filter(Boolean) : [];
     setFormData({
@@ -635,6 +659,7 @@ export default function PatientsPage() {
                           onChange={(e) => setFormData({...formData, medicalRecordNumber: e.target.value})}
                           placeholder="Auto-généré si vide"
                         />
+                        {fieldErrors?.numero_dossier && <p className="text-red-500 text-sm">{fieldErrors.numero_dossier}</p>}
                       </div>
                       <div>
                         <Label htmlFor="name">Nom complet *</Label>
@@ -644,6 +669,7 @@ export default function PatientsPage() {
                           onChange={(e) => setFormData({...formData, name: e.target.value})}
                           placeholder="Nom et prénom"
                         />
+                        {(fieldErrors?.nom || fieldErrors?.prenom) && <p className="text-red-500 text-sm">{fieldErrors.nom || fieldErrors.prenom}</p>}
                       </div>
                     </div>
 
@@ -656,6 +682,7 @@ export default function PatientsPage() {
                           onChange={(e) => setFormData({...formData, phone: e.target.value})}
                           placeholder="+261 34 00 000 00"
                         />
+                        {fieldErrors?.phone && <p className="text-red-500 text-sm">{fieldErrors.phone}</p>}
                       </div>
                       <div>
                         <Label htmlFor="email">Email</Label>
@@ -666,6 +693,7 @@ export default function PatientsPage() {
                           onChange={(e) => setFormData({...formData, email: e.target.value})}
                           placeholder="email@example.com"
                         />
+                        {fieldErrors?.email && <p className="text-red-500 text-sm">{fieldErrors.email}</p>}
                       </div>
                       <div>
                         <Label htmlFor="dateOfBirth">Date de naissance</Label>
@@ -675,6 +703,7 @@ export default function PatientsPage() {
                           value={formData.dateOfBirth}
                           onChange={(e) => setFormData({...formData, dateOfBirth: e.target.value})}
                         />
+                        {fieldErrors?.date_of_birth && <p className="text-red-500 text-sm">{fieldErrors.date_of_birth}</p>}
                       </div>
                     </div>
 
@@ -690,6 +719,7 @@ export default function PatientsPage() {
                           <option value="M">Masculin</option>
                           <option value="F">Féminin</option>
                         </select>
+                        {(fieldErrors?.sexe || fieldErrors?.gender) && <p className="text-red-500 text-sm">{fieldErrors.sexe || fieldErrors.gender}</p>}
                       </div>
                       <div>
                         <Label htmlFor="profession">Profession</Label>
@@ -699,6 +729,7 @@ export default function PatientsPage() {
                           onChange={(e) => setFormData({...formData, profession: e.target.value})}
                           placeholder="Métier du patient"
                         />
+                        {fieldErrors?.profession && <p className="text-red-500 text-sm">{fieldErrors.profession}</p>}
                       </div>
                       <div>
                         <Label htmlFor="bloodType">Groupe sanguin</Label>
@@ -718,17 +749,19 @@ export default function PatientsPage() {
                           <option value="O+">O+</option>
                           <option value="O-">O-</option>
                         </select>
+                        {fieldErrors?.blood_type && <p className="text-red-500 text-sm">{fieldErrors.blood_type}</p>}
                       </div>
                     </div>
 
                     <div>
-                      <Label htmlFor="address">Adresse</Label>
-                      <Input
-                        id="address"
-                        value={formData.address}
-                        onChange={(e) => setFormData({...formData, address: e.target.value})}
-                        placeholder="Adresse complète"
-                      />
+                        <Label htmlFor="address">Adresse</Label>
+                        <Input
+                          id="address"
+                          value={formData.address}
+                          onChange={(e) => setFormData({...formData, address: e.target.value})}
+                          placeholder="Adresse complète"
+                        />
+                        {fieldErrors?.address && <p className="text-red-500 text-sm">{fieldErrors.address}</p>}
                     </div>
                   </TabsContent>
 
@@ -744,6 +777,7 @@ export default function PatientsPage() {
                             onChange={(e) => setFormData({...formData, tension: e.target.value})}
                             placeholder="ex: 120/80"
                           />
+                          {fieldErrors?.tension && <p className="text-red-500 text-sm">{fieldErrors.tension}</p>}
                         </div>
                         <div>
                           <Label htmlFor="temperature">Température (°C)</Label>
@@ -755,6 +789,7 @@ export default function PatientsPage() {
                             onChange={(e) => setFormData({...formData, temperature: e.target.value})}
                             placeholder="36.5"
                           />
+                          {fieldErrors?.temperature && <p className="text-red-500 text-sm">{fieldErrors.temperature}</p>}
                         </div>
                         <div>
                           <Label htmlFor="spo2">SpO₂ (%)</Label>
@@ -767,6 +802,7 @@ export default function PatientsPage() {
                             onChange={(e) => setFormData({...formData, spo2: e.target.value})}
                             placeholder="98"
                           />
+                          {fieldErrors?.spo2 && <p className="text-red-500 text-sm">{fieldErrors.spo2}</p>}
                         </div>
                         <div>
                           <Label htmlFor="fc">FC (bpm)</Label>
@@ -779,6 +815,7 @@ export default function PatientsPage() {
                             onChange={(e) => setFormData({...formData, fc: e.target.value})}
                             placeholder="72"
                           />
+                          {fieldErrors?.fc && <p className="text-red-500 text-sm">{fieldErrors.fc}</p>}
                         </div>
                         <div>
                           <Label htmlFor="glycemie">Glycémie (mg/dL)</Label>
@@ -791,6 +828,7 @@ export default function PatientsPage() {
                             onChange={(e) => setFormData({...formData, glycemie: e.target.value})}
                             placeholder="100"
                           />
+                          {fieldErrors?.glycemie && <p className="text-red-500 text-sm">{fieldErrors.glycemie}</p>}
                         </div>
                         <div>
                           <Label htmlFor="poids">Poids (kg)</Label>
@@ -804,6 +842,7 @@ export default function PatientsPage() {
                             onChange={(e) => setFormData({...formData, poids: e.target.value})}
                             placeholder="70.5"
                           />
+                          {fieldErrors?.poids && <p className="text-red-500 text-sm">{fieldErrors.poids}</p>}
                         </div>
                         <div>
                           <Label htmlFor="taille">Taille (cm)</Label>
@@ -817,32 +856,35 @@ export default function PatientsPage() {
                             onChange={(e) => setFormData({...formData, taille: e.target.value})}
                             placeholder="175"
                           />
+                          {fieldErrors?.taille && <p className="text-red-500 text-sm">{fieldErrors.taille}</p>}
                         </div>
                       </div>
                     </div>
 
                     <div>
-                      <Label htmlFor="allergies">Allergies</Label>
-                      <textarea
-                        id="allergies"
-                        className="w-full p-2 border rounded-lg text-sm"
-                        rows="3"
-                        value={formData.allergies}
-                        onChange={(e) => setFormData({...formData, allergies: e.target.value})}
-                        placeholder="Lister les allergies connues (séparer par des virgules)"
-                      />
+                        <Label htmlFor="allergies">Allergies</Label>
+                        <textarea
+                          id="allergies"
+                          className="w-full p-2 border rounded-lg text-sm"
+                          rows="3"
+                          value={formData.allergies}
+                          onChange={(e) => setFormData({...formData, allergies: e.target.value})}
+                          placeholder="Lister les allergies connues (séparer par des virgules)"
+                        />
+                        {fieldErrors?.allergies && <p className="text-red-500 text-sm">{fieldErrors.allergies}</p>}
                     </div>
 
                     <div>
-                      <Label htmlFor="medicalHistory">Antécédents médicaux</Label>
-                      <textarea
-                        id="medicalHistory"
-                        className="w-full p-2 border rounded-lg text-sm"
-                        rows="4"
-                        value={formData.medicalHistory}
-                        onChange={(e) => setFormData({...formData, medicalHistory: e.target.value})}
-                        placeholder="Antécédents médicaux importants, maladies chroniques, chirurgies..."
-                      />
+                        <Label htmlFor="medicalHistory">Antécédents médicaux</Label>
+                        <textarea
+                          id="medicalHistory"
+                          className="w-full p-2 border rounded-lg text-sm"
+                          rows="4"
+                          value={formData.medicalHistory}
+                          onChange={(e) => setFormData({...formData, medicalHistory: e.target.value})}
+                          placeholder="Antécédents médicaux importants, maladies chroniques, chirurgies..."
+                        />
+                        {fieldErrors?.medical_history && <p className="text-red-500 text-sm">{fieldErrors.medical_history}</p>}
                     </div>
 
                     <div>
@@ -915,13 +957,14 @@ export default function PatientsPage() {
 
                   <TabsContent value="contact" className="space-y-4">
                     <div>
-                      <Label htmlFor="emergencyContact">Contact d'urgence (nom et téléphone)</Label>
-                      <Input
-                        id="emergencyContact"
-                        value={formData.emergencyContact}
-                        onChange={(e) => setFormData({...formData, emergencyContact: e.target.value})}
-                        placeholder="Nom et téléphone du contact"
-                      />
+                        <Label htmlFor="emergencyContact">Contact d'urgence (nom et téléphone)</Label>
+                        <Input
+                          id="emergencyContact"
+                          value={formData.emergencyContact}
+                          onChange={(e) => setFormData({...formData, emergencyContact: e.target.value})}
+                          placeholder="Nom et téléphone du contact"
+                        />
+                        {fieldErrors?.emergency_contact && <p className="text-red-500 text-sm">{fieldErrors.emergency_contact}</p>}
                     </div>
                   </TabsContent>
                 </Tabs>
@@ -1383,16 +1426,18 @@ export default function PatientsPage() {
               Précédent
             </Button>
             <div className="flex items-center gap-1">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                <Button
-                  key={page}
-                  variant={currentPage === page ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setCurrentPage(page)}
-                  className="w-8 h-8 p-0"
-                >
-                  {page}
-                </Button>
+              {getPageNumbers(currentPage, totalPages).map((pageNum, idx) => (
+                pageNum === '...'
+                  ? <span key={`ellipsis-${idx}`} className="px-2 text-gray-400">...</span>
+                  : <Button
+                      key={pageNum}
+                      variant={currentPage === pageNum ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setCurrentPage(pageNum)}
+                      className="w-8 h-8 p-0"
+                    >
+                      {pageNum}
+                    </Button>
               ))}
             </div>
             <Button
@@ -1517,7 +1562,33 @@ export default function PatientsPage() {
                     <Edit className="mr-2 h-4 w-4" />
                     Modifier
                   </Button>
-                  <Button className="bg-teal-600 hover:bg-teal-700">
+                  <Button className="bg-teal-600 hover:bg-teal-700" onClick={() => {
+                    const patientForTransfer = {
+                      nom: selectedPatient.nom || '',
+                      prenom: selectedPatient.prenom || selectedPatient.name || '',
+                      age: selectedPatient.age || null,
+                      adresse: selectedPatient.address || '',
+                      profession: selectedPatient.profession || '',
+                      telephone: selectedPatient.phone || '',
+                      name: selectedPatient.name || '',
+                      dateOfBirth: selectedPatient.dateOfBirth || '',
+                      sexe: selectedPatient.sexe || selectedPatient.gender || '',
+                      gender: selectedPatient.gender || selectedPatient.sexe || '',
+                    };
+                    const signesVitaux = {
+                      ta: selectedPatient.tension || '',
+                      tension: selectedPatient.tension || '',
+                      temperature: selectedPatient.temperature || '',
+                      spo2: selectedPatient.spo2 || '',
+                      fc: selectedPatient.fc || '',
+                      glycemie: selectedPatient.glycemie || '',
+                      poids: selectedPatient.poids || '',
+                      taille: selectedPatient.taille || '',
+                    };
+                    setTransfer('consultation', patientForTransfer, signesVitaux, null);
+                    setIsMedicalRecordOpen(false);
+                    navigate('/consultations');
+                  }}>
                     <Stethoscope className="mr-2 h-4 w-4" />
                     Nouvelle consultation
                   </Button>

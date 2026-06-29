@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { ExportButton } from '../components/ExportButton.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import { Plus, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -23,10 +24,15 @@ const initialForm = {
 };
 
 export default function PaymentsPage() {
+  const { devise } = useSettings();
   const [payments, setPayments] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(initialForm);
   const [submitting, setSubmitting] = useState(false);
@@ -35,12 +41,28 @@ export default function PaymentsPage() {
   const fetchPayments = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiService.getPayments({ page });
+      const params = { page };
+      if (search) params.search = search;
+      if (statusFilter) params.status = statusFilter;
+      const res = await apiService.getPayments(params);
       if (res.success) {
-        setPayments(Array.isArray(res.data) ? res.data : res.data?.data || []);
+        const data = Array.isArray(res.data) ? res.data : res.data?.data || [];
+        setPayments(data);
+        const pagination = res.data?.pagination || res.pagination || {};
+        if (pagination.last_page) setTotalPages(pagination.last_page);
+        if (pagination.total) setTotal(pagination.total);
+        if (!res.data?.pagination && !res.pagination && Array.isArray(res.data?.data)) {
+          setTotalPages(res.data.last_page || 1);
+          setTotal(res.data.total || data.length);
+        }
       }
     } catch {} finally { setLoading(false); }
-  }, [page]);
+  }, [page, search, statusFilter]);
+
+  // Debounce search: reset to page 1 when search/filters change
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter]);
 
   const fetchInvoices = useCallback(async () => {
     try {
@@ -103,7 +125,7 @@ export default function PaymentsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Paiements</h1>
-          <p className="text-sm text-gray-500 mt-1">Gestion des paiements — {payments.length} paiement(s)</p>
+          <p className="text-sm text-gray-500 mt-1">Gestion des paiements — {total} paiement(s)</p>
         </div>
         <div className="flex gap-2">
           <ExportButton data={exportData} fileName="paiements" title="Paiements" variant="outline" size="sm" />
@@ -114,6 +136,19 @@ export default function PaymentsPage() {
       </div>
 
       <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Input placeholder="Rechercher patient/réf..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+            </div>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="">Tous les statuts</option>
+              {Object.entries(STATUS_LABELS).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
+            </select>
+          </div>
+        </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -140,7 +175,7 @@ export default function PaymentsPage() {
                     <tr key={p.id} className="border-b border-gray-100 hover:bg-gray-50">
                       <td className="px-4 py-3 font-medium text-gray-900">{p.transaction_reference || `PAY-${String(p.id).padStart(5, '0')}`}</td>
                       <td className="px-4 py-3 text-gray-700">{p.patient?.nom_complet || p.invoice?.patient?.nom_complet || 'N/A'}</td>
-                      <td className="px-4 py-3 text-right font-medium">{p.amount?.toLocaleString('fr-FR')} FCFA</td>
+                      <td className="px-4 py-3 text-right font-medium">{p.amount?.toLocaleString('fr-FR')} {devise}</td>
                       <td className="px-4 py-3">{METHOD_LABELS[p.payment_method] || p.payment_method}</td>
                       <td className="px-4 py-3"><Badge variant={STATUS_VARIANTS[p.status] || 'default'}>{STATUS_LABELS[p.status] || p.status}</Badge></td>
                       <td className="px-4 py-3 text-gray-500 text-xs">{p.payment_date ? new Date(p.payment_date).toLocaleDateString('fr-FR') : '—'}</td>
@@ -158,6 +193,23 @@ export default function PaymentsPage() {
         </CardContent>
       </Card>
 
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-gray-500">Affichage de {((page-1)*20)+1} à {Math.min(page*20, total)} sur {total} paiements</p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setPage(p => Math.max(1, p-1))} disabled={page === 1}
+              className="p-2 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="text-sm text-gray-700 font-medium">Page {page} sur {totalPages}</span>
+            <button onClick={() => setPage(p => Math.min(totalPages, p+1))} disabled={page === totalPages}
+              className="p-2 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Nouveau paiement" size="lg">
         <form onSubmit={handleSubmit}>
           <ModalBody>
@@ -168,7 +220,7 @@ export default function PaymentsPage() {
                   className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                   <option value="">Sélectionner une facture</option>
                   {invoices.map((inv) => (
-                    <option key={inv.id} value={inv.id}>{inv.invoice_number} — {inv.patient?.nom_complet || 'N/A'} ({inv.total_amount?.toLocaleString('fr-FR')} FCFA)</option>
+                    <option key={inv.id} value={inv.id}>{inv.invoice_number} — {inv.patient?.nom_complet || 'N/A'} ({inv.total_amount?.toLocaleString('fr-FR')} {devise})</option>
                   ))}
                 </select>
               </div>
@@ -223,7 +275,7 @@ export default function PaymentsPage() {
       <ConfirmModal isOpen={!!confirmDelete} onClose={() => setConfirmDelete(null)}
         onConfirm={() => handleDelete(confirmDelete.id)}
         title="Supprimer le paiement"
-        message={`Supprimer le paiement de ${confirmDelete?.amount?.toLocaleString('fr-FR')} FCFA ? Cette action est réversible.`}
+        message={`Supprimer le paiement de ${confirmDelete?.amount?.toLocaleString('fr-FR')} ${devise} ? Cette action est réversible.`}
         confirmText="Supprimer"
       />
     </div>

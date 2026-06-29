@@ -6,20 +6,21 @@ use App\Models\Personnel;
 use App\Models\Etablissement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class PersonnelAuthController extends Controller
 {
     public function register(Request $request)
     {
-        try {
-            $request->validate([
-                'etablissement_id' => 'required|exists:etablissements,id',
-                'nom'              => 'required|string|max:100',
-                'prenom'           => 'required|string|max:100',
-                'poste'            => 'required|in:admin,gerant,medecin,docteur,infirmiere,pharmacien',
-                'password'         => 'required|string|min:6|confirmed',
-            ]);
+        $request->validate([
+            'etablissement_id' => 'required|exists:etablissements,id',
+            'nom'              => 'required|string|max:100',
+            'prenom'           => 'required|string|max:100',
+            'poste'            => 'required|in:admin,gerant,medecin,docteur,infirmiere,pharmacien',
+            'password'         => 'required|string|min:6|confirmed',
+        ]);
 
+        try {
             $etablissement = Etablissement::where('id', $request->etablissement_id)
                 ->where('is_active', true)->first();
 
@@ -59,12 +60,13 @@ class PersonnelAuthController extends Controller
 
     public function login(Request $request)
     {
+        $request->validate([
+            'etablissement_id' => 'required|integer',
+            'nom_complet'      => 'required|string',
+            'password'         => 'required|string',
+        ]);
+
         try {
-            $request->validate([
-                'etablissement_id' => 'required|integer',
-                'nom_complet'      => 'required|string',
-                'password'         => 'required|string',
-            ]);
 
             $parts  = explode(' ', trim($request->nom_complet), 2);
             $prenom = $parts[0] ?? '';
@@ -95,6 +97,8 @@ class PersonnelAuthController extends Controller
             }
 
             $token = bin2hex(random_bytes(40));
+            $personnel->api_token = $token;
+            $personnel->save();
 
             return response()->json([
                 'success'   => true,
@@ -108,6 +112,12 @@ class PersonnelAuthController extends Controller
                 'message' => 'Connexion réussie'
             ]);
 
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Données invalides',
+                'errors'  => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -118,6 +128,19 @@ class PersonnelAuthController extends Controller
 
     public function logout(Request $request)
     {
+        $token = $request->bearerToken();
+        if (!$token) {
+            return response()->json(['success' => false, 'message' => 'Token manquant'], 401);
+        }
+
+        $personnel = Personnel::where('api_token', $token)->first();
+        if (!$personnel) {
+            return response()->json(['success' => false, 'message' => 'Token invalide'], 401);
+        }
+
+        $personnel->api_token = null;
+        $personnel->save();
+
         return response()->json(['success' => true, 'message' => 'Déconnecté']);
     }
 

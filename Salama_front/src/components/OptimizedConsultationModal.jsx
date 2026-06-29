@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Label } from './ui/Label.jsx';
 import { Badge } from './ui/Badge.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { getSexeLabel } from '../lib/statusUtils.js';
@@ -146,6 +147,7 @@ const PatientSearchInput = ({ onPatientSelect, loading }) => {
 
 export default function OptimizedConsultationModal({ isOpen, onClose, onSuccess, editingConsultation }) {
   const { user } = useAuth();
+  const { devise } = useSettings();
   const [loading, setLoading] = useState(false);
   const [activeOnglet, setActiveOnglet] = useState('patient');
   const [formData, setFormData] = useState({
@@ -290,8 +292,8 @@ export default function OptimizedConsultationModal({ isOpen, onClose, onSuccess,
 
   // Optimisation: Calcul du montant total avec useMemo
   const montantTotal = useMemo(() => {
-    return formData.montant ? Number(formData.montant).toLocaleString() + ' Ar' : '0 Ar';
-  }, [formData.montant]);
+    return (formData.montant ? Number(formData.montant).toLocaleString() : '0') + ' ' + devise;
+  }, [formData.montant, devise]);
 
   if (!isOpen) return null;
 

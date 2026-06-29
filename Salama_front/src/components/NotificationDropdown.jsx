@@ -44,9 +44,14 @@ export default function NotificationDropdown() {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 60000);
+    const interval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(interval);
   }, []);
+
+  // Re-fetch when dropdown opens
+  useEffect(() => {
+    if (open) fetchNotifications();
+  }, [open]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -65,13 +70,20 @@ export default function NotificationDropdown() {
 
   const unreadCount = data.critiques + data.hautes;
 
+  const hasCritique = data.critiques > 0;
+
   return (
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setOpen(!open)}
-        className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors"
+        className={`relative p-2 rounded-lg transition-colors ${hasCritique ? 'bg-red-50 hover:bg-red-100 animate-pulse' : 'hover:bg-gray-100'}`}
+        title={`${unreadCount} notification${unreadCount > 1 ? 's' : ''} non lue${unreadCount > 1 ? 's' : ''}`}
       >
-        <Bell className="h-5 w-5 text-gray-500" />
+        {loading && data.items.length === 0 ? (
+          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-teal-600" />
+        ) : (
+          <Bell className={`h-5 w-5 ${hasCritique ? 'text-red-500' : 'text-gray-500'}`} />
+        )}
         {unreadCount > 0 && (
           <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center h-4 min-w-[16px] px-1 text-[10px] font-bold text-white bg-red-500 rounded-full">
             {unreadCount > 99 ? '99+' : unreadCount}

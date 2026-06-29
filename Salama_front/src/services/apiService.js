@@ -610,7 +610,7 @@ class ApiService {
   async getRecentConsultations(limit = 5) {
     try {
       const response = await apiClient.get('/consultations', { 
-        params: { limit, sort: 'created_at', order: 'desc' } 
+        params: { limit, sort_by: 'created_at', sort_order: 'desc' } 
       });
       const data = response.data;
       if (data.success && data.data) {
@@ -1194,9 +1194,9 @@ class ApiService {
     }
   }
 
-  async getAdminTransactionStats() {
+  async getAdminTransactionStats(params = {}) {
     try {
-      const response = await apiClient.get('/admin/transactions/stats');
+      const response = await apiClient.get('/admin/transactions/stats', { params });
       const payload = response.data;
       return {
         success: payload.success !== false,
@@ -1208,9 +1208,9 @@ class ApiService {
     }
   }
 
-  async getAdminInvoiceStats() {
+  async getAdminInvoiceStats(params = {}) {
     try {
-      const response = await apiClient.get('/admin/transactions/invoice-stats');
+      const response = await apiClient.get('/admin/transactions/invoice-stats', { params });
       const payload = response.data;
       return {
         success: payload.success !== false,
@@ -1222,9 +1222,9 @@ class ApiService {
     }
   }
 
-  async getAdminPaymentStats() {
+  async getAdminPaymentStats(params = {}) {
     try {
-      const response = await apiClient.get('/admin/transactions/payment-stats');
+      const response = await apiClient.get('/admin/transactions/payment-stats', { params });
       const payload = response.data;
       return {
         success: payload.success !== false,
@@ -1236,9 +1236,9 @@ class ApiService {
     }
   }
 
-  async getAdminCombinedStats() {
+  async getAdminCombinedStats(params = {}) {
     try {
-      const response = await apiClient.get('/admin/transactions/combined-stats');
+      const response = await apiClient.get('/admin/transactions/combined-stats', { params });
       const payload = response.data;
       return {
         success: payload.success !== false,

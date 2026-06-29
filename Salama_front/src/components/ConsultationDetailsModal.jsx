@@ -1,8 +1,10 @@
 import React from 'react';
 import { X, Calendar, Clock, User, FileText, Heart, Activity, DollarSign, Stethoscope, AlertCircle } from 'lucide-react';
 import { getTypeConsultationLabel, getPaymentStatusLabel, getSexeLabel } from '../lib/statusUtils.js';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 
 const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
+  const { devise } = useSettings();
   if (!isOpen || !consultation) return null;
 
   
@@ -26,10 +28,10 @@ const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
 
   const formatCurrency = (amount) => {
     if (!amount) return 'Non spécifié';
-    return new Intl.NumberFormat('fr-MG', {
-      style: 'currency',
-      currency: 'MGA'
-    }).format(amount);
+    const n = parseFloat(amount) || 0;
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M ' + devise;
+    if (n >= 1000) return (n / 1000).toFixed(0) + 'k ' + devise;
+    return n.toLocaleString('fr-FR') + ' ' + devise;
   };
 
   const getStatusBadge = (status) => {

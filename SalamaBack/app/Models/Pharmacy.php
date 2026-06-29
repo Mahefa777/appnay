@@ -126,7 +126,7 @@ class Pharmacy extends Model
      */
     public function getNbMedicamentsAttribute(): int
     {
-        return $this->medicaments()->where('is_active', true)->count();
+        return $this->medicines()->where('is_active', true)->count();
     }
 
     /**
@@ -134,7 +134,7 @@ class Pharmacy extends Model
      */
     public function getValeurStockAttribute(): float
     {
-        return $this->medicaments()
+        return $this->medicines()
             ->where('is_active', true)
             ->sum(\DB::raw('stock_quantity * price'));
     }
@@ -144,7 +144,7 @@ class Pharmacy extends Model
      */
     public function getMedicamentsStockCritiqueAttribute(): int
     {
-        return $this->medicaments()
+        return $this->medicines()
             ->where('is_active', true)
             ->whereRaw('stock_quantity <= min_stock_level')
             ->count();
@@ -155,7 +155,7 @@ class Pharmacy extends Model
      */
     public function getMedicamentsRuptureAttribute(): int
     {
-        return $this->medicaments()
+        return $this->medicines()
             ->where('is_active', true)
             ->where('stock_quantity', 0)
             ->count();

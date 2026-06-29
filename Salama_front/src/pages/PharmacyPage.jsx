@@ -7,11 +7,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { Badge } from '../components/ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/Dialog.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import { mockPharmacies, mockPharmaciens } from '../mocks/pharmacyData.js';
 import api from '../services/api.js';
 
 export default function PharmacyPage() {
+  const { devise } = useSettings();
   const { personnel } = usePersonnel();
   const [pharmacies, setPharmacies] = useState([]);
   const [pharmaciens, setPharmaciens] = useState([]);
@@ -459,7 +461,7 @@ export default function PharmacyPage() {
                       {pharmacy.nb_medicaments || 0} produits
                     </div>
                     <div className="text-xs text-gray-500">
-                      Valeur stock: {(pharmacy.valeur_stock || 0).toLocaleString()} Ar
+                      Valeur stock: {(pharmacy.valeur_stock || 0).toLocaleString()} {devise}
                     </div>
                   </div>
                 </div>

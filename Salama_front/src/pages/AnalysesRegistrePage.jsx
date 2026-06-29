@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table.jsx';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/Select.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
+import { ExportButton } from '../components/ExportButton.jsx';
 import AnalyseRegistreModal from '../components/AnalyseRegistreModal.jsx';
 import apiService from '../services/apiService.js';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
@@ -212,6 +213,7 @@ export default function AnalysesRegistrePage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <ExportButton data={data.map(a => ({ Date: a.date_analyse || '', Nom: a.nom, Prénom: a.prenom, Âge: a.age || '', Adresse: a.adresse || '', Téléphone: a.telephone || '', Statut: a.statut_paiement || '' }))} fileName="analyses-registre" title="Registre des Analyses" variant="outline" size="sm" />
           <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Actualiser

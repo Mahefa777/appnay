@@ -11,6 +11,7 @@ import {
 } from 'chart.js';
 import apiService from '../services/apiService.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Filler);
 
@@ -53,6 +54,7 @@ function StatCard({ icon: Icon, label, value, sub, color }) {
 }
 
 export default function StatisticsPage() {
+  const { devise } = useSettings();
   const [period, setPeriod] = useState('30');
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState(null);
@@ -143,7 +145,7 @@ export default function StatisticsPage() {
           sub={`+${pat.nouveaux || 0} nouveaux`} color={{ bg: 'bg-blue-100', text: 'text-blue-600' }} />
         <StatCard icon={Calendar} label="Consultations" value={cons.total || 0}
           sub={`${cons.terminees || 0} terminées`} color={{ bg: 'bg-teal-100', text: 'text-teal-600' }} />
-        <StatCard icon={DollarSign} label="Revenus" value={formatCurrency(rev.total || 0)}
+        <StatCard icon={DollarSign} label="Revenus" value={formatCurrency(rev.total || 0, devise)}
           sub={`${rev.taux_paiement || 0}% payé`} color={{ bg: 'bg-green-100', text: 'text-green-600' }} />
         <StatCard icon={Package} label="Médicaments" value={ov.stock?.total || 0}
           sub={`${ov.stock?.rupture || 0} en rupture`} color={{ bg: 'bg-amber-100', text: 'text-amber-600' }} />
@@ -193,7 +195,7 @@ export default function StatisticsPage() {
                     backgroundColor: CHART_COLORS.teal[1],
                     tension: 0.4, fill: true, pointRadius: 3, pointHoverRadius: 5, borderWidth: 2,
                   }]
-                }} options={lineOpts(v => formatCurrency(v))} />
+                }} options={lineOpts(v => formatCurrency(v, devise))} />
               ) : (
                 <div className="h-full flex items-center justify-center text-gray-400"><TrendingUp className="h-10 w-10 opacity-40" /></div>
               )}
@@ -289,9 +291,9 @@ export default function StatisticsPage() {
   );
 }
 
-function formatCurrency(v) {
+function formatCurrency(v, devise = 'Ar') {
   const n = parseFloat(v) || 0;
-  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M Ar';
-  if (n >= 1000) return (n / 1000).toFixed(0) + 'k Ar';
-  return n.toLocaleString() + ' Ar';
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M ' + devise;
+  if (n >= 1000) return (n / 1000).toFixed(0) + 'k ' + devise;
+  return n.toLocaleString() + ' ' + devise;
 }

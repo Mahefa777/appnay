@@ -144,12 +144,16 @@ export default function SettingsPage() {
               </div>
               <div>
                 <Label>Devise</Label>
-                <Input
+                <select
                   value={form.devise}
                   onChange={(e) => handleChange('devise', e.target.value)}
-                  placeholder="Ar"
-                  maxLength={10}
-                />
+                  className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="Ar">Ar — Ariary</option>
+                  <option value="€">€ — Euro</option>
+                  <option value="$">$ — Dollar US</option>
+                  <option value="FCFA">FCFA — Franc CFA</option>
+                </select>
               </div>
               <div className="md:col-span-2">
                 <Label>Logo (URL)</Label>

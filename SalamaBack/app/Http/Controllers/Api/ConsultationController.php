@@ -95,7 +95,7 @@ class ConsultationController extends Controller
     {
         $validated = $request->validate(Consultation::validationRules());
 
-        $validated['doctor_id'] = auth()->id() ?? 1;
+        $validated['doctor_id'] = auth()->id();
 
         if (isset($validated['consultation_time']) && strlen($validated['consultation_time']) == 5) {
             $validated['consultation_time'] .= ':00';
@@ -148,10 +148,16 @@ class ConsultationController extends Controller
                 'personnel_id'     => $validated['doctor_id']  ?? null,
             ], function ($v) { return $v !== null; });
 
-            $patient = \App\Models\Patient::firstOrCreate(
-                ['nom' => $validated['nom'] ?? null, 'prenom' => $validated['prenom'] ?? null],
-                $patientData
-            );
+            $patient = \App\Models\Patient::where('nom', $validated['nom'] ?? null)
+                ->where('prenom', $validated['prenom'] ?? null)
+                ->where(function($q) use ($validated) {
+                    if (!empty($validated['telephone'])) $q->orWhere('phone', $validated['telephone']);
+                })
+                ->first();
+
+            if (!$patient) {
+                $patient = \App\Models\Patient::create($patientData);
+            }
 
             $validated['patient_id'] = $patient->id;
 
@@ -267,12 +273,14 @@ class ConsultationController extends Controller
         ]);
     }
 
-    public function getByPatient($patientId): JsonResponse
+    public function getByPatient(Request $request, $patientId): JsonResponse
     {
+        $perPage = $request->get('per_page', 15);
+        $page = $request->get('page', 1);
         $consultations = Consultation::with(['patient', 'doctor'])
             ->where('patient_id', $patientId)
             ->orderBy('date', 'desc')
-            ->get();
+            ->paginate($perPage, ['*'], 'page', $page);
 
         return response()->json([
             'success' => true,
@@ -280,12 +288,14 @@ class ConsultationController extends Controller
         ]);
     }
 
-    public function getByDoctor($doctorId): JsonResponse
+    public function getByDoctor(Request $request, $doctorId): JsonResponse
     {
+        $perPage = $request->get('per_page', 15);
+        $page = $request->get('page', 1);
         $consultations = Consultation::with(['patient', 'doctor'])
             ->where('doctor_id', $doctorId)
             ->orderBy('date', 'desc')
-            ->get();
+            ->paginate($perPage, ['*'], 'page', $page);
 
         return response()->json([
             'success' => true,

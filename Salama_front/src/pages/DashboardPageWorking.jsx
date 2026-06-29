@@ -13,6 +13,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { getConsultationStatutLabel, getPaymentStatusLabel } from '../lib/statusUtils.js';
@@ -33,6 +34,7 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarEleme
 
 export default function DashboardPageWorking() {
   const { personnel } = usePersonnel();
+  const { devise } = useSettings();
   const [stats, setStats] = useState(null);
   const [recentConsultations, setRecentConsultations] = useState([]);
   const [monthlyStats, setMonthlyStats] = useState([]);
@@ -88,7 +90,7 @@ export default function DashboardPageWorking() {
       legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (ctx) => ctx.parsed.y.toLocaleString() + ' Ar'
+          label: (ctx) => ctx.parsed.y.toLocaleString() + ' ' + devise
         }
       }
     },
@@ -162,11 +164,11 @@ export default function DashboardPageWorking() {
 
   const formatRevenue = (revenue) => {
     if (revenue >= 1000000) {
-      return `${(revenue / 1000000).toFixed(1)}M Ar`;
+      return `${(revenue / 1000000).toFixed(1)}M ${devise}`;
     } else if (revenue >= 1000) {
-      return `${(revenue / 1000).toFixed(0)}k Ar`;
+      return `${(revenue / 1000).toFixed(0)}k ${devise}`;
     }
-    return `${revenue} Ar`;
+    return `${revenue} ${devise}`;
   };
 
   const getStatusColor = (status) => {

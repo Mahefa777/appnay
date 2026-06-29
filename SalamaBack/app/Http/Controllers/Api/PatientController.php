@@ -18,6 +18,11 @@ class PatientController extends Controller
     {
         $query = Patient::withCount(['consultations'])->with('personnel');
 
+        $etablissementId = $request->header('X-Etablissement-Id');
+        if ($etablissementId) {
+            $query->where('etablissement_id', $etablissementId);
+        }
+
         if ($request->filled('search')) {
             $s = $request->search;
             $query->where(function ($q) use ($s) {
@@ -470,11 +475,17 @@ class PatientController extends Controller
             ], 422);
         }
 
+        $allowedFields = ['urgence', 'is_active', 'actif', 'notes', 'etablissement_id'];
+        $updates = array_intersect_key($request->updates, array_flip($allowedFields));
+        if (empty($updates)) {
+            return response()->json(['success' => false, 'message' => 'Aucun champ valide fourni'], 422);
+        }
+
         try {
             DB::beginTransaction();
 
             $updated = Patient::whereIn('id', $request->patient_ids)
-                ->update($request->updates);
+                ->update($updates);
 
             DB::commit();
 

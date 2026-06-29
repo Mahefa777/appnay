@@ -7,9 +7,25 @@ use Illuminate\Http\Request;
 
 class InsuranceController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Insurance::all());
+        $query = Insurance::query();
+        
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'LIKE', "%{$search}%")
+                  ->orWhere('contact_email', 'LIKE', "%{$search}%")
+                  ->orWhere('contact_phone', 'LIKE', "%{$search}%");
+            });
+        }
+        
+        if ($request->filled('is_active')) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
+        
+        $perPage = $request->get('per_page', 20);
+        return response()->json($query->paginate($perPage));
     }
 
     public function store(Request $request)
@@ -49,7 +65,17 @@ class InsuranceController extends Controller
 
     public function destroy(Insurance $insurance)
     {
-        $insurance->delete();
-        return response()->json(null, 204);
+        try {
+            $insurance->delete();
+            return response()->json(null, 204);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if ($e->getCode() == '23000') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cette assurance est liée à des patients et ne peut pas être supprimée. Désactivez-la plutôt.'
+                ], 409);
+            }
+            throw $e;
+        }
     }
 }

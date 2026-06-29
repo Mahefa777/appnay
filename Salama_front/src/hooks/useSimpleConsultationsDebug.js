@@ -7,6 +7,8 @@ export const useSimpleConsultationsDebug = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [debugInfo, setDebugInfo] = useState({});
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
 
   // Fonction de chargement avec debug
   const fetchConsultations = useCallback(async (params = {}) => {
@@ -84,6 +86,8 @@ export const useSimpleConsultationsDebug = () => {
         console.log('totalPages:', totalPages);
 
         setConsultations(consultationsData);
+        setTotalPages(totalPages);
+        setTotal(total);
         setDebugInfo({
           queryParams,
           responseData,
@@ -159,6 +163,8 @@ export const useSimpleConsultationsDebug = () => {
     refetch: fetchConsultations,
     deleteConsultation,
     hasError: !!error,
-    isEmpty: consultations.length === 0 && !loading
+    isEmpty: consultations.length === 0 && !loading,
+    totalPages,
+    total
   };
 };

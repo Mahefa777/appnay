@@ -5,7 +5,7 @@ import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { toast } from 'sonner';
 
-export default function EtablissementLoginPage({ onSuccess }) {
+export default function EtablissementLoginPage() {
   const { login } = useEtablissement();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,7 +29,6 @@ export default function EtablissementLoginPage({ onSuccess }) {
       const res = await login(email, password);
       if (res.success) {
         toast.success(`Bienvenue, ${res.etablissement.nom} !`);
-        onSuccess();
       } else {
         toast.error(res.message || 'Identifiants incorrects');
       }

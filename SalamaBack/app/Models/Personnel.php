@@ -9,7 +9,7 @@ class Personnel extends Authenticatable
 
     protected $fillable = [
         'etablissement_id', 'nom', 'prenom',
-        'poste', 'password', 'is_active',
+        'poste', 'password', 'is_active', 'api_token',
     ];
 
     protected $hidden = ['password'];

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import apiService from '../services/apiService.js';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import { DollarSign, TrendingUp, PieChart, BarChart3, CreditCard, FileText, ArrowUpCircle, AlertTriangle } from 'lucide-react';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import {
@@ -34,22 +35,32 @@ const METHOD_LABELS = {
   mobile_money: 'Mobile Money',
 };
 
+const PERIOD_OPTIONS = [
+  { value: '30', label: '30 jours' },
+  { value: '90', label: '90 jours' },
+  { value: '365', label: '1 an' },
+  { value: 'all', label: 'Total' },
+];
+
 export default function FinancialDashboardPage() {
+  const { devise } = useSettings();
   const [stats, setStats] = useState(null);
   const [combinedStats, setCombinedStats] = useState(null);
   const [invoiceStats, setInvoiceStats] = useState(null);
   const [paymentStats, setPaymentStats] = useState(null);
+  const [period, setPeriod] = useState('all');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchAll = async () => {
       setLoading(true);
       try {
+        const params = period !== 'all' ? { period } : {};
         const [statsRes, combinedRes, invoiceRes, paymentRes] = await Promise.all([
-          apiService.getAdminTransactionStats(),
-          apiService.getAdminCombinedStats(),
-          apiService.getAdminInvoiceStats(),
-          apiService.getAdminPaymentStats(),
+          apiService.getAdminTransactionStats(params),
+          apiService.getAdminCombinedStats(params),
+          apiService.getAdminInvoiceStats(params),
+          apiService.getAdminPaymentStats(params),
         ]);
         if (statsRes.success) setStats(statsRes.data);
         if (combinedRes.success) setCombinedStats(combinedRes.data);
@@ -60,7 +71,7 @@ export default function FinancialDashboardPage() {
       }
     };
     fetchAll();
-  }, []);
+  }, [period]);
 
   const revenueChartData = combinedStats?.revenus_consultations ? {
     labels: (combinedStats.revenus_consultations || []).map(d => formatMonth(d.mois)),
@@ -150,9 +161,22 @@ export default function FinancialDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Tableau de bord financier</h1>
-        <p className="text-sm text-gray-500 mt-1">Synthèse complète des finances du centre médical</p>
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Tableau de bord financier</h1>
+          <p className="text-sm text-gray-500 mt-1">Synthèse complète des finances du centre médical</p>
+        </div>
+        <div className="flex items-center gap-2 bg-white rounded-lg border border-gray-200 p-1">
+          {PERIOD_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => setPeriod(opt.value)}
+              className={`px-3 py-1.5 text-sm rounded-md font-medium transition-colors ${period === opt.value ? 'bg-teal-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'}`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -162,7 +186,7 @@ export default function FinancialDashboardPage() {
             <div className="p-2 rounded-lg bg-teal-100"><DollarSign className="h-5 w-5 text-teal-700" /></div>
             <div>
               <p className="text-xs text-gray-500 font-medium">Revenu total</p>
-              <p className="text-lg font-bold text-gray-900">{stats?.total_revenue?.toLocaleString('fr-FR') || '0'} FCFA</p>
+               <p className="text-lg font-bold text-gray-900">{stats?.total_revenue?.toLocaleString('fr-FR') || '0'} {devise}</p>
             </div>
           </CardContent>
         </Card>
@@ -172,7 +196,7 @@ export default function FinancialDashboardPage() {
             <div>
               <p className="text-xs text-gray-500 font-medium">Consultations payées</p>
               <p className="text-lg font-bold text-gray-900">{stats?.consultations?.count_paye || 0}</p>
-              <p className="text-xs text-gray-400">{stats?.consultations?.paye?.toLocaleString('fr-FR') || '0'} FCFA</p>
+               <p className="text-xs text-gray-400">{stats?.consultations?.paye?.toLocaleString('fr-FR') || '0'} {devise}</p>
             </div>
           </CardContent>
         </Card>
@@ -182,7 +206,7 @@ export default function FinancialDashboardPage() {
             <div>
               <p className="text-xs text-gray-500 font-medium">Impayés</p>
               <p className="text-lg font-bold text-gray-900">{stats?.consultations?.count_impaye || 0}</p>
-              <p className="text-xs text-gray-400">{stats?.consultations?.impaye?.toLocaleString('fr-FR') || '0'} FCFA</p>
+               <p className="text-xs text-gray-400">{stats?.consultations?.impaye?.toLocaleString('fr-FR') || '0'} {devise}</p>
             </div>
           </CardContent>
         </Card>
@@ -192,7 +216,7 @@ export default function FinancialDashboardPage() {
             <div>
               <p className="text-xs text-gray-500 font-medium">Factures en retard</p>
               <p className="text-lg font-bold text-gray-900">{stats?.overdue_invoices || 0}</p>
-              <p className="text-xs text-gray-400">{stats?.overdue_amount?.toLocaleString('fr-FR') || '0'} FCFA</p>
+               <p className="text-xs text-gray-400">{stats?.overdue_amount?.toLocaleString('fr-FR') || '0'} {devise}</p>
             </div>
           </CardContent>
         </Card>

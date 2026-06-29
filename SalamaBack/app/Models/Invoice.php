@@ -25,7 +25,6 @@ class Invoice extends Model
         'due_date' => 'date',
         'total_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
-        'remaining_amount' => 'decimal:2',
         'items' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime'

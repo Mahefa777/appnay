@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import apiService from '../services/apiService.js';
+import authService from '../services/authService.js';
 
 const PersonnelContext = createContext(null);
 
@@ -39,12 +40,17 @@ export function PersonnelProvider({ children }) {
   };
 
   const logout = async () => {
-    await apiService.logoutPersonnel();
+    try {
+      await apiService.logoutPersonnel();
+    } catch {
+      // Silencieux en cas d'erreur
+    }
     localStorage.removeItem('personnel_token');
     localStorage.removeItem('personnel_data');
+    // Nettoyer aussi les tokens JWT s'ils existent
+    authService.clearAuth();
     setPersonnel(null);
     setIsAuthenticated(false);
-    window.location.href = '/login';
   };
 
   // Permission functions

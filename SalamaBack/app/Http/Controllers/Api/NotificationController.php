@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Rdv;
 use App\Models\Medicine;
+use App\Models\Consultation;
 use App\Models\RegistrePf;
 use App\Models\RegistreCpnEcho;
 use Illuminate\Http\JsonResponse;
@@ -17,11 +18,25 @@ class NotificationController extends Controller
         try {
             $notifications = [];
 
+            // ── Fonction helper pour formater l'heure ──
+            $fmtHeure = function ($v): string {
+                if (!$v) return '';
+                if ($v instanceof Carbon) return $v->format('H:i');
+                $s = (string) $v;
+                if (strlen($s) >= 5) return substr($s, 0, 5);
+                return $s;
+            };
+
+            $fmtDate = function ($v): string {
+                if (!$v) return '';
+                if ($v instanceof Carbon) return $v->toDateTimeString();
+                return (string) $v;
+            };
+
             // ── RDV aujourd'hui ──
             $rdvsToday = Rdv::with(['patient', 'utilisateur'])
                 ->whereDate('date_rdv', Carbon::today())
-                ->where('statut', '!=', 'annulé')
-                ->where('statut', '!=', 'effectué')
+                ->whereNotIn('statut', ['annulé', 'effectué'])
                 ->orderBy('heure_rdv')
                 ->get();
 
@@ -30,11 +45,11 @@ class NotificationController extends Controller
                     'id' => 'rdv_today_' . $rdv->id,
                     'type' => 'rdv',
                     'titre' => 'RDV aujourd\'hui',
-                    'message' => $rdv->patient?->nom_complet . ' à ' . substr($rdv->heure_rdv, 0, 5),
+                    'message' => ($rdv->patient?->nom_complet ?? 'Patient') . ' à ' . $fmtHeure($rdv->heure_rdv),
                     'lien' => '/rdv',
                     'lien_texte' => 'Voir le RDV',
                     'priorite' => 'haute',
-                    'date' => $rdv->date_rdv . ' ' . $rdv->heure_rdv,
+                    'date' => $fmtDate($rdv->date_rdv) . ' ' . $fmtHeure($rdv->heure_rdv),
                     'lu' => false,
                 ];
             }
@@ -42,8 +57,7 @@ class NotificationController extends Controller
             // ── RDV à venir (prochaines 24h, non aujourd'hui) ──
             $rdvsBientot = Rdv::with(['patient', 'utilisateur'])
                 ->whereBetween('date_rdv', [Carbon::today()->addDay(), Carbon::today()->addDay()])
-                ->where('statut', '!=', 'annulé')
-                ->where('statut', '!=', 'effectué')
+                ->whereNotIn('statut', ['annulé', 'effectué'])
                 ->orderBy('date_rdv')
                 ->orderBy('heure_rdv')
                 ->get();
@@ -53,11 +67,11 @@ class NotificationController extends Controller
                     'id' => 'rdv_bientot_' . $rdv->id,
                     'type' => 'rdv',
                     'titre' => 'RDV à venir',
-                    'message' => $rdv->patient?->nom_complet . ' le ' . $rdv->date_rdv->format('d/m') . ' à ' . substr($rdv->heure_rdv, 0, 5),
+                    'message' => ($rdv->patient?->nom_complet ?? 'Patient') . ' le ' . ($rdv->date_rdv?->format('d/m') ?? '') . ' à ' . $fmtHeure($rdv->heure_rdv),
                     'lien' => '/rdv',
                     'lien_texte' => 'Voir le RDV',
                     'priorite' => 'moyenne',
-                    'date' => $rdv->date_rdv . ' ' . $rdv->heure_rdv,
+                    'date' => $fmtDate($rdv->date_rdv),
                     'lu' => false,
                 ];
             }
@@ -75,22 +89,48 @@ class NotificationController extends Controller
                     'id' => 'rdv_retard_' . $rdv->id,
                     'type' => 'alerte',
                     'titre' => 'RDV en retard',
-                    'message' => $rdv->patient?->nom_complet . ' (' . $rdv->date_rdv->format('d/m') . ')',
+                    'message' => ($rdv->patient?->nom_complet ?? 'Patient') . ' (' . ($rdv->date_rdv?->format('d/m') ?? '') . ')',
                     'lien' => '/rdv',
                     'lien_texte' => 'Traiter',
                     'priorite' => 'critique',
-                    'date' => $rdv->date_rdv . ' ' . $rdv->heure_rdv,
+                    'date' => $fmtDate($rdv->date_rdv),
+                    'lu' => false,
+                ];
+            }
+
+            // ── Consultations impayées (non_paye) ──
+            $impayees = Consultation::with('patient')
+                ->where('statut_paiement', 'non_paye')
+                ->whereDate('created_at', '>=', Carbon::today()->subDays(7))
+                ->limit(10)
+                ->get();
+
+            foreach ($impayees as $c) {
+                $nom = $c->patient?->nom_complet ?? ($c->nom . ' ' . $c->prenom);
+                $notifications[] = [
+                    'id' => 'impaye_' . $c->id,
+                    'type' => 'alerte',
+                    'titre' => 'Consultation impayée',
+                    'message' => $nom . ' — ' . number_format($c->montant ?? 0, 0, ',', ' ') . ' FCFA',
+                    'lien' => '/consultations',
+                    'lien_texte' => 'Voir',
+                    'priorite' => 'haute',
+                    'date' => $c->created_at->toDateTimeString(),
                     'lu' => false,
                 ];
             }
 
             // ── Stock faible ──
             $lowStock = Medicine::where(function ($q) {
-                    $q->whereRaw('COALESCE(quantite, stock_quantity, 0) > 0')
-                      ->where(function ($q2) {
-                          $q2->whereRaw('quantite <= seuil_alerte')
-                              ->orWhereRaw('stock_quantity <= min_stock_level');
-                      });
+                    $q->where(function ($q2) {
+                        $q2->where('quantite', '>', 0)
+                            ->where(function ($q3) {
+                                $q3->whereColumn('quantite', '<=', 'seuil_alerte');
+                            });
+                    })->orWhere(function ($q2) {
+                        $q2->where('stock_quantity', '>', 0)
+                            ->whereColumn('stock_quantity', '<=', 'min_stock_level');
+                    });
                 })
                 ->limit(10)
                 ->get();
@@ -101,20 +141,22 @@ class NotificationController extends Controller
                     'id' => 'stock_' . $med->id,
                     'type' => 'stock',
                     'titre' => 'Stock faible',
-                    'message' => $med->nom . ' : ' . $stock . ' restant(s)',
+                    'message' => ($med->nom ?: 'Produit') . ' : ' . $stock . ' restant(s)',
                     'lien' => '/medicines',
                     'lien_texte' => 'Voir le stock',
                     'priorite' => 'haute',
-                    'date' => $med->updated_at?->toDateTimeString() ?? now(),
+                    'date' => $med->updated_at?->toDateTimeString() ?? now()->toDateTimeString(),
                     'lu' => false,
                 ];
             }
 
             // ── Stock épuisé ──
             $outOfStock = Medicine::where(function ($q) {
-                    $q->whereRaw('COALESCE(quantite, stock_quantity, 0) = 0')
-                      ->orWhereNull('quantite')
-                      ->whereNull('stock_quantity');
+                    $q->where(function ($q2) {
+                        $q2->where('quantite', 0)->orWhereNull('quantite');
+                    })->orWhere(function ($q2) {
+                        $q2->where('stock_quantity', 0)->orWhereNull('stock_quantity');
+                    });
                 })
                 ->limit(10)
                 ->get();
@@ -124,18 +166,23 @@ class NotificationController extends Controller
                     'id' => 'rupture_' . $med->id,
                     'type' => 'stock',
                     'titre' => 'Rupture de stock',
-                    'message' => $med->nom . ' est en rupture',
+                    'message' => ($med->nom ?: 'Produit') . ' est en rupture',
                     'lien' => '/medicines',
                     'lien_texte' => 'Réapprovisionner',
                     'priorite' => 'critique',
-                    'date' => $med->updated_at?->toDateTimeString() ?? now(),
+                    'date' => $med->updated_at?->toDateTimeString() ?? now()->toDateTimeString(),
                     'lu' => false,
                 ];
             }
 
             // ── Produits proches de l'expiration (30 jours) ──
-            $expiring = Medicine::where(function ($q) {
-                    $q->whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)]);
+            $now = now();
+            $expiring = Medicine::where(function ($q) use ($now) {
+                    $q->whereNotNull('date_expiration')
+                      ->whereBetween('date_expiration', [$now, $now->copy()->addDays(30)]);
+                })->orWhere(function ($q) use ($now) {
+                    $q->whereNotNull('expiry_date')
+                      ->whereBetween('expiry_date', [$now, $now->copy()->addDays(30)]);
                 })
                 ->limit(10)
                 ->get();
@@ -146,11 +193,73 @@ class NotificationController extends Controller
                     'id' => 'expire_' . $med->id,
                     'type' => 'stock',
                     'titre' => 'Expiration proche',
-                    'message' => $med->nom . ' expire le ' . Carbon::parse($exp)->format('d/m/Y'),
+                    'message' => ($med->nom ?: 'Produit') . ' expire le ' . ($exp instanceof Carbon ? $exp->format('d/m/Y') : $exp),
                     'lien' => '/medicines',
                     'lien_texte' => 'Voir le stock',
                     'priorite' => 'moyenne',
-                    'date' => $exp?->toDateTimeString() ?? now(),
+                    'date' => $exp instanceof Carbon ? $exp->toDateTimeString() : (string) $exp,
+                    'lu' => false,
+                ];
+            }
+
+            // ── RDV Pf à venir (7 jours) ──
+            $pfRdv = RegistrePf::whereNotNull('rdv')
+                ->whereBetween('rdv', [Carbon::today(), Carbon::today()->addDays(7)])
+                ->orderBy('rdv')
+                ->limit(10)
+                ->get();
+
+            foreach ($pfRdv as $r) {
+                $notifications[] = [
+                    'id' => 'pf_rdv_' . $r->id,
+                    'type' => 'rdv',
+                    'titre' => 'RDV PF',
+                    'message' => ($r->nom_et_prenom ?? 'Patient') . ' le ' . ($r->rdv instanceof Carbon ? $r->rdv->format('d/m') : $r->rdv),
+                    'lien' => '/registre-pf',
+                    'lien_texte' => 'Voir',
+                    'priorite' => 'moyenne',
+                    'date' => $r->rdv instanceof Carbon ? $r->rdv->toDateTimeString() : (string) $r->rdv,
+                    'lu' => false,
+                ];
+            }
+
+            // ── RDV CPN ou Echo dans les 7 jours ──
+            $cpnRdvProches = RegistreCpnEcho::whereNotNull('rdv_cpn')
+                ->whereBetween('rdv_cpn', [Carbon::today(), Carbon::today()->addDays(7)])
+                ->limit(10)
+                ->get();
+
+            foreach ($cpnRdvProches as $c) {
+                $nom = trim(($c->nom ?? '') . ' ' . ($c->prenom ?? ''));
+                $notifications[] = [
+                    'id' => 'cpn_rdv_' . $c->id,
+                    'type' => 'rdv',
+                    'titre' => 'RDV CPN proche',
+                    'message' => ($nom ?: 'Patiente') . ' le ' . ($c->rdv_cpn instanceof Carbon ? $c->rdv_cpn->format('d/m') : $c->rdv_cpn),
+                    'lien' => '/registre-cpn-echo',
+                    'lien_texte' => 'Voir',
+                    'priorite' => 'basse',
+                    'date' => $c->rdv_cpn instanceof Carbon ? $c->rdv_cpn->toDateTimeString() : (string) $c->rdv_cpn,
+                    'lu' => false,
+                ];
+            }
+
+            $echoRdvProches = RegistreCpnEcho::whereNotNull('rdv_echo')
+                ->whereBetween('rdv_echo', [Carbon::today(), Carbon::today()->addDays(7)])
+                ->limit(10)
+                ->get();
+
+            foreach ($echoRdvProches as $c) {
+                $nom = trim(($c->nom ?? '') . ' ' . ($c->prenom ?? ''));
+                $notifications[] = [
+                    'id' => 'echo_rdv_' . $c->id,
+                    'type' => 'rdv',
+                    'titre' => 'RDV Écho proche',
+                    'message' => ($nom ?: 'Patiente') . ' le ' . ($c->rdv_echo instanceof Carbon ? $c->rdv_echo->format('d/m') : $c->rdv_echo),
+                    'lien' => '/registre-cpn-echo',
+                    'lien_texte' => 'Voir',
+                    'priorite' => 'basse',
+                    'date' => $c->rdv_echo instanceof Carbon ? $c->rdv_echo->toDateTimeString() : (string) $c->rdv_echo,
                     'lu' => false,
                 ];
             }
@@ -162,7 +271,7 @@ class NotificationController extends Controller
                 $pa = $ordrePriorite[$a['priorite']] ?? 99;
                 $pb = $ordrePriorite[$b['priorite']] ?? 99;
                 if ($pa !== $pb) return $pa - $pb;
-                return strcmp($b['date'] ?? '', $a['date'] ?? '');
+                return strcmp((string)($b['date'] ?? ''), (string)($a['date'] ?? ''));
             });
 
             $count = count($notifications);

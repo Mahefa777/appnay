@@ -9,9 +9,47 @@ use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Payment::with(['invoice', 'patient'])->get());
+        $query = Payment::with(['invoice', 'invoice.patient', 'patient']);
+        
+        if ($request->filled('patient_id')) {
+            $query->where('patient_id', $request->patient_id);
+        }
+        if ($request->filled('invoice_id')) {
+            $query->where('invoice_id', $request->invoice_id);
+        }
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('patient', fn($pq) => $pq->where('nom_complet', 'LIKE', "%{$search}%")
+                    ->orWhere('phone', 'LIKE', "%{$search}%"))
+                  ->orWhere('transaction_reference', 'LIKE', "%{$search}%")
+                  ->orWhere('notes', 'LIKE', "%{$search}%");
+            });
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('payment_method')) {
+            $query->where('payment_method', $request->payment_method);
+        }
+        if ($request->filled('date_from')) {
+            $query->whereDate('payment_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('payment_date', '<=', $request->date_to);
+        }
+        
+        $query->orderBy('created_at', 'desc');
+        
+        $perPage = $request->get('per_page', 20);
+        $payments = $query->paginate($perPage);
+        
+        return response()->json([
+            'success' => true,
+            'data' => $payments,
+        ]);
     }
 
     public function store(Request $request)

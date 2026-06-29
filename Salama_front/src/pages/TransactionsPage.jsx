@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import apiService from '../services/apiService.js';
 import { Card, CardContent, CardHeader } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Modal, ModalBody } from '../components/ui/Modal.jsx';
 import { ExportButton } from '../components/ExportButton.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import { Search, ChevronLeft, ChevronRight, DollarSign, FileText, ArrowUpCircle, AlertTriangle, Eye } from 'lucide-react';
 
@@ -30,17 +31,28 @@ const TYPE_CONFIG = {
   consultation: { label: 'Consultation', variant: 'secondary' },
 };
 
+function useDebounce(value, delay = 400) {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedValue(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debouncedValue;
+}
+
 export default function TransactionsPage() {
+  const { devise } = useSettings();
   const [transactions, setTransactions] = useState([]);
   const [stats, setStats] = useState(null);
-  const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [page, setPage] = useState(1);
   const [detailModal, setDetailModal] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const debouncedSearch = useDebounce(search, 500);
 
   const fetchTransactions = useCallback(async () => {
     setLoading(true);
@@ -48,6 +60,7 @@ export default function TransactionsPage() {
       const params = { page };
       if (typeFilter) params.type = typeFilter;
       if (statusFilter) params.status = statusFilter;
+      if (debouncedSearch) params.search = debouncedSearch;
       const res = await apiService.getAdminTransactions(params);
       if (res.success) {
         setTransactions(res.data || []);
@@ -60,7 +73,7 @@ export default function TransactionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, typeFilter, statusFilter]);
+  }, [page, typeFilter, statusFilter, debouncedSearch]);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -126,7 +139,7 @@ export default function TransactionsPage() {
             <div className="p-2 rounded-lg bg-teal-100"><DollarSign className="h-5 w-5 text-teal-700" /></div>
             <div>
               <p className="text-xs text-gray-500 font-medium">Revenu total</p>
-              <p className="text-lg font-bold text-gray-900">{stats?.total_revenue?.toLocaleString('fr-FR') ?? '—'} FCFA</p>
+               <p className="text-lg font-bold text-gray-900">{stats?.total_revenue?.toLocaleString('fr-FR') ?? '—'} {devise}</p>
             </div>
           </CardContent>
         </Card>
@@ -144,7 +157,7 @@ export default function TransactionsPage() {
             <div className="p-2 rounded-lg bg-amber-100"><ArrowUpCircle className="h-5 w-5 text-amber-700" /></div>
             <div>
               <p className="text-xs text-gray-500 font-medium">Impayé</p>
-              <p className="text-lg font-bold text-gray-900">{stats?.pending_amount?.toLocaleString('fr-FR') ?? '—'} FCFA</p>
+               <p className="text-lg font-bold text-gray-900">{stats?.pending_amount?.toLocaleString('fr-FR') ?? '—'} {devise}</p>
             </div>
           </CardContent>
         </Card>
@@ -153,7 +166,7 @@ export default function TransactionsPage() {
             <div className="p-2 rounded-lg bg-red-100"><AlertTriangle className="h-5 w-5 text-red-700" /></div>
             <div>
               <p className="text-xs text-gray-500 font-medium">En retard</p>
-              <p className="text-lg font-bold text-gray-900">{stats?.overdue_amount?.toLocaleString('fr-FR') ?? '—'} FCFA</p>
+               <p className="text-lg font-bold text-gray-900">{stats?.overdue_amount?.toLocaleString('fr-FR') ?? '—'} {devise}</p>
             </div>
           </CardContent>
         </Card>
@@ -290,9 +303,9 @@ export default function TransactionsPage() {
                 <div><p className="text-xs text-gray-500">Patient</p><p className="font-medium">{detailModal.data.patient?.nom_complet || 'N/A'}</p></div>
                 <div><p className="text-xs text-gray-500">Date facture</p><p className="font-medium">{detailModal.data.invoice_date ? new Date(detailModal.data.invoice_date).toLocaleDateString('fr-FR') : 'N/A'}</p></div>
                 <div><p className="text-xs text-gray-500">Échéance</p><p className="font-medium">{detailModal.data.due_date ? new Date(detailModal.data.due_date).toLocaleDateString('fr-FR') : 'N/A'}</p></div>
-                <div><p className="text-xs text-gray-500">Total</p><p className="font-medium">{detailModal.data.total_amount?.toLocaleString('fr-FR')} FCFA</p></div>
-                <div><p className="text-xs text-gray-500">Payé</p><p className="font-medium text-green-600">{detailModal.data.paid_amount?.toLocaleString('fr-FR')} FCFA</p></div>
-                <div><p className="text-xs text-gray-500">Reste</p><p className="font-medium text-red-600">{detailModal.data.remaining_amount?.toLocaleString('fr-FR')} FCFA</p></div>
+                <div><p className="text-xs text-gray-500">Total</p><p className="font-medium">{detailModal.data.total_amount?.toLocaleString('fr-FR')} {devise}</p></div>
+                <div><p className="text-xs text-gray-500">Payé</p><p className="font-medium text-green-600">{detailModal.data.paid_amount?.toLocaleString('fr-FR')} {devise}</p></div>
+                <div><p className="text-xs text-gray-500">Reste</p><p className="font-medium text-red-600">{detailModal.data.remaining_amount?.toLocaleString('fr-FR')} {devise}</p></div>
                 <div><p className="text-xs text-gray-500">Statut</p><p><Badge variant={STATUS_VARIANTS[detailModal.data.status] || 'default'}>{STATUS_LABELS[detailModal.data.status] || detailModal.data.status}</Badge></p></div>
               </div>
               {detailModal.data.items && detailModal.data.items.length > 0 && (
@@ -325,7 +338,7 @@ export default function TransactionsPage() {
                     {detailModal.data.payments.map((p) => (
                       <div key={p.id} className="flex items-center justify-between p-2 bg-gray-50 rounded text-sm">
                         <div>
-                          <span className="font-medium">{p.amount?.toLocaleString('fr-FR')} FCFA</span>
+                          <span className="font-medium">{p.amount?.toLocaleString('fr-FR')} {devise}</span>
                           <span className="text-gray-500 ml-2">{METHOD_LABELS[p.payment_method] || p.payment_method}</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -346,7 +359,7 @@ export default function TransactionsPage() {
               <div><p className="text-xs text-gray-500">Type</p><p className="font-medium">{TYPE_CONFIG[detailModal.data.type]?.label || detailModal.data.type}</p></div>
               <div><p className="text-xs text-gray-500">Référence</p><p className="font-medium">{detailModal.data.reference}</p></div>
               <div><p className="text-xs text-gray-500">Patient</p><p className="font-medium">{detailModal.data.patient_nom}</p></div>
-              <div><p className="text-xs text-gray-500">Montant</p><p className="font-medium">{detailModal.data.montant?.toLocaleString('fr-FR')} FCFA</p></div>
+              <div><p className="text-xs text-gray-500">Montant</p><p className="font-medium">{detailModal.data.montant?.toLocaleString('fr-FR')} {devise}</p></div>
               <div><p className="text-xs text-gray-500">Statut</p><p><Badge variant={STATUS_VARIANTS[detailModal.data.status] || 'default'}>{STATUS_LABELS[detailModal.data.status] || detailModal.data.status}</Badge></p></div>
               <div><p className="text-xs text-gray-500">Date</p><p className="font-medium">{detailModal.data.date}</p></div>
             </div>

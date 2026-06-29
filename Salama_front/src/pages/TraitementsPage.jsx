@@ -25,6 +25,7 @@ import TraitementPlanView from '../components/traitement/TraitementPlanView.jsx'
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
+import { ExportButton } from '../components/ExportButton.jsx';
 
 export default function TraitementsPage() {
   const { transferData, clearTransfer } = usePatientTransfer();
@@ -397,6 +398,7 @@ export default function TraitementsPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <ExportButton data={data.map(d => ({ Patient: `${d.nom} ${d.prenom}`, Téléphone: d.telephone || '', Type: d.type_traitement || '', Médicaments: d.medicaments || '', Statut: d.statut || '', Date: d.date_traitement || '' }))} fileName="traitements" title="Traitements" variant="outline" size="sm" />
           <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Actualiser

@@ -204,19 +204,14 @@ class StatsController extends Controller
             $range = $this->getDateRange($period);
 
             $genderStats = Patient::selectRaw('sexe, COUNT(*) as total')
-                ->where('created_at', '>=', $range['start'])
                 ->groupBy('sexe')
                 ->get();
 
             $ageGroups = [
-                '0-17'  => Patient::where('created_at', '>=', $range['start'])
-                            ->where('age', '>=', 0)->where('age', '<=', 17)->count(),
-                '18-30' => Patient::where('created_at', '>=', $range['start'])
-                            ->where('age', '>=', 18)->where('age', '<=', 30)->count(),
-                '31-50' => Patient::where('created_at', '>=', $range['start'])
-                            ->where('age', '>=', 31)->where('age', '<=', 50)->count(),
-                '51+'   => Patient::where('created_at', '>=', $range['start'])
-                            ->where('age', '>=', 51)->count(),
+                '0-17'  => Patient::where('age', '>=', 0)->where('age', '<=', 17)->count(),
+                '18-30' => Patient::where('age', '>=', 18)->where('age', '<=', 30)->count(),
+                '31-50' => Patient::where('age', '>=', 31)->where('age', '<=', 50)->count(),
+                '51+'   => Patient::where('age', '>=', 51)->count(),
             ];
 
             $monthly = Patient::selectRaw('
@@ -234,7 +229,7 @@ class StatsController extends Controller
                     'par_sexe'    => $genderStats,
                     'par_age'     => $ageGroups,
                     'mensuel'     => $monthly,
-                    'total'       => Patient::where('created_at', '>=', $range['start'])->count(),
+                    'total'       => Patient::count(),
                 ]
             ]);
         } catch (\Exception $e) {
