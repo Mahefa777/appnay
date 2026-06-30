@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   Plus, 
@@ -33,7 +33,7 @@ import { useDebounce } from '../hooks/useDebounce.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
 import { getStatusLabel, getStatusColor, getTypeConsultationLabel, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
 
-export default function ConsultationsPageDebug() {
+const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   const { personnel } = usePersonnel();
   const navigate = useNavigate();
   const location = useLocation();
@@ -558,4 +558,6 @@ export default function ConsultationsPageDebug() {
       />
     </div>
   );
-}
+});
+
+export default ConsultationsPageDebug;

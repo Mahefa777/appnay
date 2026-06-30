@@ -17,7 +17,8 @@ import { useSettings } from '../contexts/SettingsContext.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { getConsultationStatutLabel, getPaymentStatusLabel } from '../lib/statusUtils.js';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import React from 'react';
 import { Line, Bar } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -32,7 +33,7 @@ import {
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Filler);
 
-export default function DashboardPageWorking() {
+const DashboardPageWorking = React.memo(function DashboardPageWorking() {
   const { personnel } = usePersonnel();
   const { devise } = useSettings();
   const [stats, setStats] = useState(null);
@@ -83,7 +84,7 @@ export default function DashboardPageWorking() {
     }]
   };
 
-  const revenueOptions = {
+  const revenueOptions = useMemo(() => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -104,9 +105,9 @@ export default function DashboardPageWorking() {
       },
       x: { grid: { display: false } }
     }
-  };
+  }), [devise]);
 
-  const consultationsOptions = {
+  const consultationsOptions = useMemo(() => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -125,30 +126,22 @@ export default function DashboardPageWorking() {
       },
       x: { grid: { display: false } }
     }
-  };
+  }), []);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        
-        // Fetch dashboard statistics
-        const statsResponse = await apiService.getDashboardStats();
-        if (statsResponse.success) {
-          setStats(statsResponse.data);
-        }
 
-        // Fetch recent consultations
-        const consultationsResponse = await apiService.getRecentConsultations(5);
-        if (consultationsResponse.success) {
-          setRecentConsultations(consultationsResponse.data || []);
-        }
+        const [statsResponse, consultationsResponse, monthlyResponse] = await Promise.all([
+          apiService.getDashboardStats(),
+          apiService.getRecentConsultations(5),
+          apiService.getMonthlyStats(),
+        ]);
 
-        // Fetch monthly statistics for charts
-        const monthlyResponse = await apiService.getMonthlyStats();
-        if (monthlyResponse.success) {
-          setMonthlyStats(monthlyResponse.data || []);
-        }
+        if (statsResponse?.success) setStats(statsResponse.data);
+        if (consultationsResponse?.success) setRecentConsultations(consultationsResponse.data || []);
+        if (monthlyResponse?.success) setMonthlyStats(monthlyResponse.data || []);
 
       } catch (err) {
         console.error('Dashboard data fetch error:', err);
@@ -388,4 +381,6 @@ export default function DashboardPageWorking() {
       </div>
     </div>
   );
-}
+});
+
+export default DashboardPageWorking;

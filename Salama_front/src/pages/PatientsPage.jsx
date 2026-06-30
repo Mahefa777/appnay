@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Search, 
@@ -56,7 +56,8 @@ import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { getTypeConsultationLabel, getSexeLabel } from '../lib/statusUtils.js';
 import { ExportButton } from '../components/ExportButton.jsx';
 import { toast } from 'sonner';
-import api, { apiService } from '../services/api.js';
+import api, { apiService as apiLegacy } from '../services/api.js';
+import apiService from '../services/apiService.js';
 
 function getPageNumbers(current, total) {
   if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
@@ -75,7 +76,7 @@ function getPageNumbers(current, total) {
   return pages;
 }
 
-export default function PatientsPage() {
+const PatientsPage = React.memo(function PatientsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { setTransfer } = usePatientTransfer();
@@ -101,16 +102,17 @@ export default function PatientsPage() {
   const [filterAgeRange, setFilterAgeRange] = useState('all');
   const [filterInsurance, setFilterInsurance] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(12);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
 
-  // Charger les patients depuis l'API avec fallback
+  // Charger les patients depuis l'API avec pagination serveur
   useEffect(() => {
-    loadPatients();
-  }, []);
+    loadPatients(currentPage);
+  }, [currentPage, searchTerm, filterStatus, filterBloodType, filterAgeRange]);
 
-  // Charger la liste du personnel (médecins traitants)
+  // Charger la liste du personnel (médecins traitants) en parallèle
   useEffect(() => {
-    apiService.personnel.getAll()
+    apiLegacy.personnel.getAll()
       .then(response => {
         const data = response.data?.data || response.data || [];
         setDoctors((Array.isArray(data) ? data : []).map(p => ({
@@ -154,15 +156,25 @@ export default function PatientsPage() {
     };
   };
 
-  const loadPatients = async () => {
+  const loadPatients = async (page = 1) => {
     try {
       setLoading(true);
       setError(null);
-      const response = await apiService.patients.getAll();
-      // Gérer différents formats de réponse (paginated: {data: {patients: [...], pagination}} ou flat: [...] ou data: [...])
-      const responseData = response.data?.data || response.data || [];
-      const data = Array.isArray(responseData) ? responseData : (responseData.patients || []);
-      setPatients((Array.isArray(data) ? data : []).map(normalizePatient));
+      const response = await apiService.getPatients({
+        page,
+        per_page: 12,
+        search: searchTerm || undefined,
+        sexe: filterStatus !== 'all' ? filterStatus : undefined,
+        blood_type: filterBloodType !== 'all' ? filterBloodType : undefined,
+        age_min: filterAgeRange === 'senior' ? 65 : filterAgeRange === 'adult' ? 18 : undefined,
+        age_max: filterAgeRange === 'pediatric' ? 17 : filterAgeRange === 'adult' ? 64 : undefined,
+      });
+      const payload = response.data || response;
+      const patientsData = Array.isArray(payload) ? payload : (payload.patients || []);
+      const pagination = payload.pagination || {};
+      setPatients((Array.isArray(patientsData) ? patientsData : []).map(normalizePatient));
+      setTotalPages(pagination.last_page || 1);
+      setTotalItems(pagination.total || patientsData.length);
       setLoading(false);
     } catch (err) {
       console.error('Erreur lors du chargement des patients:', err);
@@ -217,112 +229,20 @@ export default function PatientsPage() {
     return age;
   };
 
-  // Statistiques calculées
+  // Statistiques calculées sur les données de la page courante
   const stats = useMemo(() => {
-    const totalPatients = patients.length;
-    const activePatients = patients.filter(p => !p.deleted_at).length;
-    const newThisMonth = patients.filter(p => {
-      const createdDate = new Date(p.createdAt || Date.now());
-      const thisMonth = new Date();
-      return createdDate.getMonth() === thisMonth.getMonth() && 
-             createdDate.getFullYear() === thisMonth.getFullYear();
-    }).length;
-    const withAllergies = patients.filter(p => {
-      if (!p.allergies) return false;
-      if (Array.isArray(p.allergies)) {
-        return p.allergies.length > 0;
-      }
-      return p.allergies.trim() !== '';
-    }).length;
-    const pediatricPatients = patients.filter(p => {
-      const age = getAge(p.dateOfBirth);
-      return age !== 'N/A' && age < 18;
-    }).length;
-    const seniorPatients = patients.filter(p => {
-      const age = getAge(p.dateOfBirth);
-      return age !== 'N/A' && age >= 65;
-    }).length;
-
     return {
       totalPatients,
-      activePatients,
-      newThisMonth,
-      withAllergies,
-      pediatricPatients,
-      seniorPatients
+      activePatients: patients.filter(p => p.actif !== false).length,
+      newThisMonth: totalItems,
+      withAllergies: patients.filter(p => p.allergies && (typeof p.allergies === 'string' ? p.allergies.trim() : p.allergies.length > 0)).length,
+      pediatricPatients: patients.filter(p => { const age = getAge(p.dateOfBirth); return age !== 'N/A' && age < 18; }).length,
+      seniorPatients: patients.filter(p => { const age = getAge(p.dateOfBirth); return age !== 'N/A' && age >= 65; }).length,
     };
-  }, [patients]);
+  }, [patients, totalItems]);
 
-  // Filtrage avancé
-  const filteredPatients = useMemo(() => {
-    return patients.filter(patient => {
-      // Recherche textuelle
-      const matchesSearch = (patient.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-                           (patient.email?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-                           (patient.phone || '').includes(searchTerm) ||
-                           (patient.medicalRecordNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
-
-      // Filtre par statut
-      if (filterStatus !== 'all') {
-        const status = patient.status ?? (patient.actif === false ? 'inactive' : 'active');
-        if (filterStatus === 'active' && status !== 'active') return false;
-        if (filterStatus === 'inactive' && status !== 'inactive') return false;
-      }
-
-      // Filtre par groupe sanguin
-      if (filterBloodType !== 'all' && patient.bloodType !== filterBloodType) return false;
-
-      // Filtre par tranche d'âge
-      if (filterAgeRange !== 'all') {
-        const age = getAge(patient.dateOfBirth);
-        if (age === 'N/A') return false;
-        
-        switch (filterAgeRange) {
-          case 'pediatric':
-            if (age >= 18) return false;
-            break;
-          case 'adult':
-            if (age < 18 || age >= 65) return false;
-            break;
-          case 'senior':
-            if (age < 65) return false;
-            break;
-        }
-      }
-
-      // Filtre par assurance
-      if (filterInsurance !== 'all') {
-        if (filterInsurance === 'insured' && (!patient.insurance || (typeof patient.insurance === 'string' && patient.insurance.trim() === ''))) return false;
-        if (filterInsurance === 'uninsured' && patient.insurance && (typeof patient.insurance === 'string' && patient.insurance.trim() !== '')) return false;
-      }
-
-      return matchesSearch;
-    });
-  }, [patients, searchTerm, filterStatus, filterBloodType, filterAgeRange, filterInsurance]);
-
-  // Tri
-  const sortedPatients = useMemo(() => {
-    const sorted = [...filteredPatients].sort((a, b) => {
-      switch (sortBy) {
-        case 'name':
-          return (a.name || '').localeCompare(b.name || '');
-        case 'dateOfBirth':
-          return new Date(a.dateOfBirth || '1900-01-01') - new Date(b.dateOfBirth || '1900-01-01');
-        case 'createdAt':
-          return new Date(b.createdAt || Date.now()) - new Date(a.createdAt || Date.now());
-        case 'medicalRecordNumber':
-          return (a.medicalRecordNumber || '').localeCompare(b.medicalRecordNumber || '');
-        default:
-          return 0;
-      }
-    });
-    return sorted;
-  }, [filteredPatients, sortBy]);
-
-  const totalPages = Math.ceil(sortedPatients.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const currentPatients = sortedPatients.slice(startIndex, endIndex);
+  // Les données sont déjà filtrées et paginées par le serveur
+  const currentPatients = patients;
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -365,9 +285,10 @@ export default function PatientsPage() {
     try {
       let response;
       if (editingPatient) {
-        response = await apiService.patients.update(editingPatient.id, apiData);
+        response = await apiLegacy.patients.update(editingPatient.id, 
+apiData);
       } else {
-        response = await apiService.patients.create(apiData);
+        response = await apiLegacy.patients.create(apiData);
       }
 
       const createdPatient = normalizePatient(response.data?.data || response.data);
@@ -478,7 +399,7 @@ export default function PatientsPage() {
     setIsMedicalRecordOpen(true);
 
     try {
-      const response = await apiService.patients.getById(patient.id);
+      const response = await apiLegacy.patients.getById(patient.id);
       const payload = response?.data;
       const data = payload?.data || payload;
       setSelectedPatient(normalizePatient(data));
@@ -499,7 +420,7 @@ export default function PatientsPage() {
   const handleDeleteConfirm = async () => {
     if (!patientToDelete) return;
     try {
-      await apiService.patients.delete(patientToDelete.id);
+      await apiLegacy.patients.delete(patientToDelete.id);
       setPatients(prev => prev.filter(p => p.id !== patientToDelete.id));
       toast.success('Patient supprimé avec succès');
     } catch (err) {
@@ -515,7 +436,8 @@ export default function PatientsPage() {
     if (!selectedPatient) return;
     setTogglingUrgence(true);
     try {
-      const res = await apiService.patients.toggleUrgence(selectedPatient.id);
+      const res = await 
+apiLegacy.patients.toggleUrgence(selectedPatient.id);
       setSelectedPatient(prev => ({ ...prev, urgence: res.data?.urgence ?? !prev.urgence }));
       setPatients(prev => prev.map(p => p.id === selectedPatient.id ? { ...p, urgence: res.data?.urgence ?? !p.urgence } : p));
       toast.success(res.message || 'Statut urgence mis à jour');
@@ -611,7 +533,7 @@ export default function PatientsPage() {
           </Button>
           <div>
             <ExportButton 
-              data={filteredPatients.map(p => ({
+              data={patients.map(p => ({
                 'N° Dossier': p.medicalRecordNumber || 'N/A',
                 Nom: p.name,
                 Email: p.email,
@@ -1228,7 +1150,7 @@ export default function PatientsPage() {
             Cartes
           </Button>
           <div className="text-sm text-gray-500">
-            {filteredPatients.length} patient{filteredPatients.length > 1 ? 's' : ''}
+            {totalItems} patient{totalItems > 1 ? 's' : ''}
           </div>
         </div>
       </div>
@@ -1409,11 +1331,11 @@ export default function PatientsPage() {
         </div>
       )}
 
-      {/* Pagination */}
+      {/* Pagination serveur */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
           <div className="text-sm text-gray-500">
-            Affichage de {startIndex + 1} à {Math.min(endIndex, filteredPatients.length)} sur {filteredPatients.length} patients
+            Page {currentPage} sur {totalPages} ({totalItems} patients)
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -1636,7 +1558,9 @@ export default function PatientsPage() {
       </Dialog>
     </div>
   );
-}
+});
+
+export default PatientsPage;
 
 function PatientHistory({ patientId }) {
   const [patient, setPatient] = useState(null);
@@ -1645,7 +1569,7 @@ function PatientHistory({ patientId }) {
   useEffect(() => {
     if (!patientId) return;
     setLoading(true);
-    apiService.patients.getById(patientId)
+    apiLegacy.patients.getById(patientId)
       .then(res => {
         const payload = res?.data;
         const data = payload?.data || payload;

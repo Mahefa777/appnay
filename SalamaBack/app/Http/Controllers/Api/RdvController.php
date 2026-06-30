@@ -52,7 +52,7 @@ class RdvController extends Controller
             $sortOrder = $request->get('sort_order', 'desc') === 'asc' ? 'asc' : 'desc';
             $query->orderBy($sortBy, $sortOrder);
 
-            $perPage = $request->get('per_page', 20);
+            $perPage = min((int) $request->get('per_page', 20), 100);
             $data = $query->paginate($perPage);
 
             return response()->json(['success' => true, 'data' => $data]);
@@ -220,14 +220,15 @@ class RdvController extends Controller
         }
     }
 
-    public function getByPatient($patientId): JsonResponse
+    public function getByPatient(Request $request, $patientId): JsonResponse
     {
         try {
+            $perPage = min((int) $request->get('per_page', 50), 200);
             $rdvs = Rdv::with(['utilisateur'])
                 ->where('id_patient', $patientId)
                 ->orderBy('date_rdv', 'desc')
                 ->orderBy('heure_rdv', 'desc')
-                ->get();
+                ->paginate($perPage);
 
             return response()->json(['success' => true, 'data' => $rdvs]);
         } catch (\Exception $e) {
@@ -235,14 +236,15 @@ class RdvController extends Controller
         }
     }
 
-    public function getByMedecin($medecinId): JsonResponse
+    public function getByMedecin(Request $request, $medecinId): JsonResponse
     {
         try {
+            $perPage = min((int) $request->get('per_page', 50), 200);
             $rdvs = Rdv::with(['patient'])
                 ->where('id_utilisateur', $medecinId)
                 ->orderBy('date_rdv', 'desc')
                 ->orderBy('heure_rdv', 'desc')
-                ->get();
+                ->paginate($perPage);
 
             return response()->json(['success' => true, 'data' => $rdvs]);
         } catch (\Exception $e) {

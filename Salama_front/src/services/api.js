@@ -63,7 +63,7 @@ api.interceptors.response.use(
 export const apiService = {
   // Patients
   patients: {
-    getAll: () => api.get('/patients'),
+    getAll: (params = {}) => api.get('/patients', { params }),
     getById: (id) => api.get(`/patients/${id}`),
     create: (data) => api.post('/patients', data),
     update: (id, data) => api.put(`/patients/${id}`, data),

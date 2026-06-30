@@ -63,7 +63,7 @@ class RegistrePfController extends Controller
         $query->orderBy($sortBy, $sortOrder);
 
         // Pagination
-        $perPage = $request->get('per_page', 15);
+        $perPage = min((int) $request->get('per_page', 15), 100);
         $registres = $query->paginate($perPage);
 
         // Ajouter le statut RDV calculé à chaque entrée
@@ -253,6 +253,7 @@ class RegistrePfController extends Controller
             $rdvAujourdHui = RegistrePf::whereNotNull('rdv')
                 ->whereDate('rdv', Carbon::today())
                 ->orderBy('rdv')
+                ->take(50)
                 ->get();
 
             // RDV dans les 3 prochains jours
@@ -260,12 +261,14 @@ class RegistrePfController extends Controller
                 ->where('rdv', '>', Carbon::today())
                 ->where('rdv', '<=', Carbon::now()->addDays(3))
                 ->orderBy('rdv')
+                ->take(50)
                 ->get();
             
             // RDV en retard (passés)
             $rdvEnRetard = RegistrePf::whereNotNull('rdv')
                 ->where('rdv', '<', Carbon::today())
                 ->orderBy('rdv', 'desc')
+                ->take(50)
                 ->get();
 
             return response()->json([
@@ -311,7 +314,7 @@ class RegistrePfController extends Controller
         }
 
         $query->orderBy('date_registre', 'desc');
-        $registres = $query->get();
+        $registres = $query->take(5000)->get();
 
         // Préparer les données pour l'export
         $exportData = $registres->map(function ($registre) {

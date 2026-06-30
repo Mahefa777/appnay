@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useDebounce } from '../hooks/useDebounce.js';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
 import { 
@@ -30,7 +30,7 @@ import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import registrePfService from '../services/registrePfService.js';
 import { formatDate } from '../lib/utils.js';
 
-export default function RegistrePfPage() {
+const RegistrePfPage = React.memo(function RegistrePfPage() {
   const { personnel } = usePersonnel();
   const { transferData, clearTransfer } = usePatientTransfer();
   const transferHandled = useRef(false);
@@ -114,11 +114,9 @@ export default function RegistrePfPage() {
     }
   }, []);
 
-  // Effets
+  // Effets — chargement parallèle
   useEffect(() => {
-    fetchRegistres();
-    fetchStatistiques();
-    fetchAlertes();
+    Promise.all([fetchRegistres(), fetchStatistiques(), fetchAlertes()]);
   }, [fetchRegistres, fetchStatistiques, fetchAlertes]);
 
   // Détecter les données de transfert au montage
@@ -155,9 +153,7 @@ export default function RegistrePfPage() {
   const handleModalSuccess = () => {
     setIsModalOpen(false);
     setEditingRegistre(null);
-    fetchRegistres();
-    fetchStatistiques();
-    fetchAlertes();
+    Promise.all([fetchRegistres(), fetchStatistiques(), fetchAlertes()]);
   };
 
   // Suppression
@@ -171,9 +167,7 @@ export default function RegistrePfPage() {
     try {
       await registrePfService.deleteRegistrePf(registre.id);
       setDeleteConfirmModal({ isOpen: false, registre: null });
-      fetchRegistres();
-      fetchStatistiques();
-      fetchAlertes();
+      Promise.all([fetchRegistres(), fetchStatistiques(), fetchAlertes()]);
     } catch (err) {
       setError('Erreur lors de la suppression');
       setDeleteConfirmModal({ isOpen: false, registre: null });
@@ -574,4 +568,6 @@ export default function RegistrePfPage() {
       />
     </div>
   );
-}
+});
+
+export default RegistrePfPage;

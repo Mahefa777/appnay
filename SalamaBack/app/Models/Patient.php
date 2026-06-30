@@ -44,7 +44,7 @@ class Patient extends Model
         'etablissement_id', 'personnel_id',
     ];
 
-    protected $appends = ['nom_complet'];
+    protected $appends = ['nom_complet']; // Keep only nom_complet (simple string concat, no DB query)
 
     /**
      * Les attributs qui doivent être castés.
@@ -132,35 +132,11 @@ class Patient extends Model
     }
 
     /**
-     * Obtenir la dernière consultation du patient
+     * Dernière consultation (relation, pas d'accessor — évite N+1)
      */
-    public function getLastConsultationAttribute()
+    public function lastConsultation(): HasMany
     {
-        return $this->consultations()->latest('date')->first();
-    }
-
-    /**
-     * Obtenir le nombre de consultations du patient
-     */
-    public function getNbConsultationsAttribute(): int
-    {
-        return $this->consultations()->count();
-    }
-
-    /**
-     * Obtenir le nombre d'analyses du patient
-     */
-    public function getNbAnalysesAttribute(): int
-    {
-        return $this->analyses()->count();
-    }
-
-    /**
-     * Obtenir le nombre de traitements du patient
-     */
-    public function getNbTraitementsAttribute(): int
-    {
-        return $this->traitements()->count();
+        return $this->hasMany(Consultation::class, 'patient_id')->latest('date')->limit(1);
     }
 
     public static function validationRules(): array

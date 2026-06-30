@@ -74,7 +74,7 @@ class ConsultationController extends Controller
             }
 
             // Pagination — frontend envoie 'limit', Laravel utilise 'per_page'
-            $perPage = $request->get('limit', $request->get('per_page', 15));
+            $perPage = min((int) $request->get('limit', $request->get('per_page', 15)), 100);
             $page = $request->get('page', 1);
             $consultations = $query->paginate($perPage, ['*'], 'page', $page);
 
@@ -310,10 +310,11 @@ class ConsultationController extends Controller
             'end_date' => 'required|date|after_or_equal:start_date',
         ]);
 
+        $perPage = min((int) request()->get('per_page', 50), 200);
         $consultations = Consultation::with(['patient', 'doctor'])
             ->whereBetween('date', [$validated['start_date'], $validated['end_date']])
             ->orderBy('date', 'desc')
-            ->get();
+            ->paginate($perPage);
 
         return response()->json([
             'success' => true,

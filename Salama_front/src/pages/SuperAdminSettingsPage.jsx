@@ -5,48 +5,38 @@ import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import { Save, Building2, ArrowLeft } from 'lucide-react';
 
 export default function SuperAdminSettingsPage() {
+  const { settings, reload } = useSettings();
   const [form, setForm] = useState({
-    nom_centre: '',
-    adresse: '',
-    telephone: '',
-    email: '',
-    logo_url: '',
-    devise: 'Ar',
-    medecin_directeur: '',
+    nom_centre: settings?.nom_centre || '',
+    adresse: settings?.adresse || '',
+    telephone: settings?.telephone || '',
+    email: settings?.email || '',
+    logo_url: settings?.logo_url || '',
+    devise: settings?.devise || 'Ar',
+    medecin_directeur: settings?.medecin_directeur || '',
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!settings);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    loadParams();
-  }, []);
-
-  const loadParams = async () => {
-    setLoading(true);
-    try {
-      const res = await apiService.getParametresCentre();
-      if (res.success && res.data) {
-        const p = res.data;
-        setForm({
-          nom_centre: p.nom_centre || '',
-          adresse: p.adresse || '',
-          telephone: p.telephone || '',
-          email: p.email || '',
-          logo_url: p.logo_url || '',
-          devise: p.devise || 'Ar',
-          medecin_directeur: p.medecin_directeur || '',
-        });
-      }
-    } catch {
-      toast.error('Erreur de chargement des paramètres');
-    } finally {
+    if (settings) {
+      setForm({
+        nom_centre: settings.nom_centre || '',
+        adresse: settings.adresse || '',
+        telephone: settings.telephone || '',
+        email: settings.email || '',
+        logo_url: settings.logo_url || '',
+        devise: settings.devise || 'Ar',
+        medecin_directeur: settings.medecin_directeur || '',
+      });
       setLoading(false);
     }
-  };
+  }, [settings]);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -59,6 +49,7 @@ export default function SuperAdminSettingsPage() {
       const res = await apiService.updateParametresCentre(form);
       if (res.success) {
         toast.success('Paramètres mis à jour avec succès');
+        reload();
       } else {
         toast.error(res.message || 'Erreur de sauvegarde');
       }

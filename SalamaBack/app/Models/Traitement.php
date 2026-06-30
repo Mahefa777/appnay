@@ -215,9 +215,10 @@ class Traitement extends Model
     }
 
     /**
-     * Obtenir le statut du traitement
+     * Obtenir le statut calculé du traitement
+     * Note: volontairement nommé 'statut_calcule' pour ne pas écraser la colonne 'statut'
      */
-    public function getStatutAttribute(): string
+    public function getStatutCalculeAttribute(): string
     {
         if ($this->fait) {
             return 'Effectué';

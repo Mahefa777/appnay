@@ -56,7 +56,7 @@ class PatientController extends Controller
         $sortBy      = in_array($request->get('sort_by'), $allowedSort) ? $request->get('sort_by') : 'created_at';
         $sortOrder   = $request->get('sort_order', 'desc') === 'asc' ? 'asc' : 'desc';
 
-        $perPage  = $request->get('per_page', 20);
+        $perPage  = min((int) $request->get('per_page', 20), 100);
         $patients = $query->orderBy($sortBy, $sortOrder)->paginate($perPage);
 
         return response()->json([
@@ -283,15 +283,18 @@ class PatientController extends Controller
             },
         ]);
 
+        $patient->loadCount(['consultations', 'analyses', 'traitements']);
+        $patient->load(['lastConsultation']);
+
         return response()->json([
             'success' => true,
             'data' => [
                 'patient' => $patient,
                 'statistics' => [
-                    'nb_consultations' => $patient->nb_consultations,
-                    'nb_analyses' => $patient->nb_analyses,
-                    'nb_traitements' => $patient->nb_traitements,
-                    'derniere_consultation' => $patient->last_consultation
+                    'nb_consultations' => $patient->consultations_count,
+                    'nb_analyses' => $patient->analyses_count,
+                    'nb_traitements' => $patient->traitements_count,
+                    'derniere_consultation' => $patient->lastConsultation->first()
                 ]
             ]
         ]);
@@ -302,13 +305,12 @@ class PatientController extends Controller
      */
     public function statistics(): JsonResponse
     {
-        $stats = [
-            'total_patients'    => Patient::count(),
-            'patients_hommes'   => Patient::where('sexe', 'M')->count(),
-            'patients_femmes'   => Patient::where('sexe', 'F')->count(),
-            'patients_ce_mois'  => Patient::whereMonth('created_at', now()->month)
-                                         ->whereYear('created_at', now()->year)->count(),
-        ];
+        $stats = Patient::selectRaw('
+            COUNT(*) as total_patients,
+            SUM(CASE WHEN sexe = "M" THEN 1 ELSE 0 END) as patients_hommes,
+            SUM(CASE WHEN sexe = "F" THEN 1 ELSE 0 END) as patients_femmes,
+            SUM(CASE WHEN MONTH(created_at) = ? AND YEAR(created_at) = ? THEN 1 ELSE 0 END) as patients_ce_mois
+        ', [now()->month, now()->year])->first();
 
         return response()->json(['success' => true, 'data' => $stats]);
     }
@@ -318,7 +320,7 @@ class PatientController extends Controller
      */
     public function search(Request $request): JsonResponse
     {
-        $query = Patient::with(['consultations', 'analyses']);
+        $query = Patient::withCount(['consultations']);
 
         // Advanced search
         if ($request->filled('q')) {
@@ -418,35 +420,36 @@ class PatientController extends Controller
      */
     public function medicalSummary($id): JsonResponse
     {
-        $patient = Patient::find($id);
+        $patient = Patient::withCount([
+                'consultations', 'analyses', 'traitements', 'echoCpn', 'rdv'
+            ])
+            ->with([
+                'lastConsultation',
+                'rdv' => fn($q) => $q->where('date_rdv', '>=', now())->orderBy('date_rdv'),
+                'analyses.resultats' => fn($q) => $q->orderBy('date_analyse', 'desc')->take(5),
+                'traitements' => fn($q) => $q->where('statut', 'en_cours')
+                    ->with(['medicamentObj'])
+                    ->orderBy('date', 'desc'),
+            ])
+            ->find($id);
+
         if (!$patient) {
             return response()->json(['success' => false, 'message' => 'Patient introuvable'], 404);
         }
 
         $summary = [
             'patient' => $patient,
-            'derniere_consultation' => $patient->last_consultation,
+            'derniere_consultation' => $patient->lastConsultation->first(),
             'statistiques' => [
-                'nb_consultations' => $patient->nb_consultations,
-                'nb_analyses' => $patient->nb_analyses,
-                'nb_traitements' => $patient->nb_traitements,
-                'nb_echo_cpn' => $patient->echoCpn()->count(),
-                'nb_rdv' => $patient->rdv()->count(),
+                'nb_consultations' => $patient->consultations_count,
+                'nb_analyses' => $patient->analyses_count,
+                'nb_traitements' => $patient->traitements_count,
+                'nb_echo_cpn' => $patient->echo_cpn_count,
+                'nb_rdv' => $patient->rdv_count,
             ],
-            'prochain_rdv' => $patient->rdv()
-                ->where('date_rdv', '>=', now())
-                ->orderBy('date_rdv')
-                ->first(),
-            'dernieres_analyses' => $patient->analyses()
-                ->with(['resultats'])
-                ->orderBy('date_analyse', 'desc')
-                ->take(5)
-                ->get(),
-            'traitements_en_cours' => $patient->traitements()
-                ->where('statut', 'en_cours')
-                ->with(['medicamentObj'])
-                ->orderBy('date', 'desc')
-                ->get(),
+            'prochain_rdv' => $patient->rdv->first(),
+            'dernieres_analyses' => $patient->analyses,
+            'traitements_en_cours' => $patient->traitements,
         ];
 
         return response()->json([
@@ -510,7 +513,8 @@ class PatientController extends Controller
      */
     public function export(Request $request): JsonResponse
     {
-        $query = Patient::with(['consultations', 'analyses']);
+        $query = Patient::withCount(['consultations', 'analyses'])
+            ->with('lastConsultation');
 
         // Apply same filters as search
         if ($request->filled('date_debut')) {
@@ -523,26 +527,27 @@ class PatientController extends Controller
             $query->where('actif', $request->boolean('actif'));
         }
 
-        $patients = $query->orderBy('created_at', 'desc')->get();
-        
-        $exportData = $patients->map(function ($patient) {
-            return [
-                'ID' => $patient->id,
-                'Nom' => $patient->nom ?? '',
-                'Prénom' => $patient->prenom ?? '',
-                'Âge' => $patient->age ?? 0,
-                'Sexe' => $patient->sexe ?? '',
-                'Téléphone' => $patient->phone ?? '',
-                'Email' => $patient->email ?? '',
-                'Adresse' => $patient->address ?? '',
-                'Profession' => $patient->profession ?? '',
-                'Groupe Sanguin' => $patient->groupe_sanguin ?? $patient->blood_type ?? '',
-                'Date de Naissance' => $patient->date_of_birth?->format('Y-m-d') ?? '',
-                'Date Création' => $patient->created_at->format('Y-m-d H:i:s'),
-                'Nb Consultations' => $patient->nb_consultations,
-                'Nb Analyses' => $patient->nb_analyses,
-                'Dernière Consultation' => $patient->last_consultation?->date ?? '',
-            ];
+        $exportData = [];
+        $query->orderBy('created_at', 'desc')->chunk(200, function ($patients) use (&$exportData) {
+            foreach ($patients as $patient) {
+                $exportData[] = [
+                    'ID' => $patient->id,
+                    'Nom' => $patient->nom ?? '',
+                    'Prénom' => $patient->prenom ?? '',
+                    'Âge' => $patient->age ?? 0,
+                    'Sexe' => $patient->sexe ?? '',
+                    'Téléphone' => $patient->phone ?? '',
+                    'Email' => $patient->email ?? '',
+                    'Adresse' => $patient->address ?? '',
+                    'Profession' => $patient->profession ?? '',
+                    'Groupe Sanguin' => $patient->groupe_sanguin ?? $patient->blood_type ?? '',
+                    'Date de Naissance' => $patient->date_of_birth?->format('Y-m-d') ?? '',
+                    'Date Création' => $patient->created_at->format('Y-m-d H:i:s'),
+                    'Nb Consultations' => $patient->consultations_count,
+                    'Nb Analyses' => $patient->analyses_count,
+                    'Dernière Consultation' => $patient->lastConsultation->first()?->date ?? '',
+                ];
+            }
         });
 
         return response()->json([
