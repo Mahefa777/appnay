@@ -17,6 +17,12 @@ class MaterielController extends Controller
     {
         $query = Materiel::with('composants');
 
+        // ── Isolation par établissement ──
+        $personnel = auth()->user() ?? $request->user();
+        if ($personnel && !empty($personnel->etablissement_id)) {
+            $query->where('etablissement_id', $personnel->etablissement_id);
+        }
+
         // Recherche par nom
         if ($request->has('search')) {
             $search = $request->get('search');
@@ -198,13 +204,19 @@ class MaterielController extends Controller
     /**
      * Obtenir les statistiques
      */
-    public function statistiques(): JsonResponse
+    public function statistiques(Request $request): JsonResponse
     {
         try {
-            $total = Materiel::count();
-            $ensembles = Materiel::where('est_ensemble', true)->count();
-            $simples = Materiel::where('est_ensemble', false)->count();
-            $totalQuantite = Materiel::sum('quantite');
+            $personnel = auth()->user() ?? $request->user();
+            $etabId = $personnel?->etablissement_id;
+
+            $base = Materiel::query();
+            if ($etabId) $base->where('etablissement_id', $etabId);
+
+            $total         = (clone $base)->count();
+            $ensembles     = (clone $base)->where('est_ensemble', true)->count();
+            $simples       = (clone $base)->where('est_ensemble', false)->count();
+            $totalQuantite = (clone $base)->sum('quantite');
 
             return response()->json([
                 'success' => true,

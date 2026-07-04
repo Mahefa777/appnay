@@ -171,8 +171,8 @@ export default function SuperadminEtablissementCreatePage({ enabled = false }) {
             />
           </div>
           <div className="flex justify-end">
-            <Button type="submit" disabled={loading} className="bg-teal-600 hover:bg-teal-700 text-white">
-              {loading ? 'Création...' : 'Créer l’établissement'}
+            <Button type="submit" loading={loading} className="bg-teal-600 hover:bg-teal-700 text-white">
+              Créer l'établissement
             </Button>
           </div>
         </form>

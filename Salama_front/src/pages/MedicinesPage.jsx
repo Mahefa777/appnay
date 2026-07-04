@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
-import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X, RefreshCw, PlusCircle, MinusCircle } from 'lucide-react';
+import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X, RefreshCw, PlusCircle, MinusCircle, History } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/Dialog.jsx';
+import { ExportButton } from '../components/ExportButton.jsx';
 import apiService from '../services/apiService.js';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
@@ -15,8 +16,10 @@ export default function MedicinesPage() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState({ total: 0, stock_bas: 0, expires: 0, expire_bientot: 0 });
+  const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
   const [filtre, setFiltre] = useState('tous');
+  const [categorieFiltre, setCategorieFiltre] = useState('');
   const [sortBy, setSortBy] = useState(() => localStorage.getItem('medicines_sort_by') || '');
   const [sortOrder, setSortOrder] = useState(() => localStorage.getItem('medicines_sort_order') || 'asc');
   const [sortKey, setSortKey] = useState(0);
@@ -28,7 +31,11 @@ export default function MedicinesPage() {
   const [viewingMedicine, setViewingMedicine] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, medicine: null });
   const [stockAdjust, setStockAdjust] = useState({ isOpen: false, medicine: null, mode: 'increase' });
-  const [adjustForm, setAdjustForm] = useState({ unites: 'pieces', quantite: '', plaquettesParBoite: '', comprimesParPlaquette: '' });
+  const [adjustForm, setAdjustForm] = useState({ unites: 'pieces', quantite: '', motif: '', plaquettesParBoite: '', comprimesParPlaquette: '' });
+  const [movements, setMovements] = useState([]);
+  const [movementsOpen, setMovementsOpen] = useState(false);
+  const [movementsLoading, setMovementsLoading] = useState(false);
+  const [movementsMedicine, setMovementsMedicine] = useState(null);
 
   const [formData, setFormData] = useState({
     nom: '',
@@ -41,7 +48,17 @@ export default function MedicinesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, filtre, sortBy, sortOrder]);
+  }, [search, filtre, sortBy, sortOrder, categorieFiltre]);
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const res = await apiService.getMedicineCategories();
+        if (res.success) setCategories(res.data || []);
+      } catch (_) {}
+    };
+    fetchCategories();
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -51,6 +68,7 @@ export default function MedicinesPage() {
         if (filtre === 'stock_bas') params.stock_bas = 'true';
         if (filtre === 'expire') params.expire = 'true';
         if (filtre === 'expire_bientot') params.expire_bientot = 'true';
+        if (categorieFiltre) params.category = categorieFiltre;
         if (sortBy) { params.sort_by = sortBy; params.sort_order = sortOrder; }
 
         const [dataRes, statsRes] = await Promise.all([
@@ -71,7 +89,7 @@ export default function MedicinesPage() {
       }
     };
     fetchData();
-  }, [page, search, filtre, sortBy, sortOrder, sortKey]);
+  }, [page, search, filtre, sortBy, sortOrder, sortKey, categorieFiltre]);
 
   const loadData = () => setSortKey((k) => k + 1);
 
@@ -189,7 +207,6 @@ export default function MedicinesPage() {
       return;
     }
 
-    // Calculer le nombre réel d'unités selon le conditionnement
     let totalUnites = qte;
     if (adjustForm.unites === 'boite') {
       const ppb = parseInt(adjustForm.plaquettesParBoite, 10);
@@ -208,13 +225,14 @@ export default function MedicinesPage() {
       totalUnites = qte * cpp;
     }
 
-    const newQuantite = mode === 'increase'
-      ? (medicine.quantite || 0) + totalUnites
-      : Math.max(0, (medicine.quantite || 0) - totalUnites);
+    const operation = mode === 'increase' ? 'add' : 'subtract';
 
     try {
-      const payload = { ...medicine, quantite: newQuantite };
-      const res = await apiService.updateMedicine(medicine.id, payload);
+      const res = await apiService.post('/medicines/' + medicine.id + '/stock', {
+        operation,
+        stock_quantity: totalUnites,
+        motif: adjustForm.motif || null,
+      });
       if (res.success) {
         toast.success(mode === 'increase'
           ? `+${totalUnites} unité${totalUnites > 1 ? 's' : ''} ajouté${totalUnites > 1 ? 'es' : ''} au stock`
@@ -290,6 +308,18 @@ export default function MedicinesPage() {
     handleEdit(viewingMedicine);
   };
 
+  const handleViewMovements = async (medicine) => {
+    setMovementsMedicine(medicine);
+    setMovementsOpen(true);
+    setMovementsLoading(true);
+    setMovements([]);
+    try {
+      const res = await apiService.getMedicineStockMovements(medicine.id);
+      if (res.success) setMovements(res.data.data || []);
+    } catch (_) {}
+    setMovementsLoading(false);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -308,6 +338,20 @@ export default function MedicinesPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Actualiser
           </Button>
+          <ExportButton
+            data={data.map(m => ({
+              Nom: m.nom,
+              Prix: m.prix,
+              Quantité: m.quantite,
+              'Seuil alerte': m.seuil_alerte,
+              'Date expiration': m.date_expiration ? new Date(m.date_expiration).toLocaleDateString('fr-FR') : '-',
+              Description: m.description || ''
+            }))}
+            fileName="medicaments"
+            title="Liste des médicaments"
+            variant="outline"
+            size="default"
+          />
           <Button onClick={handleAdd} className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
             Ajouter
@@ -391,6 +435,18 @@ export default function MedicinesPage() {
               <option value="expire">Expirés</option>
               <option value="expire_bientot">Expirent bientôt</option>
             </select>
+            {categories.length > 0 && (
+              <select
+                value={categorieFiltre}
+                onChange={(e) => setCategorieFiltre(e.target.value)}
+                className="h-10 px-3 rounded-md border border-input bg-background text-sm min-w-[150px]"
+              >
+                <option value="">Toutes catégories</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            )}
             <select
               value={sortBy ? sortBy + '|' + sortOrder : ''}
               onChange={(e) => {
@@ -470,6 +526,9 @@ export default function MedicinesPage() {
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => handleStockAdjustOpen(medicine, 'decrease')} className="flex items-center gap-1 text-orange-600 hover:text-orange-700 hover:bg-orange-50" title="Diminuer le stock">
                             <MinusCircle className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => handleViewMovements(medicine)} className="flex items-center gap-1 text-blue-600 hover:text-blue-700 hover:bg-blue-50" title="Historique des mouvements">
+                            <History className="h-3.5 w-3.5" />
                           </Button>
                           <Button variant="outline" size="sm" onClick={() => handleView(medicine)} className="flex items-center gap-1">
                             <Eye className="h-3 w-3" />
@@ -647,6 +706,66 @@ export default function MedicinesPage() {
         cancelText="Annuler"
       />
 
+      {/* Modal Historique des mouvements */}
+      <Dialog open={movementsOpen} onOpenChange={(v) => { if (!v) setMovementsOpen(false); }}>
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="h-5 w-5 text-blue-600" />
+              Historique des mouvements — {movementsMedicine?.nom || ''}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            {movementsLoading ? (
+              <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-teal-600 mx-auto"></div>
+                <p className="text-gray-500 text-sm mt-2">Chargement...</p>
+              </div>
+            ) : movements.length === 0 ? (
+              <div className="text-center py-8 text-gray-400">
+                <History className="h-10 w-10 mx-auto mb-2 opacity-30" />
+                <p>Aucun mouvement enregistré</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left py-2 px-3 font-medium text-gray-600">Date</th>
+                      <th className="text-left py-2 px-3 font-medium text-gray-600">Type</th>
+                      <th className="text-right py-2 px-3 font-medium text-gray-600">Qté</th>
+                      <th className="text-right py-2 px-3 font-medium text-gray-600">Avant</th>
+                      <th className="text-right py-2 px-3 font-medium text-gray-600">Après</th>
+                      <th className="text-left py-2 px-3 font-medium text-gray-600">Motif</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movements.map((m) => (
+                      <tr key={m.id} className="border-b hover:bg-gray-50">
+                        <td className="py-2 px-3 text-gray-500 whitespace-nowrap">
+                          {m.created_at ? new Date(m.created_at).toLocaleString('fr-FR') : '-'}
+                        </td>
+                        <td className="py-2 px-3">
+                          <Badge variant="outline" className={
+                            m.type === 'entree' ? 'bg-green-50 text-green-700 border-green-200' :
+                            m.type === 'sortie' ? 'bg-red-50 text-red-700 border-red-200' :
+                            'bg-gray-50 text-gray-700 border-gray-200'
+                          }>{m.type_libelle || m.type}</Badge>
+                        </td>
+                        <td className="py-2 px-3 text-right font-medium">{m.quantite}</td>
+                        <td className="py-2 px-3 text-right text-gray-500">{m.stock_avant}</td>
+                        <td className="py-2 px-3 text-right font-medium">{m.stock_apres}</td>
+                        <td className="py-2 px-3 text-gray-500">{m.motif || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Modal ajustement stock */}
       <Dialog open={stockAdjust.isOpen} onOpenChange={(v) => { if (!v) setStockAdjust({ isOpen: false, medicine: null, mode: 'increase' }); }}>
         <DialogContent className="sm:max-w-sm">
@@ -727,6 +846,14 @@ export default function MedicinesPage() {
                 placeholder="Entrez la quantité"
                 value={adjustForm.quantite}
                 onChange={(e) => setAdjustForm({ ...adjustForm, quantite: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Motif (optionnel)</label>
+              <Input
+                placeholder="Ex: Réapprovisionnement, retour patient..."
+                value={adjustForm.motif}
+                onChange={(e) => setAdjustForm({ ...adjustForm, motif: e.target.value })}
               />
             </div>
           </div>

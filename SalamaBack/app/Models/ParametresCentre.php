@@ -23,6 +23,8 @@ class ParametresCentre extends Model
 {
     use HasFactory;
 
+    protected $table = 'parametres_centre';
+
     /**
      * Les attributs qui sont mass assignable.
      *

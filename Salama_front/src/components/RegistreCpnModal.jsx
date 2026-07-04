@@ -409,14 +409,10 @@ export default function RegistreCpnModal({ isOpen, onClose, onSuccess, editingEn
             </Button>
             <Button
               type="submit"
-              disabled={loading}
+              loading={loading}
               className="min-w-[120px]"
             >
-              {loading ? (
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-              ) : (
-                editingEntry ? 'Mettre à jour' : 'Ajouter'
-              )}
+              {editingEntry ? 'Mettre à jour' : 'Ajouter'}
             </Button>
           </div>
         </form>

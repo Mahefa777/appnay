@@ -18,6 +18,12 @@ class AnalyseRegistreController extends Controller
         try {
             $query = AnalyseRegistre::with('examens');
 
+            // ── Isolation par établissement ──
+            $personnel = auth()->user() ?? $request->user();
+            if ($personnel && !empty($personnel->etablissement_id)) {
+                $query->where('etablissement_id', $personnel->etablissement_id);
+            }
+
             // Recherche par nom/prénom
             if ($request->has('search')) {
                 $search = $request->get('search');
@@ -193,13 +199,19 @@ class AnalyseRegistreController extends Controller
     /**
      * Obtenir les statistiques
      */
-    public function statistiques(): JsonResponse
+    public function statistiques(Request $request): JsonResponse
     {
         try {
-            $total = AnalyseRegistre::count();
-            $paye = AnalyseRegistre::where('statut_paiement', 'paye')->count();
-            $recu = AnalyseRegistre::where('statut_paiement', 'recu')->count();
-            $nonPaye = AnalyseRegistre::where('statut_paiement', 'non_paye')->count();
+            $personnel = auth()->user() ?? $request->user();
+            $etabId = $personnel?->etablissement_id;
+
+            $base = AnalyseRegistre::query();
+            if ($etabId) $base->where('etablissement_id', $etabId);
+
+            $total   = (clone $base)->count();
+            $paye    = (clone $base)->where('statut_paiement', 'paye')->count();
+            $recu    = (clone $base)->where('statut_paiement', 'recu')->count();
+            $nonPaye = (clone $base)->where('statut_paiement', 'non_paye')->count();
 
             return response()->json([
                 'success' => true,

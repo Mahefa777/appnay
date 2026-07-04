@@ -533,14 +533,10 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
               </Button>
               <Button
                 onClick={confirmDelete}
-                disabled={loading}
+                loading={loading}
                 className="bg-red-600 hover:bg-red-700"
               >
-                {loading ? (
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                ) : (
-                  'Supprimer'
-                )}
+                Supprimer
               </Button>
             </div>
           </div>

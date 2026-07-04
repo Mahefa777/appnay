@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Medicine extends Model
 {
@@ -157,6 +158,16 @@ class Medicine extends Model
         return $this->date_expiration
             && !$this->date_expiration->isPast()
             && $this->date_expiration->diffInDays(now()) <= 30;
+    }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    public function getValeurStockAttribute(): float
+    {
+        return ($this->quantite ?? 0) * ($this->prix ?? 0);
     }
 
     public static function validationRules(): array

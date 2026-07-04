@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Medicine;
+use App\Models\StockMovement;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Carbon\Carbon;
@@ -16,6 +17,12 @@ class MedicineController extends Controller
     {
         try {
             $query = Medicine::query();
+
+            // ── Isolation par établissement ──
+            $personnel = auth()->user() ?? $request->user();
+            if ($personnel && !empty($personnel->etablissement_id)) {
+                $query->where('etablissement_id', $personnel->etablissement_id);
+            }
 
             // Recherche par nom
             if ($request->filled('search')) {
@@ -122,18 +129,23 @@ class MedicineController extends Controller
     }
 
     // ── Statistiques ─────────────────────────────────────────────────────
-    public function statistiques(): JsonResponse
+    public function statistiques(Request $request): JsonResponse
     {
+        $personnel = auth()->user() ?? $request->user();
+        $etabId = $personnel?->etablissement_id;
+        $base = Medicine::query();
+        if ($etabId) $base->where('etablissement_id', $etabId);
+
         return response()->json([
             'success' => true,
             'data' => [
-                'total'          => Medicine::count(),
-                'stock_bas'      => Medicine::whereRaw('(
+                'total'          => (clone $base)->count(),
+                'stock_bas'      => (clone $base)->whereRaw('(
                     (quantite IS NOT NULL AND quantite <= seuil_alerte)
                     OR (stock_quantity IS NOT NULL AND stock_quantity <= min_stock_level)
                 )')->count(),
-                'expires'        => Medicine::whereRaw('COALESCE(date_expiration, expiry_date) < ?', [now()])->count(),
-                'expire_bientot' => Medicine::whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)])->count(),
+                'expires'        => (clone $base)->whereRaw('COALESCE(date_expiration, expiry_date) < ?', [now()])->count(),
+                'expire_bientot' => (clone $base)->whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)])->count(),
             ]
         ]);
     }
@@ -196,27 +208,56 @@ class MedicineController extends Controller
         $request->validate([
             'operation' => 'required|in:set,add,subtract',
             'stock_quantity' => 'required|integer',
+            'motif' => 'nullable|string|max:500',
         ]);
 
         $op = $request->operation;
         $qty = (int) $request->stock_quantity;
-
-        // Normalize underlying fields
         $current = $medicine->quantite ?? $medicine->stock_quantity ?? 0;
 
         if ($op === 'set') {
             $new = $qty;
         } elseif ($op === 'add') {
             $new = $current + $qty;
-        } else { // subtract
+        } else {
             $new = max(0, $current - $qty);
         }
+
+        $diff = $new - $current;
+        $type = $diff > 0 ? 'entree' : ($diff < 0 ? 'sortie' : 'ajustement');
 
         $medicine->quantite = $new;
         $medicine->stock_quantity = $new;
         $medicine->save();
 
+        StockMovement::create([
+            'medicine_id' => $medicine->id,
+            'type' => $type,
+            'quantite' => abs($diff),
+            'stock_avant' => $current,
+            'stock_apres' => $new,
+            'motif' => $request->motif,
+            'personnel_id' => $request->user()?->id,
+            'etablissement_id' => $request->user()?->etablissement_id ?? $medicine->etablissement_id,
+        ]);
+
         return response()->json(['success' => true, 'data' => $medicine->fresh(), 'message' => 'Stock mis à jour']);
+    }
+
+    // ── Historique des mouvements d'un médicament ────────────────────────
+    public function stockMovements($id): JsonResponse
+    {
+        try {
+            $medicine = Medicine::findOrFail($id);
+            $movements = $medicine->stockMovements()
+                ->with('personnel')
+                ->orderBy('created_at', 'desc')
+                ->paginate(20);
+
+            return response()->json(['success' => true, 'data' => $movements]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Erreur: ' . $e->getMessage()], 500);
+        }
     }
 
     // ── Normalize request fields to support both French and English payloads

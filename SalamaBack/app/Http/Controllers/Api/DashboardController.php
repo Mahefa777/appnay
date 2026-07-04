@@ -8,6 +8,8 @@ use App\Models\Doctor;
 use App\Models\Consultation;
 use App\Models\RegistrePf;
 use App\Models\Appointment;
+use App\Models\Medicine;
+use App\Models\StockMovement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -19,130 +21,161 @@ class DashboardController extends Controller
     private const CACHE_DURATION = 15;
     private const CACHE_KEY_PREFIX = 'dashboard_stats_';
 
+    /**
+     * Récupère l'établissement_id du personnel authentifié.
+     */
+    private function getEtablissementId(): ?int
+    {
+        $personnel = auth()->user() ?? request()->user();
+        if ($personnel && isset($personnel->etablissement_id)) {
+            return (int) $personnel->etablissement_id;
+        }
+        return null;
+    }
+
     public function stats(): JsonResponse
     {
         try {
-            // Use cache for expensive queries
-            $cacheKey = self::CACHE_KEY_PREFIX . date('Y-m-d-H');
-            
-            $stats = Cache::remember($cacheKey, self::CACHE_DURATION * 60, function () {
-                return $this->computeStats();
+            $etablissementId = $this->getEtablissementId();
+
+            // La clé de cache est spécifique à chaque établissement
+            $cacheKey = self::CACHE_KEY_PREFIX . ($etablissementId ?? 'global') . '_' . date('Y-m-d-H');
+
+            $stats = Cache::remember($cacheKey, self::CACHE_DURATION * 60, function () use ($etablissementId) {
+                return $this->computeStats($etablissementId);
             });
 
             return response()->json([
                 'success' => true,
-                'data' => $stats,
-                'cached' => Cache::has($cacheKey)
+                'data'    => $stats,
+                'cached'  => Cache::has($cacheKey),
             ]);
-            
+
         } catch (\Exception $e) {
             \Log::error('Dashboard stats error: ' . $e->getMessage());
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la récupération des statistiques',
-                'data' => $this->getEmptyStats()
+                'data'    => $this->getEmptyStats(),
             ], 500);
         }
     }
 
     /**
-     * Compute all dashboard statistics with optimized queries
+     * Compute all dashboard statistics filtered by établissement.
      */
-    private function computeStats(): array
+    private function computeStats(?int $etablissementId): array
     {
-        $today = Carbon::today();
+        $today        = Carbon::today();
         $sevenDaysAgo = Carbon::now()->subDays(7);
 
-        // Use single queries for better performance
-        $patientStats = $this->getPatientStats();
-        $doctorStats = $this->getDoctorStats();
-        $consultationStats = $this->getConsultationStats($today);
-        $registrePfStats = $this->getRegistrePfStats($today);
-        $revenueStats = $this->getRevenueStats();
-        
-        // Get recent data with optimized queries
-        $recentData = $this->getRecentData($sevenDaysAgo, $today);
+        $patientStats       = $this->getPatientStats($etablissementId);
+        $doctorStats        = $this->getDoctorStats($etablissementId);
+        $consultationStats  = $this->getConsultationStats($today, $etablissementId);
+        $registrePfStats    = $this->getRegistrePfStats($today, $etablissementId);
+        $revenueStats       = $this->getRevenueStats($etablissementId);
+        $pharmacyStockStats = $this->getPharmacyStockStats();
+        $recentData         = $this->getRecentData($sevenDaysAgo, $today, $etablissementId);
 
-        // Map to frontend-friendly keys used by Salama_front
-        $monthlyPatients = Patient::whereMonth('created_at', Carbon::now()->month)
-            ->whereYear('created_at', Carbon::now()->year)
-            ->count();
+        // Patients créés ce mois
+        $patientQuery = Patient::whereMonth('created_at', Carbon::now()->month)
+            ->whereYear('created_at', Carbon::now()->year);
+        if ($etablissementId) {
+            $patientQuery->where('etablissement_id', $etablissementId);
+        }
+        $monthlyPatients = $patientQuery->count();
 
-        $monthlyConsultations = Consultation::whereMonth('created_at', Carbon::now()->month)
-            ->whereYear('created_at', Carbon::now()->year)
-            ->count();
+        // Consultations créées ce mois
+        $consultQuery = Consultation::whereMonth('created_at', Carbon::now()->month)
+            ->whereYear('created_at', Carbon::now()->year);
+        if ($etablissementId) {
+            $consultQuery->where('etablissement_id', $etablissementId);
+        }
+        $monthlyConsultations = $consultQuery->count();
 
         $totalRevenue = $revenueStats['monthly_revenue'] ?? 0;
 
-        $paymentRate = 0;
-        $paid = $consultationStats['paid_consultations'] ?? 0;
-        $unpaid = $consultationStats['unpaid_consultations'] ?? 0;
+        $paymentRate  = 0;
+        $paid         = $consultationStats['paid_consultations'] ?? 0;
+        $unpaid       = $consultationStats['unpaid_consultations'] ?? 0;
         $totalForRate = $paid + $unpaid;
         if ($totalForRate > 0) {
             $paymentRate = (int) round(($paid / $totalForRate) * 100);
         }
 
         $mapped = [
-            'total_patients' => (int) ($patientStats['patients_count'] ?? 0),
-            'patients_actifs' => (int) ($patientStats['patients_actifs'] ?? 0),
-            'new_patients_this_month' => (int) $monthlyPatients,
-            'total_consultations' => (int) ($consultationStats['consultations_count'] ?? 0),
+            'total_patients'           => (int) ($patientStats['patients_count'] ?? 0),
+            'patients_actifs'          => (int) ($patientStats['patients_actifs'] ?? 0),
+            'new_patients_this_month'  => (int) $monthlyPatients,
+            'total_consultations'      => (int) ($consultationStats['consultations_count'] ?? 0),
             'consultations_this_month' => (int) $monthlyConsultations,
-            'total_revenue' => (float) $totalRevenue,
-            'revenue_this_month' => (float) $totalRevenue,
-            'payment_rate' => $paymentRate,
-            'paid_consultations' => (int) $paid,
+            'total_revenue'            => (float) $totalRevenue,
+            'revenue_this_month'       => (float) $totalRevenue,
+            'payment_rate'             => $paymentRate,
+            'paid_consultations'       => (int) $paid,
         ];
 
-        return array_merge($mapped, $doctorStats, $registrePfStats, $recentData);
+        return array_merge($mapped, $doctorStats, $registrePfStats, $pharmacyStockStats, $recentData);
     }
 
     /**
-     * Get patient statistics with single query
+     * Statistiques patients filtrées par établissement.
      */
-    private function getPatientStats(): array
+    private function getPatientStats(?int $etablissementId): array
     {
-        $stats = Patient::selectRaw('
+        $query = Patient::selectRaw('
             COUNT(*) as patients_count,
             SUM(CASE WHEN gender = "male" OR gender = "M" THEN 1 ELSE 0 END) as patients_hommes,
             SUM(CASE WHEN gender = "female" OR gender = "F" THEN 1 ELSE 0 END) as patients_femmes,
             SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) as patients_today
-        ')->first();
+        ');
+
+        if ($etablissementId) {
+            $query->where('etablissement_id', $etablissementId);
+        }
+
+        $stats = $query->first();
 
         return [
-            'patients_count' => (int) $stats->patients_count,
+            'patients_count'  => (int) $stats->patients_count,
             'patients_hommes' => (int) $stats->patients_hommes,
             'patients_femmes' => (int) $stats->patients_femmes,
-            'patients_today' => (int) $stats->patients_today,
+            'patients_today'  => (int) $stats->patients_today,
             'patients_actifs' => (int) $stats->patients_count,
         ];
     }
 
     /**
-     * Get doctor statistics with single query
+     * Statistiques médecins filtrées par établissement.
      */
-    private function getDoctorStats(): array
+    private function getDoctorStats(?int $etablissementId): array
     {
-        $stats = Doctor::selectRaw('
+        $query = Doctor::selectRaw('
             COUNT(*) as doctors_count,
             0 as doctors_actifs,
             SUM(CASE WHEN JSON_EXTRACT(availability, "$.days") LIKE ? THEN 1 ELSE 0 END) as doctors_disponibles_aujourdhui
-        ', [ '%' . Carbon::now()->format('l') . '%' ])->first();
+        ', ['%' . Carbon::now()->format('l') . '%']);
+
+        if ($etablissementId) {
+            $query->where('etablissement_id', $etablissementId);
+        }
+
+        $stats = $query->first();
 
         return [
-            'doctors_count' => (int) $stats->doctors_count,
-            'doctors_actifs' => 0,
-            'doctors_disponibles_aujourdhui' => (int) $stats->doctors_disponibles_aujourdhui,
+            'doctors_count'                    => (int) $stats->doctors_count,
+            'doctors_actifs'                   => 0,
+            'doctors_disponibles_aujourdhui'   => (int) $stats->doctors_disponibles_aujourdhui,
         ];
     }
 
     /**
-     * Get consultation statistics with optimized query
+     * Statistiques consultations filtrées par établissement.
      */
-    private function getConsultationStats(Carbon $today): array
+    private function getConsultationStats(Carbon $today, ?int $etablissementId): array
     {
-        $stats = Consultation::selectRaw('
+        $query = Consultation::selectRaw('
             COUNT(*) as consultations_count,
             SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END) as consultations_today,
             SUM(CASE WHEN statut = "completed" THEN 1 ELSE 0 END) as completed_consultations,
@@ -152,223 +185,313 @@ class DashboardController extends Controller
             SUM(CASE WHEN statut_paiement = "unpaid" THEN 1 ELSE 0 END) as unpaid_consultations,
             SUM(CASE WHEN statut_paiement = "pending" THEN 1 ELSE 0 END) as pending_payments,
             COALESCE(SUM(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as total_revenue
-        ', [$today->format('Y-m-d')])->first();
+        ', [$today->format('Y-m-d')]);
+
+        if ($etablissementId) {
+            $query->where('etablissement_id', $etablissementId);
+        }
+
+        $stats = $query->first();
 
         return [
-            'consultations_count' => (int) $stats->consultations_count,
-            'consultations_today' => (int) $stats->consultations_today,
-            'completed_consultations' => (int) $stats->completed_consultations,
-            'pending_consultations' => (int) $stats->pending_consultations,
-            'cancelled_consultations' => (int) $stats->cancelled_consultations,
-            'paid_consultations' => (int) $stats->paid_consultations,
-            'unpaid_consultations' => (int) $stats->unpaid_consultations,
-            'pending_payments' => (int) $stats->pending_payments,
-            'total_revenue' => (float) $stats->total_revenue,
+            'consultations_count'      => (int) $stats->consultations_count,
+            'consultations_today'      => (int) $stats->consultations_today,
+            'completed_consultations'  => (int) $stats->completed_consultations,
+            'pending_consultations'    => (int) $stats->pending_consultations,
+            'cancelled_consultations'  => (int) $stats->cancelled_consultations,
+            'paid_consultations'       => (int) $stats->paid_consultations,
+            'unpaid_consultations'     => (int) $stats->unpaid_consultations,
+            'pending_payments'         => (int) $stats->pending_payments,
+            'total_revenue'            => (float) $stats->total_revenue,
         ];
     }
 
     /**
-     * Get Registre PF statistics
+     * Statistiques Registre PF filtrées par établissement.
      */
-    private function getRegistrePfStats(Carbon $today): array
+    private function getRegistrePfStats(Carbon $today, ?int $etablissementId): array
     {
-        $stats = RegistrePf::selectRaw('
+        $query = RegistrePf::selectRaw('
             COUNT(*) as registre_pf_count,
             SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END) as registre_pf_today,
             SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) = ? THEN 1 ELSE 0 END) as rdv_aujourdhui,
             SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) > CURDATE() AND DATE(rdv) <= DATE_ADD(CURDATE(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) as rdv_avenir,
             SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) < CURDATE() THEN 1 ELSE 0 END) as rdv_en_retard
-        ', [$today->format('Y-m-d'), $today->format('Y-m-d')])->first();
+        ', [$today->format('Y-m-d'), $today->format('Y-m-d')]);
+
+        if ($etablissementId) {
+            $query->where('etablissement_id', $etablissementId);
+        }
+
+        $stats = $query->first();
 
         return [
             'registre_pf_count' => (int) $stats->registre_pf_count,
             'registre_pf_today' => (int) $stats->registre_pf_today,
-            'rdv_aujourdhui' => (int) $stats->rdv_aujourdhui,
-            'rdv_avenir' => (int) $stats->rdv_avenir,
-            'rdv_en_retard' => (int) $stats->rdv_en_retard,
+            'rdv_aujourdhui'    => (int) $stats->rdv_aujourdhui,
+            'rdv_avenir'        => (int) $stats->rdv_avenir,
+            'rdv_en_retard'     => (int) $stats->rdv_en_retard,
         ];
     }
 
     /**
-     * Get revenue statistics
+     * Revenus filtrés par établissement.
      */
-    private function getRevenueStats(): array
+    private function getRevenueStats(?int $etablissementId): array
     {
-        $monthlyRevenue = Consultation::selectRaw('
+        $query = Consultation::selectRaw('
             COALESCE(SUM(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as monthly_revenue,
             COUNT(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN 1 END) as paid_consultations_with_fee
         ')
         ->whereMonth('created_at', Carbon::now()->month)
-        ->whereYear('created_at', Carbon::now()->year)
-        ->first();
+        ->whereYear('created_at', Carbon::now()->year);
+
+        if ($etablissementId) {
+            $query->where('etablissement_id', $etablissementId);
+        }
+
+        $monthlyRevenue = $query->first();
 
         return [
-            'monthly_revenue' => (float) $monthlyRevenue->monthly_revenue,
-            'average_consultation_fee' => $monthlyRevenue->paid_consultations_with_fee > 0 
+            'monthly_revenue'          => (float) $monthlyRevenue->monthly_revenue,
+            'average_consultation_fee' => $monthlyRevenue->paid_consultations_with_fee > 0
                 ? (float) ($monthlyRevenue->monthly_revenue / $monthlyRevenue->paid_consultations_with_fee)
                 : 0,
         ];
     }
 
     /**
-     * Get recent data with optimized queries
+     * Données récentes (consultations du jour, consultations récentes, RDV)
+     * filtrées par établissement.
      */
-    private function getRecentData(Carbon $sevenDaysAgo, Carbon $today): array
+    private function getRecentData(Carbon $sevenDaysAgo, Carbon $today, ?int $etablissementId): array
     {
-        // Get today's consultations with single query
-        $todayConsultations = Consultation::with(['patient:id,nom,prenom'])
+        // Consultations du jour
+        $todayQuery = Consultation::with(['patient:id,nom,prenom'])
             ->whereDate('created_at', $today)
-            ->orderBy('created_at', 'asc')
-            ->get()
-            ->map(function ($consultation) {
-                return [
-                    'id' => $consultation->id,
-                    'patient_name' => $consultation->patient 
-                        ? ($consultation->patient->nom . ' ' . $consultation->patient->prenom)
-                        : 'Patient inconnu',
-                    'doctor_name' => 'Dr. ' . ($consultation->doctor_id ?? 'Non assigné'),
-                    'date' => $consultation->created_at->format('Y-m-d'),
-                    'time' => $consultation->created_at->format('H:i'),
-                    'reason' => $consultation->motif ?? 'Consultation générale',
-                    'status' => $consultation->statut ?? 'completed'
-                ];
-            });
+            ->orderBy('created_at', 'asc');
 
-        // Get recent consultations with single query
-        $recentConsultations = Consultation::with(['patient:id,nom,prenom'])
+        if ($etablissementId) {
+            $todayQuery->where('etablissement_id', $etablissementId);
+        }
+
+        $todayConsultations = $todayQuery->get()->map(function ($c) {
+            return [
+                'id'           => $c->id,
+                'patient_name' => $c->patient
+                    ? ($c->patient->nom . ' ' . $c->patient->prenom)
+                    : ($c->nom ? $c->nom . ' ' . $c->prenom : 'Patient inconnu'),
+                'doctor_name'  => 'Dr. ' . ($c->doctor_id ?? 'Non assigné'),
+                'date'         => $c->created_at->format('Y-m-d'),
+                'time'         => $c->created_at->format('H:i'),
+                'reason'       => $c->motif ?? 'Consultation générale',
+                'status'       => $c->statut ?? 'completed',
+            ];
+        });
+
+        // 5 consultations récentes (7 derniers jours)
+        $recentQuery = Consultation::with(['patient:id,nom,prenom'])
             ->where('created_at', '>=', $sevenDaysAgo)
             ->orderBy('created_at', 'desc')
-            ->take(5)
-            ->get()
-            ->map(function ($consultation) {
-                return [
-                    'id' => $consultation->id,
-                    'patient_name' => $consultation->patient 
-                        ? ($consultation->patient->nom . ' ' . $consultation->patient->prenom)
-                        : 'Patient inconnu',
-                    'doctor_name' => 'Dr. ' . ($consultation->doctor_id ?? 'Non assigné'),
-                    'date' => $consultation->created_at->format('Y-m-d'),
-                    'time' => $consultation->created_at->format('H:i'),
-                    'reason' => $consultation->motif ?? 'Consultation générale',
-                    'status' => $consultation->statut ?? 'completed',
-                    'payment_status' => $consultation->payment_status ?? 'paid',
-                    'consultation_fee' => $consultation->consultation_fee ?? 0
-                ];
-            });
+            ->take(5);
 
-        // Get upcoming appointments
-        $upcomingAppointments = Appointment::with(['patient:id,nom,prenom'])
+        if ($etablissementId) {
+            $recentQuery->where('etablissement_id', $etablissementId);
+        }
+
+        $recentConsultations = $recentQuery->get()->map(function ($c) {
+            return [
+                'id'              => $c->id,
+                'patient_name'    => $c->patient
+                    ? ($c->patient->nom . ' ' . $c->patient->prenom)
+                    : ($c->nom ? $c->nom . ' ' . $c->prenom : 'Patient inconnu'),
+                'patient'         => $c->patient ? ['nom_complet' => ($c->patient->nom . ' ' . $c->patient->prenom)] : ['nom_complet' => ($c->nom ? $c->nom . ' ' . $c->prenom : 'Patient inconnu')],
+                'doctor_name'     => 'Dr. ' . ($c->doctor_id ?? 'Non assigné'),
+                'date'            => $c->created_at->format('Y-m-d'),
+                'time'            => $c->created_at->format('H:i'),
+                'reason'          => $c->motif ?? 'Consultation générale',
+                'status'          => $c->statut ?? 'completed',
+                'statut'          => $c->statut ?? 'completed',
+                'statut_paiement' => $c->statut_paiement ?? 'pending',
+                'payment_status'  => $c->statut_paiement ?? 'pending',
+                'montant'         => $c->montant ?? 0,
+                'consultation_fee'=> $c->montant ?? 0,
+                'created_at'      => $c->created_at->toISOString(),
+            ];
+        });
+
+        // RDV à venir filtrés par établissement
+        $appointmentQuery = Appointment::with(['patient:id,nom,prenom'])
             ->where('appointment_date', '>', $today)
             ->where('appointment_date', '<=', Carbon::now()->addDays(7))
             ->orderBy('appointment_date')
-            ->take(5)
-            ->get()
-            ->map(function ($appointment) {
-                return [
-                    'id' => $appointment->id,
-                    'patient_name' => $appointment->patient 
-                        ? ($appointment->patient->nom . ' ' . $appointment->patient->prenom)
-                        : 'Patient inconnu',
-                    'doctor_name' => 'Dr. ' . ($appointment->doctor_id ?? 'Non assigné'),
-                    'date' => $appointment->appointment_date,
-                    'time' => $appointment->appointment_time ?? '00:00',
-                    'type' => 'Rendez-vous'
-                ];
-            });
+            ->take(5);
+
+        if ($etablissementId) {
+            $appointmentQuery->where('etablissement_id', $etablissementId);
+        }
+
+        $upcomingAppointments = $appointmentQuery->get()->map(function ($a) {
+            return [
+                'id'           => $a->id,
+                'patient_name' => $a->patient
+                    ? ($a->patient->nom . ' ' . $a->patient->prenom)
+                    : 'Patient inconnu',
+                'doctor_name'  => 'Dr. ' . ($a->doctor_id ?? 'Non assigné'),
+                'date'         => $a->appointment_date,
+                'time'         => $a->appointment_time ?? '00:00',
+                'type'         => 'Rendez-vous',
+            ];
+        });
 
         return [
-            'today_consultations' => $todayConsultations,
+            'today_consultations'  => $todayConsultations,
             'recent_consultations' => $recentConsultations,
-            'upcoming_appointments' => $upcomingAppointments,
+            'upcoming_appointments'=> $upcomingAppointments,
         ];
     }
 
     /**
-     * Get empty stats structure for error cases
+     * Stock pharmacie (global — les médicaments sont partagés ou sans établissement).
      */
+    private function getPharmacyStockStats(): array
+    {
+        $totalMedicines = Medicine::count();
+        $stockBas = Medicine::whereRaw('(
+            (quantite IS NOT NULL AND quantite <= seuil_alerte AND quantite > 0)
+            OR (stock_quantity IS NOT NULL AND stock_quantity <= min_stock_level AND stock_quantity > 0)
+        )')->count();
+        $rupture      = Medicine::whereRaw('COALESCE(quantite, stock_quantity, 0) = 0')->count();
+        $expired      = Medicine::whereRaw('COALESCE(date_expiration, expiry_date) < ?', [now()])->count();
+        $expiringSoon = Medicine::whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)])->count();
+
+        $recentMovements = StockMovement::with('medicine:id,nom')
+            ->orderBy('created_at', 'desc')
+            ->take(10)
+            ->get()
+            ->map(fn($m) => [
+                'id'          => $m->id,
+                'medicine'    => $m->medicine?->nom ?? 'Inconnu',
+                'type'        => $m->type,
+                'type_libelle'=> $m->type_libelle,
+                'quantite'    => $m->quantite,
+                'stock_apres' => $m->stock_apres,
+                'motif'       => $m->motif,
+                'date'        => $m->created_at->format('Y-m-d H:i'),
+            ]);
+
+        return [
+            'medicines_total'          => $totalMedicines,
+            'medicines_stock_bas'      => $stockBas,
+            'medicines_rupture'        => $rupture,
+            'medicines_expired'        => $expired,
+            'medicines_expiring_soon'  => $expiringSoon,
+            'stock_mouvements_recents' => $recentMovements,
+        ];
+    }
+
     private function getEmptyStats(): array
     {
         return [
-            'patients_count' => 0,
-            'patients_hommes' => 0,
-            'patients_femmes' => 0,
-            'patients_today' => 0,
-            'patients_actifs' => 0,
-            'doctors_count' => 0,
-            'doctors_actifs' => 0,
+            'patients_count'                 => 0,
+            'patients_hommes'                => 0,
+            'patients_femmes'                => 0,
+            'patients_today'                 => 0,
+            'patients_actifs'                => 0,
+            'total_patients'                 => 0,
+            'new_patients_this_month'        => 0,
+            'doctors_count'                  => 0,
+            'doctors_actifs'                 => 0,
             'doctors_disponibles_aujourdhui' => 0,
-            'consultations_count' => 0,
-            'consultations_today' => 0,
-            'completed_consultations' => 0,
-            'pending_consultations' => 0,
-            'cancelled_consultations' => 0,
-            'paid_consultations' => 0,
-            'unpaid_consultations' => 0,
-            'pending_payments' => 0,
-            'total_revenue' => 0,
-            'monthly_revenue' => 0,
-            'average_consultation_fee' => 0,
-            'registre_pf_count' => 0,
-            'registre_pf_today' => 0,
-            'rdv_aujourdhui' => 0,
-            'rdv_avenir' => 0,
-            'rdv_en_retard' => 0,
-            'today_consultations' => [],
-            'recent_consultations' => [],
-            'upcoming_appointments' => [],
+            'consultations_count'            => 0,
+            'consultations_today'            => 0,
+            'total_consultations'            => 0,
+            'consultations_this_month'       => 0,
+            'completed_consultations'        => 0,
+            'pending_consultations'          => 0,
+            'cancelled_consultations'        => 0,
+            'paid_consultations'             => 0,
+            'unpaid_consultations'           => 0,
+            'pending_payments'               => 0,
+            'total_revenue'                  => 0,
+            'revenue_this_month'             => 0,
+            'payment_rate'                   => 0,
+            'monthly_revenue'                => 0,
+            'average_consultation_fee'       => 0,
+            'registre_pf_count'              => 0,
+            'registre_pf_today'              => 0,
+            'rdv_aujourdhui'                 => 0,
+            'rdv_avenir'                     => 0,
+            'rdv_en_retard'                  => 0,
+            'medicines_total'                => 0,
+            'medicines_stock_bas'            => 0,
+            'medicines_rupture'              => 0,
+            'medicines_expired'              => 0,
+            'medicines_expiring_soon'        => 0,
+            'stock_mouvements_recents'       => [],
+            'today_consultations'            => [],
+            'recent_consultations'           => [],
+            'upcoming_appointments'          => [],
         ];
     }
 
     /**
-     * Clear dashboard cache
+     * Statistiques mensuelles pour les graphiques, filtrées par établissement.
      */
-    public function clearCache(): JsonResponse
+    public function monthlyStats(): JsonResponse
     {
         try {
-            $pattern = self::CACHE_KEY_PREFIX . '*';
-            $cleared = Cache::forget($pattern);
-            
+            $etablissementId = $this->getEtablissementId();
+            $cacheKey = 'dashboard_monthly_stats_' . ($etablissementId ?? 'global') . '_' . date('Y-m');
+
+            $stats = Cache::remember($cacheKey, 60 * 60, function () use ($etablissementId) {
+                $query = Consultation::selectRaw('
+                    DATE_FORMAT(created_at, "%Y-%m") as month,
+                    COUNT(*) as consultations_count,
+                    SUM(CASE WHEN statut_paiement = "paye" THEN montant ELSE 0 END) as revenue
+                ')
+                ->where('created_at', '>=', Carbon::now()->subMonths(12))
+                ->groupBy('month')
+                ->orderBy('month');
+
+                if ($etablissementId) {
+                    $query->where('etablissement_id', $etablissementId);
+                }
+
+                return $query->get();
+            });
+
             return response()->json([
                 'success' => true,
-                'message' => 'Cache du tableau de bord vidé avec succès',
-                'cleared_keys' => $cleared
+                'data'    => $stats,
             ]);
+
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors du vidage du cache: ' . $e->getMessage()
+                'message' => 'Erreur lors de la récupération des statistiques mensuelles: ' . $e->getMessage(),
             ], 500);
         }
     }
 
     /**
-     * Get monthly statistics for charts
+     * Vider le cache du tableau de bord (pour l'établissement courant).
      */
-    public function monthlyStats(): JsonResponse
+    public function clearCache(): JsonResponse
     {
         try {
-            $cacheKey = 'dashboard_monthly_stats_' . date('Y-m');
-            
-            $stats = Cache::remember($cacheKey, 60 * 60, function () {
-                    return Consultation::selectRaw('
-                        DATE_FORMAT(created_at, "%Y-%m") as month,
-                        COUNT(*) as consultations_count,
-                        SUM(CASE WHEN statut_paiement = "paye" THEN montant ELSE 0 END) as revenue
-                    ')
-                ->where('created_at', '>=', Carbon::now()->subMonths(12))
-                ->groupBy('month')
-                ->orderBy('month')
-                ->get();
-            });
+            $etablissementId = $this->getEtablissementId();
+            $prefix = self::CACHE_KEY_PREFIX . ($etablissementId ?? 'global');
+            Cache::forget($prefix . '_' . date('Y-m-d-H'));
 
             return response()->json([
                 'success' => true,
-                'data' => $stats
+                'message' => 'Cache du tableau de bord vidé avec succès',
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la récupération des statistiques mensuelles: ' . $e->getMessage()
+                'message' => 'Erreur lors du vidage du cache: ' . $e->getMessage(),
             ], 500);
         }
     }

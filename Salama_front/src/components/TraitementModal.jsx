@@ -407,11 +407,8 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
             <Button type="button" variant="outline" onClick={handleClose} disabled={loading}>
               Annuler
             </Button>
-            <Button type="submit" disabled={loading} className="bg-teal-600 hover:bg-teal-700 text-white min-w-[120px]">
-              {loading
-                ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mx-auto" />
-                : editingEntry ? 'Mettre à jour' : 'Créer'
-              }
+            <Button type="submit" loading={loading} className="bg-teal-600 hover:bg-teal-700 text-white min-w-[120px]">
+              {editingEntry ? 'Mettre à jour' : 'Créer'}
             </Button>
           </div>
         </form>

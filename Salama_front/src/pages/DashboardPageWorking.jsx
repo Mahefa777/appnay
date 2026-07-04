@@ -7,7 +7,8 @@ import {
   TrendingUp,
   DollarSign,
   Clock,
-  AlertCircle
+  AlertCircle,
+  Package
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -18,6 +19,7 @@ import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { getConsultationStatutLabel, getPaymentStatusLabel } from '../lib/statusUtils.js';
 import { useState, useEffect, useMemo } from 'react';
+import PharmacyStockWidget from '../components/PharmacyStockWidget.jsx';
 import React from 'react';
 import { Line, Bar } from 'react-chartjs-2';
 import {
@@ -283,6 +285,9 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Pharmacy Stock Widget */}
+      <PharmacyStockWidget stats={stats} />
 
       {/* Recent Consultations */}
       <Card>

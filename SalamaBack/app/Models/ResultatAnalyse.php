@@ -24,6 +24,8 @@ class ResultatAnalyse extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected $table = 'resultats_analyses';
+
     /**
      * Les attributs qui sont mass assignable.
      *

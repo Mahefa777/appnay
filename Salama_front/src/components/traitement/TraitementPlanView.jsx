@@ -97,8 +97,8 @@ export default function TraitementPlanView({ patient, onRetour, joursExistants, 
         </div>
 
         {onSave && (
-          <Button onClick={handleSavePlan} disabled={saving} className="flex items-center gap-2">
-            {saving ? 'Enregistrement...' : 'Enregistrer le plan'}
+          <Button onClick={handleSavePlan} loading={saving} className="flex items-center gap-2">
+            Enregistrer le plan
           </Button>
         )}
       </div>

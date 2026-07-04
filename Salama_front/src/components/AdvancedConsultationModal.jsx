@@ -638,9 +638,9 @@ export default function AdvancedConsultationModal({
             <Button variant="outline" onClick={onClose}>
               Annuler
             </Button>
-            <Button onClick={handleSubmit} disabled={loading}>
+            <Button onClick={handleSubmit} loading={loading}>
               <Save className="h-4 w-4 mr-2" />
-              {loading ? 'Sauvegarde...' : 'Sauvegarder'}
+              Sauvegarder
             </Button>
           </div>
         </div>

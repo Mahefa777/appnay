@@ -167,9 +167,9 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex justify-end pt-4 border-t border-gray-200">
-              <Button type="submit" disabled={saving} className="bg-teal-600 hover:bg-teal-700 text-white">
+              <Button type="submit" loading={saving} className="bg-teal-600 hover:bg-teal-700 text-white">
                 <Save className="h-4 w-4 mr-2" />
-                {saving ? 'Enregistrement...' : 'Enregistrer les paramètres'}
+                Enregistrer les paramètres
               </Button>
             </div>
           </form>

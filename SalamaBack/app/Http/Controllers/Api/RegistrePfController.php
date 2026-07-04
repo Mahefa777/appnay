@@ -17,6 +17,12 @@ class RegistrePfController extends Controller
     {
         $query = RegistrePf::query();
 
+        // ── Isolation par établissement ──
+        $personnel = auth()->user() ?? $request->user();
+        if ($personnel && !empty($personnel->etablissement_id)) {
+            $query->where('etablissement_id', $personnel->etablissement_id);
+        }
+
         // Recherche par nom/prénom
         if ($request->has('search')) {
             $search = $request->get('search');
@@ -203,20 +209,25 @@ class RegistrePfController extends Controller
     /**
      * Obtenir les statistiques du registre PF
      */
-    public function statistiques(): JsonResponse
+    public function statistiques(Request $request): JsonResponse
     {
         try {
-            $total = RegistrePf::count();
-            $rdvAujourdHui = RegistrePf::whereNotNull('rdv')->whereDate('rdv', Carbon::today())->count();
+            $personnel = auth()->user() ?? $request->user();
+            $etabId = $personnel?->etablissement_id;
+
+            $base = RegistrePf::query();
+            if ($etabId) $base->where('etablissement_id', $etabId);
+
+            $total = (clone $base)->count();
+            $rdvAujourdHui = (clone $base)->whereNotNull('rdv')->whereDate('rdv', Carbon::today())->count();
             
             // RDV dans les 7 prochains jours
-            $rdvAvenir = RegistrePf::whereNotNull('rdv')
+            $rdvAvenir = (clone $base)->whereNotNull('rdv')
                 ->where('rdv', '>', Carbon::today())
                 ->where('rdv', '<=', Carbon::now()->addDays(7))
                 ->count();
-            
-            // RDV en retard (passés)
-            $rdvEnRetard = RegistrePf::whereNotNull('rdv')
+
+            $rdvEnRetard = (clone $base)->whereNotNull('rdv')
                 ->where('rdv', '<', Carbon::today())
                 ->count();
 
@@ -247,10 +258,14 @@ class RegistrePfController extends Controller
     /**
      * Obtenir les alertes RDV
      */
-    public function alertes(): JsonResponse
+    public function alertes(Request $request): JsonResponse
     {
         try {
+            $personnel = auth()->user() ?? $request->user();
+            $etabId = $personnel?->etablissement_id;
+
             $rdvAujourdHui = RegistrePf::whereNotNull('rdv')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                 ->whereDate('rdv', Carbon::today())
                 ->orderBy('rdv')
                 ->take(50)
@@ -258,18 +273,15 @@ class RegistrePfController extends Controller
 
             // RDV dans les 3 prochains jours
             $rdvBientot = RegistrePf::whereNotNull('rdv')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                 ->where('rdv', '>', Carbon::today())
                 ->where('rdv', '<=', Carbon::now()->addDays(3))
-                ->orderBy('rdv')
-                ->take(50)
-                ->get();
-            
-            // RDV en retard (passés)
+                ->orderBy('rdv')->take(50)->get();
+
             $rdvEnRetard = RegistrePf::whereNotNull('rdv')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                 ->where('rdv', '<', Carbon::today())
-                ->orderBy('rdv', 'desc')
-                ->take(50)
-                ->get();
+                ->orderBy('rdv', 'desc')->take(50)->get();
 
             return response()->json([
                 'success' => true,
@@ -299,6 +311,12 @@ class RegistrePfController extends Controller
     public function export(Request $request): JsonResponse
     {
         $query = RegistrePf::query();
+
+        // ── Isolation par établissement ──
+        $personnel = auth()->user() ?? $request->user();
+        if ($personnel && !empty($personnel->etablissement_id)) {
+            $query->where('etablissement_id', $personnel->etablissement_id);
+        }
 
         // Appliquer les mêmes filtres que pour index()
         if ($request->has('search')) {

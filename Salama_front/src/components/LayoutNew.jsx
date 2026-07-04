@@ -71,12 +71,12 @@ const navigation = [
     icon: Pill,
     permission: 'traitements.view',
   },
-  // {
-  //   name: 'Pharmacies',
-  //   href: '/pharmacies',
-  //   icon: Building2,
-  //   permission: 'medicaments.view',
-  // },
+  {
+    name: 'Pharmacies',
+    href: '/pharmacies',
+    icon: Building2,
+    permission: 'medicaments.view',
+  },
   {
     name: 'Médicaments',
     href: '/medicaments',
@@ -204,11 +204,9 @@ export default function LayoutNew() {
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         <div className="flex items-center justify-between h-16 px-6 flex-shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
-          <div className="flex items-center">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: 'var(--primary)' }}>
-              <Heart className="h-5 w-5 text-white" />
-            </div>
-            <span className="ml-2 text-xl font-semibold" style={{ color: 'var(--foreground)' }}>
+          <div className="flex items-center gap-2">
+            <img src="/logo.png" alt="Logo" className="h-8 w-auto" />
+            <span className="text-xl font-semibold" style={{ color: 'var(--foreground)' }}>
               {etablissement?.nom || 'Centre Médical'}
             </span>
           </div>

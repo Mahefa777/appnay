@@ -503,13 +503,10 @@ export default function RegistreCpnEchoModal({
             </Button>
             <Button
               type="submit"
-              disabled={loading}
+              loading={loading}
               className={`min-w-[130px] ${activeTab === 'cpn' ? 'bg-teal-600 hover:bg-teal-700' : 'bg-purple-600 hover:bg-purple-700'} text-white`}
             >
-              {loading
-                ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mx-auto" />
-                : editingEntry ? 'Mettre à jour' : `Ajouter ${activeTab === 'cpn' ? 'CPN' : 'Echo'}`
-              }
+              {editingEntry ? 'Mettre à jour' : `Ajouter ${activeTab === 'cpn' ? 'CPN' : 'Echo'}`}
             </Button>
           </div>
 

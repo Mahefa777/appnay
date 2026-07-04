@@ -232,7 +232,7 @@ const PatientsPage = React.memo(function PatientsPage() {
   // Statistiques calculées sur les données de la page courante
   const stats = useMemo(() => {
     return {
-      totalPatients,
+      totalPatients: totalItems,
       activePatients: patients.filter(p => p.actif !== false).length,
       newThisMonth: totalItems,
       withAllergies: patients.filter(p => p.allergies && (typeof p.allergies === 'string' ? p.allergies.trim() : p.allergies.length > 0)).length,
@@ -895,18 +895,8 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                   <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
                     Annuler
                   </Button>
-                  <Button className="bg-teal-600 hover:bg-teal-700" onClick={handleSubmit} disabled={submitting}>
-                    {submitting ? (
-                      <span className="flex items-center gap-2">
-                        <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                        </svg>
-                        {editingPatient ? 'Mise à jour...' : 'Ajout...'}
-                      </span>
-                    ) : (
-                      editingPatient ? 'Mettre à jour' : 'Ajouter'
-                    )}
+                  <Button className="bg-teal-600 hover:bg-teal-700" onClick={handleSubmit} loading={submitting}>
+                    {editingPatient ? 'Mettre à jour' : 'Ajouter'}
                   </Button>
                 </div>
               </div>

@@ -353,11 +353,8 @@ export default function AnalyseRegistreModal({
             <Button type="button" variant="outline" onClick={handleClose} disabled={loading}>
               Annuler
             </Button>
-            <Button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white">
-              {loading
-                ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mx-auto" />
-                : editingAnalyse ? 'Mettre à jour' : 'Créer'
-              }
+            <Button type="submit" loading={loading} className="bg-blue-600 hover:bg-blue-700 text-white">
+              {editingAnalyse ? 'Mettre à jour' : 'Créer'}
             </Button>
           </div>
         </form>

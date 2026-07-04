@@ -17,6 +17,12 @@ class RegistreCpnEchoController extends Controller
     {
         $query = RegistreCpnEcho::query();
 
+        // ── Isolation par établissement ──
+        $personnel = auth()->user() ?? $request->user();
+        if ($personnel && !empty($personnel->etablissement_id)) {
+            $query->where('etablissement_id', $personnel->etablissement_id);
+        }
+
         // Recherche par nom/prénom
         if ($request->has('search')) {
             $search = $request->get('search');
@@ -216,30 +222,22 @@ class RegistreCpnEchoController extends Controller
     /**
      * Obtenir les statistiques du registre CPN/Echo
      */
-    public function statistiques(): JsonResponse
+    public function statistiques(Request $request): JsonResponse
     {
         try {
-            $total = RegistreCpnEcho::count();
-            
-            // Statistiques CPN
-            $rdvCpnAujourdHui = RegistreCpnEcho::whereNotNull('rdv_cpn')->whereDate('rdv_cpn', Carbon::today())->count();
-            $rdvCpnAvenir = RegistreCpnEcho::whereNotNull('rdv_cpn')
-                ->where('rdv_cpn', '>', Carbon::today())
-                ->where('rdv_cpn', '<=', Carbon::now()->addDays(7))
-                ->count();
-            $rdvCpnEnRetard = RegistreCpnEcho::whereNotNull('rdv_cpn')
-                ->where('rdv_cpn', '<', Carbon::today())
-                ->count();
-            
-            // Statistiques Echo
-            $rdvEchoAujourdHui = RegistreCpnEcho::whereNotNull('rdv_echo')->whereDate('rdv_echo', Carbon::today())->count();
-            $rdvEchoAvenir = RegistreCpnEcho::whereNotNull('rdv_echo')
-                ->where('rdv_echo', '>', Carbon::today())
-                ->where('rdv_echo', '<=', Carbon::now()->addDays(7))
-                ->count();
-            $rdvEchoEnRetard = RegistreCpnEcho::whereNotNull('rdv_echo')
-                ->where('rdv_echo', '<', Carbon::today())
-                ->count();
+            $personnel = auth()->user() ?? $request->user();
+            $etabId = $personnel?->etablissement_id;
+
+            $base = RegistreCpnEcho::query();
+            if ($etabId) $base->where('etablissement_id', $etabId);
+
+            $total = (clone $base)->count();
+            $rdvCpnAujourdHui = (clone $base)->whereNotNull('rdv_cpn')->whereDate('rdv_cpn', Carbon::today())->count();
+            $rdvCpnAvenir = (clone $base)->whereNotNull('rdv_cpn')->where('rdv_cpn', '>', Carbon::today())->where('rdv_cpn', '<=', Carbon::now()->addDays(7))->count();
+            $rdvCpnEnRetard = (clone $base)->whereNotNull('rdv_cpn')->where('rdv_cpn', '<', Carbon::today())->count();
+            $rdvEchoAujourdHui = (clone $base)->whereNotNull('rdv_echo')->whereDate('rdv_echo', Carbon::today())->count();
+            $rdvEchoAvenir = (clone $base)->whereNotNull('rdv_echo')->where('rdv_echo', '>', Carbon::today())->where('rdv_echo', '<=', Carbon::now()->addDays(7))->count();
+            $rdvEchoEnRetard = (clone $base)->whereNotNull('rdv_echo')->where('rdv_echo', '<', Carbon::today())->count();
 
             return response()->json([
                 'success' => true,
@@ -282,42 +280,39 @@ class RegistreCpnEchoController extends Controller
     /**
      * Obtenir les alertes RDV
      */
-    public function alertes(): JsonResponse
+    public function alertes(Request $request): JsonResponse
     {
         try {
-            // Alertes CPN
+            $personnel = auth()->user() ?? $request->user();
+            $etabId = $personnel?->etablissement_id;
+
             $rdvCpnAujourdHui = RegistreCpnEcho::whereNotNull('rdv_cpn')
-                ->whereDate('rdv_cpn', Carbon::today())
-                ->orderBy('rdv_cpn')
-                ->get();
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->whereDate('rdv_cpn', Carbon::today())->orderBy('rdv_cpn')->get();
 
             $rdvCpnBientot = RegistreCpnEcho::whereNotNull('rdv_cpn')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                 ->where('rdv_cpn', '>', Carbon::today())
                 ->where('rdv_cpn', '<=', Carbon::now()->addDays(3))
-                ->orderBy('rdv_cpn')
-                ->get();
-            
-            $rdvCpnEnRetard = RegistreCpnEcho::whereNotNull('rdv_cpn')
-                ->where('rdv_cpn', '<', Carbon::today())
-                ->orderBy('rdv_cpn', 'desc')
-                ->get();
+                ->orderBy('rdv_cpn')->get();
 
-            // Alertes Echo
+            $rdvCpnEnRetard = RegistreCpnEcho::whereNotNull('rdv_cpn')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->where('rdv_cpn', '<', Carbon::today())->orderBy('rdv_cpn', 'desc')->get();
+
             $rdvEchoAujourdHui = RegistreCpnEcho::whereNotNull('rdv_echo')
-                ->whereDate('rdv_echo', Carbon::today())
-                ->orderBy('rdv_echo')
-                ->get();
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->whereDate('rdv_echo', Carbon::today())->orderBy('rdv_echo')->get();
 
             $rdvEchoBientot = RegistreCpnEcho::whereNotNull('rdv_echo')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                 ->where('rdv_echo', '>', Carbon::today())
                 ->where('rdv_echo', '<=', Carbon::now()->addDays(3))
-                ->orderBy('rdv_echo')
-                ->get();
-            
+                ->orderBy('rdv_echo')->get();
+
             $rdvEchoEnRetard = RegistreCpnEcho::whereNotNull('rdv_echo')
-                ->where('rdv_echo', '<', Carbon::today())
-                ->orderBy('rdv_echo', 'desc')
-                ->get();
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->where('rdv_echo', '<', Carbon::today())->orderBy('rdv_echo', 'desc')->get();
 
             return response()->json([
                 'success' => true,

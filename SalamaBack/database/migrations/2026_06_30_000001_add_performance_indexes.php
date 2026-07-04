@@ -5,95 +5,111 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
+    private function addIndexIfNotExists(string $table, string $index, string $columns): void
+    {
+        $exists = DB::select("SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?", [DB::getDatabaseName(), $table, $index]);
+        if (empty($exists)) {
+            DB::statement("ALTER TABLE `{$table}` ADD INDEX `{$index}` ({$columns})");
+        }
+    }
+
+    private function dropIndexIfExists(string $table, string $index): void
+    {
+        $exists = DB::select("SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?", [DB::getDatabaseName(), $table, $index]);
+        if (!empty($exists)) {
+            DB::statement("ALTER TABLE `{$table}` DROP INDEX `{$index}`");
+        }
+    }
+
     public function up(): void
     {
-        DB::statement('ALTER TABLE consultations ADD INDEX IF NOT EXISTS idx_patient_date (patient_id, `date`)');
-        DB::statement('ALTER TABLE consultations ADD INDEX IF NOT EXISTS idx_doctor_date (doctor_id, `date`)');
-        DB::statement('ALTER TABLE consultations ADD INDEX IF NOT EXISTS idx_date (`date`)');
-        DB::statement('ALTER TABLE consultations ADD INDEX IF NOT EXISTS idx_statut (statut)');
-        DB::statement('ALTER TABLE consultations ADD INDEX IF NOT EXISTS idx_statut_paiement (statut_paiement)');
-        DB::statement('ALTER TABLE consultations ADD INDEX IF NOT EXISTS idx_etablissement (etablissement_id)');
-        DB::statement('ALTER TABLE consultations ADD INDEX IF NOT EXISTS idx_created_at (created_at)');
+        $this->addIndexIfNotExists('consultations', 'idx_patient_date', 'patient_id, `date`');
+        $this->addIndexIfNotExists('consultations', 'idx_doctor_date', 'doctor_id, `date`');
+        $this->addIndexIfNotExists('consultations', 'idx_date', '`date`');
+        $this->addIndexIfNotExists('consultations', 'idx_statut', 'statut');
+        $this->addIndexIfNotExists('consultations', 'idx_statut_paiement', 'statut_paiement');
+        $this->addIndexIfNotExists('consultations', 'idx_etablissement', 'etablissement_id');
+        $this->addIndexIfNotExists('consultations', 'idx_created_at', 'created_at');
 
-        DB::statement('ALTER TABLE patients ADD INDEX IF NOT EXISTS idx_etablissement (etablissement_id)');
-        DB::statement('ALTER TABLE patients ADD INDEX IF NOT EXISTS idx_phone (phone)');
-        DB::statement('ALTER TABLE patients ADD INDEX IF NOT EXISTS idx_name (nom, prenom)');
-        DB::statement('ALTER TABLE patients ADD INDEX IF NOT EXISTS idx_urgence (urgence)');
-        DB::statement('ALTER TABLE patients ADD INDEX IF NOT EXISTS idx_created_at (created_at)');
-        DB::statement('ALTER TABLE patients ADD INDEX IF NOT EXISTS idx_sexe (sexe)');
+        $this->addIndexIfNotExists('patients', 'idx_etablissement', 'etablissement_id');
+        $this->addIndexIfNotExists('patients', 'idx_phone', 'phone');
+        $this->addIndexIfNotExists('patients', 'idx_name', 'nom, prenom');
+        $this->addIndexIfNotExists('patients', 'idx_urgence', 'urgence');
+        $this->addIndexIfNotExists('patients', 'idx_created_at', 'created_at');
+        $this->addIndexIfNotExists('patients', 'idx_sexe', 'sexe');
 
-        DB::statement('ALTER TABLE rdvs ADD INDEX IF NOT EXISTS idx_date_rdv (date_rdv)');
-        DB::statement('ALTER TABLE rdvs ADD INDEX IF NOT EXISTS idx_statut (statut)');
-        DB::statement('ALTER TABLE rdvs ADD INDEX IF NOT EXISTS idx_patient_date (id_patient, date_rdv)');
-        DB::statement('ALTER TABLE rdvs ADD INDEX IF NOT EXISTS idx_utilisateur_date (id_utilisateur, date_rdv)');
+        $this->addIndexIfNotExists('rdvs', 'idx_date_rdv', 'date_rdv');
+        $this->addIndexIfNotExists('rdvs', 'idx_statut', 'statut');
+        $this->addIndexIfNotExists('rdvs', 'idx_patient_date', 'id_patient, date_rdv');
+        $this->addIndexIfNotExists('rdvs', 'idx_utilisateur_date', 'id_utilisateur, date_rdv');
 
-        DB::statement('ALTER TABLE traitements_patients ADD INDEX IF NOT EXISTS idx_patient (patient_id)');
-        DB::statement('ALTER TABLE traitements_patients ADD INDEX IF NOT EXISTS idx_etablissement (etablissement_id)');
+        $this->addIndexIfNotExists('traitements_patients', 'idx_patient', 'patient_id');
+        $this->addIndexIfNotExists('traitements_patients', 'idx_etablissement', 'etablissement_id');
 
-        DB::statement('ALTER TABLE traitements ADD INDEX IF NOT EXISTS idx_traitement_patient (traitement_patient_id)');
-        DB::statement('ALTER TABLE traitements ADD INDEX IF NOT EXISTS idx_etablissement (etablissement_id)');
+        $this->addIndexIfNotExists('traitements', 'idx_traitement_patient', 'traitement_patient_id');
+        $this->addIndexIfNotExists('traitements', 'idx_etablissement', 'etablissement_id');
 
-        DB::statement('ALTER TABLE materiel_composant ADD INDEX IF NOT EXISTS idx_materiel_id (materiel_id)');
-        DB::statement('ALTER TABLE analyses_registre_examens ADD INDEX IF NOT EXISTS idx_analyse_registre_id (analyse_registre_id)');
+        $this->addIndexIfNotExists('materiel_composant', 'idx_materiel_id', 'materiel_id');
+        $this->addIndexIfNotExists('analyses_registre_examens', 'idx_analyse_registre_id', 'analyse_registre_id');
 
-        DB::statement('ALTER TABLE registre_pf ADD INDEX IF NOT EXISTS idx_rdv (rdv)');
-        DB::statement('ALTER TABLE registre_pf ADD INDEX IF NOT EXISTS idx_etablissement (etablissement_id)');
-        DB::statement('ALTER TABLE registre_pf ADD INDEX IF NOT EXISTS idx_date_registre (date_registre)');
+        $this->addIndexIfNotExists('registre_pf', 'idx_rdv', 'rdv');
+        $this->addIndexIfNotExists('registre_pf', 'idx_etablissement', 'etablissement_id');
+        $this->addIndexIfNotExists('registre_pf', 'idx_date_registre', 'date_registre');
 
-        DB::statement('ALTER TABLE medicines ADD INDEX IF NOT EXISTS idx_etablissement (etablissement_id)');
-        DB::statement('ALTER TABLE medicines ADD INDEX IF NOT EXISTS idx_category (category)');
-        DB::statement('ALTER TABLE medicines ADD INDEX IF NOT EXISTS idx_stock_alert (quantite, seuil_alerte)');
+        $this->addIndexIfNotExists('medicines', 'idx_etablissement', 'etablissement_id');
+        $this->addIndexIfNotExists('medicines', 'idx_category', 'category');
+        $this->addIndexIfNotExists('medicines', 'idx_stock_alert', 'quantite, seuil_alerte');
 
-        DB::statement('ALTER TABLE personnel ADD INDEX IF NOT EXISTS idx_etablissement (etablissement_id)');
-        DB::statement('ALTER TABLE users ADD INDEX IF NOT EXISTS idx_etablissement (etablissement_id)');
+        $this->addIndexIfNotExists('personnel', 'idx_etablissement', 'etablissement_id');
+        $this->addIndexIfNotExists('users', 'idx_etablissement', 'etablissement_id');
 
-        DB::statement('ALTER TABLE appointments ADD INDEX IF NOT EXISTS idx_appointment_date (appointment_date)');
-        DB::statement('ALTER TABLE appointments ADD INDEX IF NOT EXISTS idx_doctor_date (doctor_id, appointment_date)');
-        DB::statement('ALTER TABLE appointments ADD INDEX IF NOT EXISTS idx_patient_date (patient_id, appointment_date)');
+        $this->addIndexIfNotExists('appointments', 'idx_appointment_date', 'appointment_date');
+        $this->addIndexIfNotExists('appointments', 'idx_doctor_date', 'doctor_id, appointment_date');
+        $this->addIndexIfNotExists('appointments', 'idx_patient_date', 'patient_id, appointment_date');
 
-        DB::statement('ALTER TABLE vital_signs ADD INDEX IF NOT EXISTS idx_patient_measured (patient_id, measured_at)');
-        DB::statement('ALTER TABLE invoices ADD INDEX IF NOT EXISTS idx_patient_date (patient_id, invoice_date)');
-        DB::statement('ALTER TABLE payments ADD INDEX IF NOT EXISTS idx_patient_date (patient_id, payment_date)');
+        $this->addIndexIfNotExists('vital_signs', 'idx_patient_measured', 'patient_id, measured_at');
+        $this->addIndexIfNotExists('invoices', 'idx_patient_date', 'patient_id, invoice_date');
+        $this->addIndexIfNotExists('payments', 'idx_patient_date', 'patient_id, payment_date');
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE consultations DROP INDEX IF EXISTS idx_patient_date');
-        DB::statement('ALTER TABLE consultations DROP INDEX IF EXISTS idx_doctor_date');
-        DB::statement('ALTER TABLE consultations DROP INDEX IF EXISTS idx_date');
-        DB::statement('ALTER TABLE consultations DROP INDEX IF EXISTS idx_statut');
-        DB::statement('ALTER TABLE consultations DROP INDEX IF EXISTS idx_statut_paiement');
-        DB::statement('ALTER TABLE consultations DROP INDEX IF EXISTS idx_etablissement');
-        DB::statement('ALTER TABLE consultations DROP INDEX IF EXISTS idx_created_at');
-        DB::statement('ALTER TABLE patients DROP INDEX IF EXISTS idx_etablissement');
-        DB::statement('ALTER TABLE patients DROP INDEX IF EXISTS idx_phone');
-        DB::statement('ALTER TABLE patients DROP INDEX IF EXISTS idx_name');
-        DB::statement('ALTER TABLE patients DROP INDEX IF EXISTS idx_urgence');
-        DB::statement('ALTER TABLE patients DROP INDEX IF EXISTS idx_created_at');
-        DB::statement('ALTER TABLE patients DROP INDEX IF EXISTS idx_sexe');
-        DB::statement('ALTER TABLE rdvs DROP INDEX IF EXISTS idx_date_rdv');
-        DB::statement('ALTER TABLE rdvs DROP INDEX IF EXISTS idx_statut');
-        DB::statement('ALTER TABLE rdvs DROP INDEX IF EXISTS idx_patient_date');
-        DB::statement('ALTER TABLE rdvs DROP INDEX IF EXISTS idx_utilisateur_date');
-        DB::statement('ALTER TABLE traitements_patients DROP INDEX IF EXISTS idx_patient');
-        DB::statement('ALTER TABLE traitements_patients DROP INDEX IF EXISTS idx_etablissement');
-        DB::statement('ALTER TABLE traitements DROP INDEX IF EXISTS idx_traitement_patient');
-        DB::statement('ALTER TABLE traitements DROP INDEX IF EXISTS idx_etablissement');
-        DB::statement('ALTER TABLE materiel_composant DROP INDEX IF EXISTS idx_materiel_id');
-        DB::statement('ALTER TABLE analyses_registre_examens DROP INDEX IF EXISTS idx_analyse_registre_id');
-        DB::statement('ALTER TABLE registre_pf DROP INDEX IF EXISTS idx_rdv');
-        DB::statement('ALTER TABLE registre_pf DROP INDEX IF EXISTS idx_etablissement');
-        DB::statement('ALTER TABLE registre_pf DROP INDEX IF EXISTS idx_date_registre');
-        DB::statement('ALTER TABLE medicines DROP INDEX IF EXISTS idx_etablissement');
-        DB::statement('ALTER TABLE medicines DROP INDEX IF EXISTS idx_category');
-        DB::statement('ALTER TABLE medicines DROP INDEX IF EXISTS idx_stock_alert');
-        DB::statement('ALTER TABLE personnel DROP INDEX IF EXISTS idx_etablissement');
-        DB::statement('ALTER TABLE users DROP INDEX IF EXISTS idx_etablissement');
-        DB::statement('ALTER TABLE appointments DROP INDEX IF EXISTS idx_appointment_date');
-        DB::statement('ALTER TABLE appointments DROP INDEX IF EXISTS idx_doctor_date');
-        DB::statement('ALTER TABLE appointments DROP INDEX IF EXISTS idx_patient_date');
-        DB::statement('ALTER TABLE vital_signs DROP INDEX IF EXISTS idx_patient_measured');
-        DB::statement('ALTER TABLE invoices DROP INDEX IF EXISTS idx_patient_date');
-        DB::statement('ALTER TABLE payments DROP INDEX IF EXISTS idx_patient_date');
+        $this->dropIndexIfExists('consultations', 'idx_patient_date');
+        $this->dropIndexIfExists('consultations', 'idx_doctor_date');
+        $this->dropIndexIfExists('consultations', 'idx_date');
+        $this->dropIndexIfExists('consultations', 'idx_statut');
+        $this->dropIndexIfExists('consultations', 'idx_statut_paiement');
+        $this->dropIndexIfExists('consultations', 'idx_etablissement');
+        $this->dropIndexIfExists('consultations', 'idx_created_at');
+        $this->dropIndexIfExists('patients', 'idx_etablissement');
+        $this->dropIndexIfExists('patients', 'idx_phone');
+        $this->dropIndexIfExists('patients', 'idx_name');
+        $this->dropIndexIfExists('patients', 'idx_urgence');
+        $this->dropIndexIfExists('patients', 'idx_created_at');
+        $this->dropIndexIfExists('patients', 'idx_sexe');
+        $this->dropIndexIfExists('rdvs', 'idx_date_rdv');
+        $this->dropIndexIfExists('rdvs', 'idx_statut');
+        $this->dropIndexIfExists('rdvs', 'idx_patient_date');
+        $this->dropIndexIfExists('rdvs', 'idx_utilisateur_date');
+        $this->dropIndexIfExists('traitements_patients', 'idx_patient');
+        $this->dropIndexIfExists('traitements_patients', 'idx_etablissement');
+        $this->dropIndexIfExists('traitements', 'idx_traitement_patient');
+        $this->dropIndexIfExists('traitements', 'idx_etablissement');
+        $this->dropIndexIfExists('materiel_composant', 'idx_materiel_id');
+        $this->dropIndexIfExists('analyses_registre_examens', 'idx_analyse_registre_id');
+        $this->dropIndexIfExists('registre_pf', 'idx_rdv');
+        $this->dropIndexIfExists('registre_pf', 'idx_etablissement');
+        $this->dropIndexIfExists('registre_pf', 'idx_date_registre');
+        $this->dropIndexIfExists('medicines', 'idx_etablissement');
+        $this->dropIndexIfExists('medicines', 'idx_category');
+        $this->dropIndexIfExists('medicines', 'idx_stock_alert');
+        $this->dropIndexIfExists('personnel', 'idx_etablissement');
+        $this->dropIndexIfExists('users', 'idx_etablissement');
+        $this->dropIndexIfExists('appointments', 'idx_appointment_date');
+        $this->dropIndexIfExists('appointments', 'idx_doctor_date');
+        $this->dropIndexIfExists('appointments', 'idx_patient_date');
+        $this->dropIndexIfExists('vital_signs', 'idx_patient_measured');
+        $this->dropIndexIfExists('invoices', 'idx_patient_date');
+        $this->dropIndexIfExists('payments', 'idx_patient_date');
     }
 };

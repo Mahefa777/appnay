@@ -10,6 +10,7 @@ use App\Models\Medicine;
 use App\Models\Personnel;
 use App\Models\RegistrePf;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
 
@@ -31,22 +32,32 @@ class StatsController extends Controller
         ];
     }
 
-    public function overview(?string $period = null): JsonResponse
+    /** Récupère l'etablissement_id du personnel connecté */
+    private function getEtabId(Request $request): ?int
+    {
+        $p = auth()->user() ?? $request->user();
+        return $p?->etablissement_id ? (int) $p->etablissement_id : null;
+    }
+
+    public function overview(Request $request, ?string $period = null): JsonResponse
     {
         try {
-            $cacheKey = 'stats_overview_' . ($period ?? '30');
-            $data = Cache::remember($cacheKey, 300, function () use ($period) {
+            $etabId   = $this->getEtabId($request);
+            $period   = $request->get('period', $period ?? '30');
+            $cacheKey = 'stats_overview_' . ($etabId ?? 'global') . '_' . $period;
+
+            $data = Cache::remember($cacheKey, 300, function () use ($period, $etabId) {
                 $range = $this->getDateRange($period);
 
-                // 1 query: patients totals + sexe + nouveaux
                 $patientStats = Patient::selectRaw('
                     COUNT(*) as total,
                     SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as nouveaux,
                     SUM(CASE WHEN sexe = "M" THEN 1 ELSE 0 END) as hommes,
                     SUM(CASE WHEN sexe = "F" THEN 1 ELSE 0 END) as femmes
-                ', [$range['start']])->first();
+                ', [$range['start']])
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->first();
 
-                // 1 query: consultations totals + period + statuts
                 $consultStats = Consultation::selectRaw('
                     COUNT(*) as total,
                     SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as periode,
@@ -58,9 +69,10 @@ class StatsController extends Controller
                     SUM(CASE WHEN statut_paiement = "pending" THEN 1 ELSE 0 END) as pending_paiement,
                     SUM(CASE WHEN statut_paiement = "paye" THEN montant ELSE 0 END) as revenu_total,
                     SUM(CASE WHEN statut_paiement = "paye" AND created_at >= ? THEN montant ELSE 0 END) as revenu_periode
-                ', [$range['start'], $range['start']])->first();
+                ', [$range['start'], $range['start']])
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->first();
 
-                // 1 query: RDV totals
                 $rdvStats = Rdv::selectRaw('
                     COUNT(*) as total,
                     SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as periode,
@@ -68,30 +80,33 @@ class StatsController extends Controller
                     SUM(CASE WHEN statut = "confirmé" THEN 1 ELSE 0 END) as confirmes,
                     SUM(CASE WHEN statut = "effectué" THEN 1 ELSE 0 END) as effectues,
                     SUM(CASE WHEN statut = "annulé" THEN 1 ELSE 0 END) as annules
-                ', [$range['start']])->first();
+                ', [$range['start']])
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->first();
 
-                // 1 query: Medicines stock stats
                 $medStats = Medicine::selectRaw('
                     COUNT(*) as total,
                     SUM(CASE WHEN quantite IS NULL OR quantite <= 0 THEN 1 ELSE 0 END) as rupture,
                     SUM(CASE WHEN quantite > 0 AND quantite <= seuil_alerte THEN 1 ELSE 0 END) as faible,
                     SUM(CASE WHEN quantite > seuil_alerte OR seuil_alerte IS NULL THEN 1 ELSE 0 END) as disponible
-                ')->first();
+                ')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->first();
 
-                // 1 query: Personnel
-                $personnelCount = Personnel::count();
+                $personnelCount = Personnel::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))->count();
 
-                // 1 query: RegistrePF
                 $pfStats = RegistrePf::selectRaw('
                     COUNT(*) as total,
                     SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as periode
-                ', [$range['start']])->first();
+                ', [$range['start']])
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->first();
 
-                $payeCount = (int) $consultStats->payees;
-                $impayeCount = (int) $consultStats->impayees;
+                $payeCount    = (int) $consultStats->payees;
+                $impayeCount  = (int) $consultStats->impayees;
                 $pendingCount = (int) $consultStats->pending_paiement;
-                $totalPay = $payeCount + $impayeCount + $pendingCount;
-                $paymentRate = $totalPay > 0 ? round(($payeCount / $totalPay) * 100, 1) : 0;
+                $totalPay     = $payeCount + $impayeCount + $pendingCount;
+                $paymentRate  = $totalPay > 0 ? round(($payeCount / $totalPay) * 100, 1) : 0;
 
                 return [
                     'patients' => [
@@ -115,7 +130,7 @@ class StatsController extends Controller
                         'impayees'      => $impayeCount,
                         'en_attente'    => $pendingCount,
                     ],
-                    'personnel' => ['total' => $personnelCount],
+                    'personnel'   => ['total' => $personnelCount],
                     'rdv' => [
                         'planifies' => (int) ($rdvStats->planifies ?? 0),
                         'confirmes' => (int) ($rdvStats->confirmes ?? 0),
@@ -143,11 +158,14 @@ class StatsController extends Controller
         }
     }
 
-    public function consultations(?string $period = null): JsonResponse
+    public function consultations(Request $request, ?string $period = null): JsonResponse
     {
         try {
-            $cacheKey = 'stats_consultations_' . ($period ?? '30');
-            $data = Cache::remember($cacheKey, 300, function () use ($period) {
+            $etabId   = $this->getEtabId($request);
+            $period   = $request->get('period', $period ?? '30');
+            $cacheKey = 'stats_consultations_' . ($etabId ?? 'global') . '_' . $period;
+
+            $data = Cache::remember($cacheKey, 300, function () use ($period, $etabId) {
                 $range = $this->getDateRange($period);
 
                 $monthly = Consultation::selectRaw('
@@ -158,18 +176,16 @@ class StatsController extends Controller
                         SUM(CASE WHEN statut = "cancelled" THEN 1 ELSE 0 END) as annulees
                     ')
                     ->where('created_at', '>=', $range['start'])
-                    ->groupBy('mois')
-                    ->orderBy('mois')
-                    ->get();
+                    ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                    ->groupBy('mois')->orderBy('mois')->get();
 
                 $typeStats = Consultation::selectRaw('
                         COALESCE(type_consultation, "Non spécifié") as type,
                         COUNT(*) as total
                     ')
                     ->where('created_at', '>=', $range['start'])
-                    ->groupBy('type')
-                    ->orderByDesc('total')
-                    ->get();
+                    ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                    ->groupBy('type')->orderByDesc('total')->get();
 
                 return [
                     'mensuel'  => $monthly,
@@ -184,11 +200,14 @@ class StatsController extends Controller
         }
     }
 
-    public function revenus(?string $period = null): JsonResponse
+    public function revenus(Request $request, ?string $period = null): JsonResponse
     {
         try {
-            $cacheKey = 'stats_revenus_' . ($period ?? '30');
-            $data = Cache::remember($cacheKey, 300, function () use ($period) {
+            $etabId   = $this->getEtabId($request);
+            $period   = $request->get('period', $period ?? '30');
+            $cacheKey = 'stats_revenus_' . ($etabId ?? 'global') . '_' . $period;
+
+            $data = Cache::remember($cacheKey, 300, function () use ($period, $etabId) {
                 $range = $this->getDateRange($period);
 
                 $monthly = Consultation::selectRaw('
@@ -198,15 +217,24 @@ class StatsController extends Controller
                         SUM(montant) as total
                     ')
                     ->where('created_at', '>=', $range['start'])
-                    ->groupBy('mois')
-                    ->orderBy('mois')
-                    ->get();
+                    ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                    ->groupBy('mois')->orderBy('mois')->get();
 
                 return [
-                    'mensuel'         => $monthly,
+                    'mensuel' => $monthly,
                     'statut_paiement' => [
-                        'paye'    => $monthly->sum('paye') > 0 ? $monthly->sum('paye') : (int) Consultation::where('statut_paiement', 'paye')->where('created_at', '>=', $range['start'])->count(),
-                        'impaye'  => $monthly->sum('impaye') > 0 ? $monthly->sum('impaye') : (int) Consultation::where('statut_paiement', 'impaye')->where('created_at', '>=', $range['start'])->count(),
+                        'paye'    => $monthly->sum('paye') > 0
+                            ? $monthly->sum('paye')
+                            : (int) Consultation::where('statut_paiement', 'paye')
+                                ->where('created_at', '>=', $range['start'])
+                                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                                ->count(),
+                        'impaye'  => $monthly->sum('impaye') > 0
+                            ? $monthly->sum('impaye')
+                            : (int) Consultation::where('statut_paiement', 'impaye')
+                                ->where('created_at', '>=', $range['start'])
+                                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                                ->count(),
                         'pending' => 0,
                     ],
                 ];
@@ -218,33 +246,36 @@ class StatsController extends Controller
         }
     }
 
-    public function patients(?string $period = null): JsonResponse
+    public function patients(Request $request, ?string $period = null): JsonResponse
     {
         try {
-            $cacheKey = 'stats_patients_' . ($period ?? '30');
-            $data = Cache::remember($cacheKey, 300, function () use ($period) {
+            $etabId   = $this->getEtabId($request);
+            $period   = $request->get('period', $period ?? '30');
+            $cacheKey = 'stats_patients_' . ($etabId ?? 'global') . '_' . $period;
+
+            $data = Cache::remember($cacheKey, 300, function () use ($period, $etabId) {
                 $range = $this->getDateRange($period);
 
                 $genderStats = Patient::selectRaw('sexe, COUNT(*) as total')
-                    ->groupBy('sexe')
-                    ->get();
+                    ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                    ->groupBy('sexe')->get();
 
-                // Groupe d'âge en 1 query au lieu de 4
                 $ageGroups = Patient::selectRaw('
                     SUM(CASE WHEN age >= 0 AND age <= 17 THEN 1 ELSE 0 END) as _0_17,
                     SUM(CASE WHEN age >= 18 AND age <= 30 THEN 1 ELSE 0 END) as _18_30,
                     SUM(CASE WHEN age >= 31 AND age <= 50 THEN 1 ELSE 0 END) as _31_50,
                     SUM(CASE WHEN age >= 51 THEN 1 ELSE 0 END) as _51_plus
-                ')->first();
+                ')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->first();
 
                 $monthly = Patient::selectRaw('
                         DATE_FORMAT(created_at, "%Y-%m") as mois,
                         COUNT(*) as total
                     ')
                     ->where('created_at', '>=', $range['start'])
-                    ->groupBy('mois')
-                    ->orderBy('mois')
-                    ->get();
+                    ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                    ->groupBy('mois')->orderBy('mois')->get();
 
                 return [
                     'par_sexe' => $genderStats,
@@ -265,11 +296,14 @@ class StatsController extends Controller
         }
     }
 
-    public function rdv(?string $period = null): JsonResponse
+    public function rdv(Request $request, ?string $period = null): JsonResponse
     {
         try {
-            $cacheKey = 'stats_rdv_' . ($period ?? '30');
-            $data = Cache::remember($cacheKey, 300, function () use ($period) {
+            $etabId   = $this->getEtabId($request);
+            $period   = $request->get('period', $period ?? '30');
+            $cacheKey = 'stats_rdv_' . ($etabId ?? 'global') . '_' . $period;
+
+            $data = Cache::remember($cacheKey, 300, function () use ($period, $etabId) {
                 $range = $this->getDateRange($period);
 
                 $monthly = Rdv::selectRaw('
@@ -277,9 +311,8 @@ class StatsController extends Controller
                         COUNT(*) as total
                     ')
                     ->where('date_rdv', '>=', $range['start'])
-                    ->groupBy('mois')
-                    ->orderBy('mois')
-                    ->get();
+                    ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                    ->groupBy('mois')->orderBy('mois')->get();
 
                 $byStatut = Rdv::selectRaw('
                     SUM(CASE WHEN statut = "planifié" THEN 1 ELSE 0 END) as planifie,
@@ -287,7 +320,10 @@ class StatsController extends Controller
                     SUM(CASE WHEN statut = "effectué" THEN 1 ELSE 0 END) as effectue,
                     SUM(CASE WHEN statut = "annulé" THEN 1 ELSE 0 END) as annule,
                     COUNT(*) as total
-                ')->where('date_rdv', '>=', $range['start'])->first();
+                ')
+                ->where('date_rdv', '>=', $range['start'])
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->first();
 
                 return [
                     'mensuel'    => $monthly,

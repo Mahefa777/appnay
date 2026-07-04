@@ -43,6 +43,7 @@ export default function EtablissementLoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-md">
         <div className="text-center mb-8">
+          <img src="/logo.png" alt="Logo" className="h-12 w-auto mx-auto mb-3" />
           <h1 className="text-2xl font-bold text-gray-900">Centre Médical</h1>
           <p className="text-gray-500 mt-1">Accès établissement</p>
         </div>
@@ -57,11 +58,8 @@ export default function EtablissementLoginPage() {
             <Input type="password" value={password} onChange={e => setPassword(e.target.value)}
               placeholder="••••••••" className="mt-1" disabled={loading} />
           </div>
-          <Button type="submit" disabled={loading} className="w-full bg-teal-600 hover:bg-teal-700 text-white">
-            {loading
-              ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mx-auto" />
-              : 'Accéder au système'
-            }
+          <Button type="submit" loading={loading} className="w-full bg-teal-600 hover:bg-teal-700 text-white">
+            Accéder au système
           </Button>
         </form>
         <p className="text-xs text-center text-gray-400 mt-6">

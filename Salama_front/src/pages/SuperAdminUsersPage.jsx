@@ -396,8 +396,8 @@ export default function SuperAdminUsersPage() {
             <ModalFooter>
               <div className="flex justify-end gap-3">
                 <Button type="button" variant="outline" onClick={closeModal}>Annuler</Button>
-                <Button type="submit" disabled={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
-                  {submitting ? 'Création...' : 'Créer'}
+                <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
+                  Créer
                 </Button>
               </div>
             </ModalFooter>
@@ -440,8 +440,8 @@ export default function SuperAdminUsersPage() {
             <ModalFooter>
               <div className="flex justify-end gap-3">
                 <Button type="button" variant="outline" onClick={closeModal}>Annuler</Button>
-                <Button type="submit" disabled={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
-                  {submitting ? 'Mise à jour...' : 'Enregistrer'}
+                <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
+                  Enregistrer
                 </Button>
               </div>
             </ModalFooter>
@@ -488,8 +488,8 @@ export default function SuperAdminUsersPage() {
           <ModalFooter>
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => { setConfirmReset(null); setResetPassword(''); setResetPasswordConfirm(''); }}>Annuler</Button>
-              <Button onClick={handleResetPassword} disabled={submitting} className="bg-amber-600 hover:bg-amber-700 text-white">
-                {submitting ? 'Réinitialisation...' : 'Réinitialiser'}
+              <Button onClick={handleResetPassword} loading={submitting} className="bg-amber-600 hover:bg-amber-700 text-white">
+                Réinitialiser
               </Button>
             </div>
           </ModalFooter>

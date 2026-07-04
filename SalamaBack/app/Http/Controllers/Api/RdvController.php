@@ -16,6 +16,12 @@ class RdvController extends Controller
         try {
             $query = Rdv::with(['patient', 'utilisateur']);
 
+            // ── Isolation par établissement ──
+            $personnel = auth()->user() ?? $request->user();
+            if ($personnel && !empty($personnel->etablissement_id)) {
+                $query->where('etablissement_id', $personnel->etablissement_id);
+            }
+
             if ($request->filled('search')) {
                 $search = $request->search;
                 $query->where(function ($q) use ($search) {

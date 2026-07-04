@@ -1,5 +1,6 @@
 // Centralisation des exports des composants UI
 export { default as Button } from './Button.jsx';
+
 export { default as Input } from './Input.jsx';
 export { default as Label } from './Label.jsx';
 export { 

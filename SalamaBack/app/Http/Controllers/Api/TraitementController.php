@@ -15,6 +15,12 @@ class TraitementController extends Controller
     {
         $query = TraitementPatient::with('traitements');
 
+        // ── Isolation par établissement ──
+        $personnel = auth()->user() ?? $request->user();
+        if ($personnel && !empty($personnel->etablissement_id)) {
+            $query->where('etablissement_id', $personnel->etablissement_id);
+        }
+
         if ($request->has('search')) {
             $search = $request->get('search');
             $query->where(function($q) use ($search) {
@@ -310,15 +316,21 @@ class TraitementController extends Controller
         }
     }
 
-    public function statistiques(): JsonResponse
+    public function statistiques(Request $request): JsonResponse
     {
         try {
+            $personnel = auth()->user() ?? $request->user();
+            $etabId = $personnel?->etablissement_id;
+
+            $base = TraitementPatient::query();
+            if ($etabId) $base->where('etablissement_id', $etabId);
+
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'total'      => TraitementPatient::count(),
-                    'ce_mois'    => TraitementPatient::whereMonth('created_at', now()->month)->count(),
-                    'cette_semaine' => TraitementPatient::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
+                    'total'          => (clone $base)->count(),
+                    'ce_mois'        => (clone $base)->whereMonth('created_at', now()->month)->count(),
+                    'cette_semaine'  => (clone $base)->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
                 ]
             ]);
         } catch (\Exception $e) {

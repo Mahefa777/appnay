@@ -19,7 +19,12 @@ class AdminTransactionController extends Controller
         $dateTo = $request->get('date_to');
         $perPage = $request->get('per_page', 20);
 
+        // ── Isolation par établissement ──
+        $personnel = auth()->user() ?? $request->user();
+        $etabId = $personnel?->etablissement_id;
+
         $invoices = Invoice::with(['patient', 'payments'])
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
             ->when($type && $type === 'invoice', function ($q) use ($status) {
                 if ($status) $q->where('status', $status);
             })
@@ -46,6 +51,7 @@ class AdminTransactionController extends Controller
             ]);
 
         $payments = Payment::with(['invoice', 'invoice.patient', 'patient'])
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
             ->when($type && $type === 'payment', function ($q) use ($status) {
                 if ($status) $q->where('status', $status);
             })
@@ -74,6 +80,7 @@ class AdminTransactionController extends Controller
 
         $consultations = Consultation::with(['patient'])
             ->whereNotNull('montant')
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
             ->when($type && $type === 'consultation', function ($q) use ($status) {
                 if ($status) $q->where('statut_paiement', $status);
             })
@@ -97,6 +104,7 @@ class AdminTransactionController extends Controller
                 'items' => null,
                 'created_at' => $c->created_at->format('Y-m-d H:i'),
             ]);
+
 
         $transactions = collect(array_merge($invoices->toArray(), $payments->toArray(), $consultations->toArray()))
             ->when($type, fn($col) => $col->where('type', $type))
@@ -122,12 +130,16 @@ class AdminTransactionController extends Controller
 
     public function stats(Request $request)
     {
-        $period = $request->get('period', 'all');
+        $period   = $request->get('period', 'all');
         $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
 
-        $invoicesQuery = Invoice::query();
-        $paymentsQuery = Payment::where('status', 'completed');
-        $consultationsQuery = Consultation::whereNotNull('montant');
+        // ── Isolation par établissement ──
+        $personnel = auth()->user() ?? $request->user();
+        $etabId    = $personnel?->etablissement_id;
+
+        $invoicesQuery      = Invoice::query()->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
+        $paymentsQuery      = Payment::where('status', 'completed')->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
+        $consultationsQuery = Consultation::whereNotNull('montant')->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
 
         if ($dateFrom) {
             $invoicesQuery->whereDate('created_at', '>=', $dateFrom);
@@ -135,57 +147,60 @@ class AdminTransactionController extends Controller
             $consultationsQuery->whereDate('created_at', '>=', $dateFrom);
         }
 
-        $invoices = $invoicesQuery->get();
-        $payments = $paymentsQuery->get();
+        $invoices      = $invoicesQuery->get();
+        $payments      = $paymentsQuery->get();
         $consultations = $consultationsQuery->get();
 
         $total_consultation_revenue = $consultations->where('statut_paiement', 'paye')->sum('montant');
-        $total_invoice_revenue = $payments->sum('amount');
-        $total_revenue = $total_consultation_revenue + $total_invoice_revenue;
+        $total_invoice_revenue      = $payments->sum('amount');
+        $total_revenue              = $total_consultation_revenue + $total_invoice_revenue;
 
         $consultation_stats = [
-            'total' => $consultations->count(),
-            'paye' => $consultations->where('statut_paiement', 'paye')->sum('montant'),
-            'impaye' => $consultations->where('statut_paiement', 'impaye')->sum('montant'),
-            'pending' => $consultations->where('statut_paiement', 'pending')->sum('montant'),
-            'count_paye' => $consultations->where('statut_paiement', 'paye')->count(),
-            'count_impaye' => $consultations->where('statut_paiement', 'impaye')->count(),
+            'total'         => $consultations->count(),
+            'paye'          => $consultations->where('statut_paiement', 'paye')->sum('montant'),
+            'impaye'        => $consultations->where('statut_paiement', 'impaye')->sum('montant'),
+            'pending'       => $consultations->where('statut_paiement', 'pending')->sum('montant'),
+            'count_paye'    => $consultations->where('statut_paiement', 'paye')->count(),
+            'count_impaye'  => $consultations->where('statut_paiement', 'impaye')->count(),
             'count_pending' => $consultations->where('statut_paiement', 'pending')->count(),
         ];
 
         return response()->json([
             'success' => true,
             'data' => [
-                'total_revenue' => round($total_revenue, 2),
+                'total_revenue'        => round($total_revenue, 2),
                 'consultation_revenue' => round($total_consultation_revenue, 2),
-                'invoice_revenue' => round($total_invoice_revenue, 2),
-                'total_invoices' => $invoices->count(),
+                'invoice_revenue'      => round($total_invoice_revenue, 2),
+                'total_invoices'       => $invoices->count(),
                 'total_invoice_amount' => round($invoices->sum('total_amount'), 2),
-                'paid_amount' => round($invoices->sum('paid_amount'), 2),
-                'pending_amount' => round(max(0, $invoices->whereIn('status', ['draft', 'sent'])->sum('total_amount') - $invoices->whereIn('status', ['draft', 'sent'])->sum('paid_amount')), 2),
-                'overdue_amount' => round(max(0, $invoices->where('status', 'overdue')->sum('total_amount') - $invoices->where('status', 'overdue')->sum('paid_amount')), 2),
-                'paid_invoices' => $invoices->where('status', 'paid')->count(),
-                'pending_invoices' => $invoices->whereIn('status', ['draft', 'sent'])->count(),
-                'overdue_invoices' => $invoices->where('status', 'overdue')->count(),
-                'cancelled_invoices' => $invoices->where('status', 'cancelled')->count(),
-                'total_payments' => $payments->count(),
-                'consultations' => $consultation_stats,
+                'paid_amount'          => round($invoices->sum('paid_amount'), 2),
+                'pending_amount'       => round(max(0, $invoices->whereIn('status', ['draft', 'sent'])->sum('total_amount') - $invoices->whereIn('status', ['draft', 'sent'])->sum('paid_amount')), 2),
+                'overdue_amount'       => round(max(0, $invoices->where('status', 'overdue')->sum('total_amount') - $invoices->where('status', 'overdue')->sum('paid_amount')), 2),
+                'paid_invoices'        => $invoices->where('status', 'paid')->count(),
+                'pending_invoices'     => $invoices->whereIn('status', ['draft', 'sent'])->count(),
+                'overdue_invoices'     => $invoices->where('status', 'overdue')->count(),
+                'cancelled_invoices'   => $invoices->where('status', 'cancelled')->count(),
+                'total_payments'       => $payments->count(),
+                'consultations'        => $consultation_stats,
             ],
         ]);
     }
 
     public function invoiceStats(Request $request)
     {
-        $period = $request->get('period', 'all');
+        $period   = $request->get('period', 'all');
         $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
 
-        $invoicesQuery = Invoice::with(['patient', 'payments']);
-        $monthlyQuery = Invoice::selectRaw('
+        $personnel = auth()->user() ?? $request->user();
+        $etabId    = $personnel?->etablissement_id;
+
+        $invoicesQuery = Invoice::with(['patient', 'payments'])->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
+        $monthlyQuery  = Invoice::selectRaw('
                 DATE_FORMAT(invoice_date, "%Y-%m") as mois,
                 COUNT(*) as total,
                 SUM(total_amount) as montant_total,
                 SUM(paid_amount) as montant_paye
-            ');
+            ')->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
 
         if ($dateFrom) {
             $invoicesQuery->whereDate('invoice_date', '>=', $dateFrom);
@@ -193,60 +208,64 @@ class AdminTransactionController extends Controller
         }
 
         $invoices = $invoicesQuery->get();
-        $monthly = $monthlyQuery->groupBy('mois')->orderBy('mois')->get();
+        $monthly  = $monthlyQuery->groupBy('mois')->orderBy('mois')->get();
 
         $aging = [
-            '1_30' => Invoice::where('status', 'sent')->where('due_date', '>=', Carbon::now()->subDays(30))->sum('remaining_amount'),
-            '31_60' => Invoice::where('status', 'sent')->where('due_date', '<', Carbon::now()->subDays(30))->where('due_date', '>=', Carbon::now()->subDays(60))->sum('remaining_amount'),
-            '61_90' => Invoice::where('status', 'sent')->where('due_date', '<', Carbon::now()->subDays(60))->where('due_date', '>=', Carbon::now()->subDays(90))->sum('remaining_amount'),
-            '90_plus' => Invoice::where('status', 'sent')->where('due_date', '<', Carbon::now()->subDays(90))->sum('remaining_amount'),
+            '1_30'   => Invoice::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))->where('status', 'sent')->where('due_date', '>=', Carbon::now()->subDays(30))->sum('remaining_amount'),
+            '31_60'  => Invoice::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))->where('status', 'sent')->where('due_date', '<', Carbon::now()->subDays(30))->where('due_date', '>=', Carbon::now()->subDays(60))->sum('remaining_amount'),
+            '61_90'  => Invoice::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))->where('status', 'sent')->where('due_date', '<', Carbon::now()->subDays(60))->where('due_date', '>=', Carbon::now()->subDays(90))->sum('remaining_amount'),
+            '90_plus'=> Invoice::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))->where('status', 'sent')->where('due_date', '<', Carbon::now()->subDays(90))->sum('remaining_amount'),
         ];
 
         return response()->json([
             'success' => true,
             'data' => [
-                'total' => $invoices->count(),
-                'montant_total' => round($invoices->sum('total_amount'), 2),
-                'montant_paye' => round($invoices->sum('paid_amount'), 2),
+                'total'           => $invoices->count(),
+                'montant_total'   => round($invoices->sum('total_amount'), 2),
+                'montant_paye'    => round($invoices->sum('paid_amount'), 2),
                 'montant_restant' => round($invoices->sum('remaining_amount'), 2),
                 'par_statut' => [
-                    'draft' => $invoices->where('status', 'draft')->count(),
-                    'sent' => $invoices->where('status', 'sent')->count(),
-                    'paid' => $invoices->where('status', 'paid')->count(),
-                    'overdue' => $invoices->where('status', 'overdue')->count(),
+                    'draft'     => $invoices->where('status', 'draft')->count(),
+                    'sent'      => $invoices->where('status', 'sent')->count(),
+                    'paid'      => $invoices->where('status', 'paid')->count(),
+                    'overdue'   => $invoices->where('status', 'overdue')->count(),
                     'cancelled' => $invoices->where('status', 'cancelled')->count(),
                 ],
                 'mensuel' => $monthly,
-                'aging' => $aging,
+                'aging'   => $aging,
             ],
         ]);
     }
 
     public function paymentStats(Request $request)
     {
-        $period = $request->get('period', 'all');
+        $period   = $request->get('period', 'all');
         $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
 
-        $paymentsQuery = Payment::with(['invoice', 'patient']);
-        $monthlyQuery = Payment::selectRaw('
+        $personnel = auth()->user() ?? $request->user();
+        $etabId    = $personnel?->etablissement_id;
+
+        $paymentsQuery = Payment::with(['invoice', 'patient'])->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
+        $monthlyQuery  = Payment::selectRaw('
                 DATE_FORMAT(payment_date, "%Y-%m") as mois,
                 COUNT(*) as total,
                 SUM(amount) as montant
             ')
-            ->where('status', 'completed');
+            ->where('status', 'completed')
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
 
         if ($dateFrom) {
             $paymentsQuery->whereDate('payment_date', '>=', $dateFrom);
             $monthlyQuery->whereDate('payment_date', '>=', $dateFrom);
         }
 
-        $payments = $paymentsQuery->get();
+        $payments  = $paymentsQuery->get();
         $completed = $payments->where('status', 'completed');
 
         $byMethod = $completed->groupBy('payment_method')->map(fn($items, $method) => [
             'method' => $method,
-            'count' => $items->count(),
-            'total' => round($items->sum('amount'), 2),
+            'count'  => $items->count(),
+            'total'  => round($items->sum('amount'), 2),
         ])->values();
 
         $monthly = $monthlyQuery->groupBy('mois')->orderBy('mois')->get();
@@ -254,13 +273,13 @@ class AdminTransactionController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'total' => $payments->count(),
-                'completed' => $completed->count(),
-                'failed' => $payments->where('status', 'failed')->count(),
-                'refunded' => $payments->where('status', 'refunded')->count(),
+                'total'         => $payments->count(),
+                'completed'     => $completed->count(),
+                'failed'        => $payments->where('status', 'failed')->count(),
+                'refunded'      => $payments->where('status', 'refunded')->count(),
                 'montant_total' => round($completed->sum('amount'), 2),
-                'par_methode' => $byMethod,
-                'mensuel' => $monthly,
+                'par_methode'   => $byMethod,
+                'mensuel'       => $monthly,
             ],
         ]);
     }
@@ -300,8 +319,11 @@ class AdminTransactionController extends Controller
 
     public function combinedStats(Request $request)
     {
-        $period = $request->get('period', 'all');
+        $period   = $request->get('period', 'all');
         $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+
+        $personnel = auth()->user() ?? $request->user();
+        $etabId    = $personnel?->etablissement_id;
 
         $consultationQuery = Consultation::selectRaw('
                 DATE_FORMAT(created_at, "%Y-%m") as mois,
@@ -309,17 +331,20 @@ class AdminTransactionController extends Controller
                 SUM(CASE WHEN statut_paiement = "impaye" THEN montant ELSE 0 END) as impaye,
                 SUM(montant) as total
             ')
-            ->whereNotNull('montant');
+            ->whereNotNull('montant')
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
 
         $invoiceQuery = Invoice::selectRaw('
                 DATE_FORMAT(invoice_date, "%Y-%m") as mois,
                 COUNT(*) as factures,
                 SUM(total_amount) as montant_facture,
                 SUM(paid_amount) as montant_encaisse
-            ');
+            ')
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
 
         $paymentMethodQuery = Payment::where('status', 'completed')
-            ->selectRaw('payment_method, COUNT(*) as count, SUM(amount) as total');
+            ->selectRaw('payment_method, COUNT(*) as count, SUM(amount) as total')
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
 
         if ($dateFrom) {
             $consultationQuery->where('created_at', '>=', $dateFrom);
@@ -328,15 +353,15 @@ class AdminTransactionController extends Controller
         }
 
         $consultationRevenue = $consultationQuery->groupBy('mois')->orderBy('mois')->get();
-        $invoiceRevenue = $invoiceQuery->groupBy('mois')->orderBy('mois')->get();
-        $paymentMethodStats = $paymentMethodQuery->groupBy('payment_method')->get();
+        $invoiceRevenue      = $invoiceQuery->groupBy('mois')->orderBy('mois')->get();
+        $paymentMethodStats  = $paymentMethodQuery->groupBy('payment_method')->get();
 
         return response()->json([
             'success' => true,
             'data' => [
-                'revenus_consultations' => $consultationRevenue,
-                'revenus_factures' => $invoiceRevenue,
-                'paiements_par_methode' => $paymentMethodStats,
+                'revenus_consultations'  => $consultationRevenue,
+                'revenus_factures'       => $invoiceRevenue,
+                'paiements_par_methode'  => $paymentMethodStats,
             ],
         ]);
     }

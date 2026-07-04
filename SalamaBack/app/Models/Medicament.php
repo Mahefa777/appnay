@@ -26,6 +26,8 @@ class Medicament extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected $table = 'medicines';
+
     /**
      * Les formes possibles pour un médicament
      */

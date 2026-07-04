@@ -721,6 +721,24 @@ class ApiService {
     }
   }
 
+  async getMedicineStockMovements(id) {
+    try {
+      const response = await apiClient.get(`/medicines/${id}/movements`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getMedicineCategories() {
+    try {
+      const response = await apiClient.get('/medicines/categories');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // ===== ETABLISSEMENT AUTH =====
 
   async loginEtablissement(data) {

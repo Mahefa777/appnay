@@ -917,20 +917,11 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                 <Button
                   type="submit"
                   form="consultation-form"
-                  disabled={loading}
+                  loading={loading}
                   className="flex items-center gap-2"
                 >
-                  {loading ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                      Enregistrement...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="h-4 w-4" />
-                      {editingConsultation ? 'Modifier' : 'Créer'}
-                    </>
-                  )}
+                  <CheckCircle className="h-4 w-4" />
+                  {editingConsultation ? 'Modifier' : 'Créer'}
                 </Button>
               </div>
             </div>

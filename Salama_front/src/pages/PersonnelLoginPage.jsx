@@ -39,8 +39,9 @@ export default function PersonnelLoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="bg-white rounded-2xl shadow-lg p-8 w-full max-w-md">
         <div className="text-center mb-8">
+          <img src="/logo.png" alt="Logo" className="h-12 w-auto mx-auto mb-3" />
           <h1 className="text-2xl font-bold text-gray-900">
-            Établissement: <b>{etablissement ? etablissement.nom : 'Chargement...'}</b>
+            {etablissement ? etablissement.nom : 'Chargement...'}
           </h1>
           <p className="text-gray-500 mt-1">Connexion personnel</p>
         </div>
@@ -73,12 +74,9 @@ export default function PersonnelLoginPage() {
               disabled={loading}
             />
           </div>
-          <Button type="submit" disabled={loading}
+          <Button type="submit" loading={loading}
             className="w-full bg-teal-600 hover:bg-teal-700 text-white">
-            {loading
-              ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mx-auto" />
-              : 'Se connecter'
-            }
+            Se connecter
           </Button>
         </form>
 

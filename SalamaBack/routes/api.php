@@ -366,8 +366,9 @@ Route::get('/medicines',              [MedicineController::class, 'index']);
 Route::post('/medicines',             [MedicineController::class, 'store']);
 Route::get('/medicines/{id}',         [MedicineController::class, 'show']);
 Route::put('/medicines/{id}',         [MedicineController::class, 'update']);
-Route::put('/medicines/{id}/stock',   [MedicineController::class, 'updateStock']);
-Route::delete('/medicines/{id}',      [MedicineController::class, 'destroy']);
+Route::put('/medicines/{id}/stock',        [MedicineController::class, 'updateStock']);
+Route::get('/medicines/{id}/movements',   [MedicineController::class, 'stockMovements']);
+Route::delete('/medicines/{id}',          [MedicineController::class, 'destroy']);
 
 // Pharmacies
 Route::prefix('pharmacies')->group(function () {

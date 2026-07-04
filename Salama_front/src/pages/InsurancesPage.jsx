@@ -243,8 +243,8 @@ export default function InsurancesPage() {
           <ModalFooter>
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={closeModal}>Annuler</Button>
-              <Button type="submit" disabled={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
-                {submitting ? 'Enregistrement...' : modalMode === 'create' ? 'Créer' : 'Enregistrer'}
+              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
+                {modalMode === 'create' ? 'Créer' : 'Enregistrer'}
               </Button>
             </div>
           </ModalFooter>
