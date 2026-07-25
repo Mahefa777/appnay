@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Insurance extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory;
 
     protected $fillable = [

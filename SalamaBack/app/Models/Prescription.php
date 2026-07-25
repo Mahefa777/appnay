@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Prescription extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $fillable = [
         'patient_id',
         'doctor_id',
@@ -41,3 +43,4 @@ class Prescription extends Model
         return $this->belongsTo(Consultation::class);
     }
 }
+

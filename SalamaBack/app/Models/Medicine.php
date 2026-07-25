@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Medicine extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'medicines';
@@ -190,3 +192,4 @@ class Medicine extends Model
         );
     }
 }
+

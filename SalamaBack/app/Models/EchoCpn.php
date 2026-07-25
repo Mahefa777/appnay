@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class EchoCpn extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'echo_cpn';
@@ -287,3 +289,4 @@ class EchoCpn extends Model
         ];
     }
 }
+

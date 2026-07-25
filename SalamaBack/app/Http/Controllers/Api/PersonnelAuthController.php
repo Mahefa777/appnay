@@ -146,12 +146,16 @@ class PersonnelAuthController extends Controller
 
     public function index(Request $request)
     {
-        $personnel = Personnel::where('is_active', true)
+        $personnel = auth()->user() ?? $request->user();
+        $etabId    = $personnel?->etablissement_id;
+
+        $liste = Personnel::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+            ->where('is_active', true)
             ->get(['id', 'nom', 'prenom', 'poste']);
 
         return response()->json([
             'success' => true,
-            'data' => $personnel,
+            'data'    => $liste,
             'message' => 'Liste du personnel récupérée avec succès'
         ]);
     }

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class VitalSign extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $fillable = [
         'patient_id',
         'consultation_id',
@@ -44,3 +46,4 @@ class VitalSign extends Model
         return $this->belongsTo(Consultation::class);
     }
 }
+

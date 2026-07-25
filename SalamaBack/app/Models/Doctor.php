@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Doctor extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory;
 
     protected $fillable = [
@@ -62,4 +64,5 @@ class Doctor extends Model
         return $this->belongsTo(Department::class);
     }
 }
+
 

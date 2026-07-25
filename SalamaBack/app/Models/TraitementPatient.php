@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TraitementPatient extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'traitements_patients';
@@ -15,7 +17,7 @@ class TraitementPatient extends Model
     protected $fillable = [
         'patient_id', 'personnel_id', 'etablissement_id',
         'nom', 'prenom', 'age', 'sexe', 'adresse', 'profession', 'telephone',
-        'ta', 'temperature', 'spo2', 'fc', 'glycemie',
+        'ta', 'temperature', 'spo2', 'fc', 'glycemie', 'statut',
     ];
 
     protected $casts = [
@@ -31,4 +33,10 @@ class TraitementPatient extends Model
     {
         return $this->belongsTo(Patient::class, 'patient_id');
     }
+
+    public function signesVitauxHistorique(): HasMany
+    {
+        return $this->hasMany(TraitementSigneVital::class, 'traitement_patient_id')->orderBy('measured_at', 'desc');
+    }
 }
+

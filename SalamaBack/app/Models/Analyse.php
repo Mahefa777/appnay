@@ -29,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class Analyse extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     /**
@@ -253,3 +255,4 @@ class Analyse extends Model
         ];
     }
 }
+

@@ -29,6 +29,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Patient extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     /**
@@ -40,7 +42,7 @@ class Patient extends Model
         'nom', 'prenom', 'sexe', 'age', 'email', 'profession',
         'poids', 'taille', 'phone', 'date_of_birth', 'address',
         'emergency_contact', 'medical_history', 'allergies', 'blood_type', 'gender',
-        'tension', 'temperature', 'spo2', 'fc', 'urgence',
+        'tension', 'temperature', 'spo2', 'fc', 'glycemie', 'urgence',
         'etablissement_id', 'personnel_id',
     ];
 
@@ -162,6 +164,7 @@ class Patient extends Model
             'temperature'      => 'nullable|numeric|min:0|max:45',
             'spo2'             => 'nullable|numeric|min:0|max:100',
             'fc'               => 'nullable|integer|min:0|max:300',
+            'glycemie'         => 'nullable|string|max:50',
             'urgence'          => 'nullable|boolean',
         ];
     }
@@ -189,7 +192,9 @@ class Patient extends Model
             'temperature'      => 'nullable|numeric|min:0|max:45',
             'spo2'             => 'nullable|numeric|min:0|max:100',
             'fc'               => 'nullable|integer|min:0|max:300',
+            'glycemie'         => 'nullable|string|max:50',
         ];
     }
 }
+
 

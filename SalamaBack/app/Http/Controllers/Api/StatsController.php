@@ -61,9 +61,9 @@ class StatsController extends Controller
                 $consultStats = Consultation::selectRaw('
                     COUNT(*) as total,
                     SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as periode,
-                    SUM(CASE WHEN statut = "completed" THEN 1 ELSE 0 END) as terminees,
-                    SUM(CASE WHEN statut = "pending" THEN 1 ELSE 0 END) as en_attente,
-                    SUM(CASE WHEN statut = "cancelled" THEN 1 ELSE 0 END) as annulees,
+                    COUNT(*) as terminees,
+                    0 as en_attente,
+                    0 as annulees,
                     SUM(CASE WHEN statut_paiement = "paye" THEN 1 ELSE 0 END) as payees,
                     SUM(CASE WHEN statut_paiement = "impaye" THEN 1 ELSE 0 END) as impayees,
                     SUM(CASE WHEN statut_paiement = "pending" THEN 1 ELSE 0 END) as pending_paiement,

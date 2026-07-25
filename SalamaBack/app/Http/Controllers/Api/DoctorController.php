@@ -230,8 +230,8 @@ class DoctorController extends Controller
                 ->whereYear('date', now()->year)
                 ->count(),
             'total_revenue' => $doctor->consultations()
-                ->where('payment_status', 'paid')
-                ->sum('consultation_fee'),
+                ->where('statut_paiement', 'paye')
+                ->sum('montant'),
             'average_rating' => 4.5, // Placeholder for future rating system
             'cancellation_rate' => $this->calculateCancellationRate($id),
         ];

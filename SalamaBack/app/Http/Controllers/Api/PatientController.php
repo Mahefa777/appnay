@@ -303,14 +303,23 @@ class PatientController extends Controller
     /**
      * Get patient statistics
      */
-    public function statistics(): JsonResponse
+    public function statistics(Request $request): JsonResponse
     {
-        $stats = Patient::selectRaw('
+        $personnel = auth()->user() ?? $request->user();
+        $etabId = $personnel?->etablissement_id;
+
+        $query = Patient::selectRaw('
             COUNT(*) as total_patients,
             SUM(CASE WHEN sexe = "M" THEN 1 ELSE 0 END) as patients_hommes,
             SUM(CASE WHEN sexe = "F" THEN 1 ELSE 0 END) as patients_femmes,
             SUM(CASE WHEN MONTH(created_at) = ? AND YEAR(created_at) = ? THEN 1 ELSE 0 END) as patients_ce_mois
-        ', [now()->month, now()->year])->first();
+        ', [now()->month, now()->year]);
+
+        if ($etabId) {
+            $query->where('etablissement_id', $etabId);
+        }
+
+        $stats = $query->first();
 
         return response()->json(['success' => true, 'data' => $stats]);
     }

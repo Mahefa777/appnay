@@ -5,6 +5,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class Personnel extends Authenticatable
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $table = 'personnel';
 
     protected $fillable = [
@@ -33,3 +35,4 @@ class Personnel extends Authenticatable
         return $this->hasMany(Rdv::class, 'id_utilisateur');
     }
 }
+

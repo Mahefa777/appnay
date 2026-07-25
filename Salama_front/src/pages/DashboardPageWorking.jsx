@@ -47,11 +47,15 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
   const monthsFr = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
 
   const formatMonth = (ym) => {
-    const [y, m] = ym.split('-');
-    return monthsFr[parseInt(m) - 1] + ' ' + y;
+    if (!ym) return '';
+    const parts = ym.split('-');
+    if (parts.length >= 2) {
+      return monthsFr[parseInt(parts[1]) - 1] + ' ' + parts[0];
+    }
+    return ym;
   };
 
-  const chartData = monthlyStats.length > 0
+  const chartData = Array.isArray(monthlyStats) && monthlyStats.length > 0
     ? monthlyStats.slice(-6)
     : [];
 
@@ -355,8 +359,9 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
               {chartData.length > 0 ? (
                 <Line data={revenueData} options={revenueOptions} />
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-500">
-                  <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <div className="h-full flex flex-col items-center justify-center text-gray-500">
+                  <BarChart3 className="h-12 w-12 mb-3 opacity-50" />
+                  <p className="text-sm font-medium">Aucune donnée disponible pour le moment</p>
                 </div>
               )}
             </div>
@@ -376,8 +381,9 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
               {chartData.length > 0 ? (
                 <Bar data={consultationsData} options={consultationsOptions} />
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-500">
-                  <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <div className="h-full flex flex-col items-center justify-center text-gray-500">
+                  <BarChart3 className="h-12 w-12 mb-3 opacity-50" />
+                  <p className="text-sm font-medium">Aucune donnée disponible pour le moment</p>
                 </div>
               )}
             </div>

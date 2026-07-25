@@ -195,7 +195,7 @@ export default function MedicinesPage() {
 
   const handleStockAdjustOpen = (medicine, mode) => {
     setStockAdjust({ isOpen: true, medicine, mode });
-    setAdjustForm({ unites: 'pieces', quantite: '', plaquettesParBoite: '', comprimesParPlaquette: '' });
+    setAdjustForm({ unites: 'pieces', quantite: '', motif: '', plaquettesParBoite: '', comprimesParPlaquette: '' });
   };
 
   const handleStockAdjustConfirm = async () => {
@@ -228,7 +228,7 @@ export default function MedicinesPage() {
     const operation = mode === 'increase' ? 'add' : 'subtract';
 
     try {
-      const res = await apiService.post('/medicines/' + medicine.id + '/stock', {
+      const res = await apiService.put('/medicines/' + medicine.id + '/stock', {
         operation,
         stock_quantity: totalUnites,
         motif: adjustForm.motif || null,

@@ -13,7 +13,7 @@ class ConsultationController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $query = Consultation::with(['patient', 'doctor']);
+            $query = Consultation::with(['patient', 'doctor', 'personnel']);
 
             // ── Filtre par établissement du personnel connecté (isolation des données) ──
             $personnel = auth()->user() ?? $request->user();
@@ -100,8 +100,9 @@ class ConsultationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate(Consultation::validationRules());
-
-        $validated['doctor_id'] = auth()->id();
+        $validated['personnel_id'] = auth()->id();
+        // Remove doctor_id to prevent FK constraint violation since auth()->id() is a Personnel, not a Doctor
+        unset($validated['doctor_id']);
 
         if (isset($validated['consultation_time']) && strlen($validated['consultation_time']) == 5) {
             $validated['consultation_time'] .= ':00';
@@ -135,34 +136,50 @@ class ConsultationController extends Controller
 
         // ── Créer/retrouver le patient dans la table `patients` ──
         try {
-            $patientData = array_filter([
-                'nom'              => $validated['nom']        ?? null,
-                'prenom'           => $validated['prenom']     ?? null,
-                'age'              => $validated['age']        ?? null,
-                'sexe'             => $validated['sexe']       ?? null,
-                'gender'           => $validated['sexe']       ?? null,
-                'phone'            => $validated['telephone']  ?? null,
-                'address'          => $validated['adresse']    ?? null,
-                'profession'       => $validated['profession'] ?? null,
-                'poids'            => $validated['poids']      ?? null,
-                'taille'           => $validated['taille']     ?? null,
-                'tension'          => $validated['tension']    ?? null,
-                'temperature'      => $validated['temperature']?? null,
-                'spo2'             => $validated['spo2']       ?? null,
-                'fc'               => $validated['fc']         ?? null,
-                'etablissement_id' => $validated['etablissement_id'] ?? null,
-                'personnel_id'     => $validated['doctor_id']  ?? null,
-            ], function ($v) { return $v !== null; });
-
-            $patient = \App\Models\Patient::where('nom', $validated['nom'] ?? null)
-                ->where('prenom', $validated['prenom'] ?? null)
-                ->where(function($q) use ($validated) {
-                    if (!empty($validated['telephone'])) $q->orWhere('phone', $validated['telephone']);
-                })
-                ->first();
+            $patient = null;
+            
+            if (!empty($validated['patient_id'])) {
+                $patient = \App\Models\Patient::find($validated['patient_id']);
+                if ($patient) {
+                    // S'assurer que les champs requis pour la consultation sont bien présents
+                    $validated['nom'] = $validated['nom'] ?? $patient->nom;
+                    $validated['prenom'] = $validated['prenom'] ?? $patient->prenom;
+                    $validated['age'] = $validated['age'] ?? $patient->age;
+                    $validated['sexe'] = $validated['sexe'] ?? $patient->sexe;
+                }
+            }
 
             if (!$patient) {
-                $patient = \App\Models\Patient::create($patientData);
+                $patientData = array_filter([
+                    'nom'              => $validated['nom']        ?? null,
+                    'prenom'           => $validated['prenom']     ?? null,
+                    'age'              => $validated['age']        ?? null,
+                    'sexe'             => $validated['sexe']       ?? null,
+                    'gender'           => $validated['sexe']       ?? null,
+                    'phone'            => $validated['telephone']  ?? null,
+                    'address'          => $validated['adresse']    ?? null,
+                    'profession'       => $validated['profession'] ?? null,
+                    'poids'            => $validated['poids']      ?? null,
+                    'taille'           => $validated['taille']     ?? null,
+                    'tension'          => $validated['tension']    ?? null,
+                    'temperature'      => $validated['temperature']?? null,
+                    'spo2'             => $validated['spo2']       ?? null,
+                    'fc'               => $validated['fc']         ?? null,
+                    'glycemie'         => $validated['glycemie']   ?? null,
+                    'etablissement_id' => $validated['etablissement_id'] ?? null,
+                    'personnel_id'     => $validated['personnel_id']  ?? null,
+                ], function ($v) { return $v !== null; });
+
+                $patient = \App\Models\Patient::where('nom', $validated['nom'] ?? null)
+                    ->where('prenom', $validated['prenom'] ?? null)
+                    ->where(function($q) use ($validated) {
+                        if (!empty($validated['telephone'])) $q->orWhere('phone', $validated['telephone']);
+                    })
+                    ->first();
+
+                if (!$patient) {
+                    $patient = \App\Models\Patient::create($patientData);
+                }
             }
 
             $validated['patient_id'] = $patient->id;
@@ -172,7 +189,7 @@ class ConsultationController extends Controller
         }
 
         $consultation = Consultation::create($validated);
-        $consultation = Consultation::with(['patient', 'doctor'])->find($consultation->id);
+        $consultation = Consultation::with(['patient', 'doctor', 'personnel'])->find($consultation->id);
 
         return response()->json([
             'success' => true,
@@ -195,7 +212,8 @@ class ConsultationController extends Controller
     {
         $consultation = Consultation::with([
                 'patient', 
-                'doctor'
+                'doctor',
+                'personnel'
             ])
             ->findOrFail($id);
 
@@ -249,6 +267,7 @@ class ConsultationController extends Controller
                     'temperature'=> $validated['temperature']?? null,
                     'spo2'       => $validated['spo2']       ?? null,
                     'fc'         => $validated['fc']         ?? null,
+                    'glycemie'   => $validated['glycemie']   ?? null,
                 ]);
                 $patient->update($patientData);
             }
@@ -259,7 +278,7 @@ class ConsultationController extends Controller
 
     $consultation->update($validated);
 
-    $consultation = Consultation::with(['patient', 'doctor'])->find($consultation->id);
+    $consultation = Consultation::with(['patient', 'doctor', 'personnel'])->find($consultation->id);
 
     return response()->json([
         'success' => true,
@@ -283,7 +302,7 @@ class ConsultationController extends Controller
     {
         $perPage = $request->get('per_page', 15);
         $page = $request->get('page', 1);
-        $consultations = Consultation::with(['patient', 'doctor'])
+        $consultations = Consultation::with(['patient', 'doctor', 'personnel'])
             ->where('patient_id', $patientId)
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
@@ -298,7 +317,7 @@ class ConsultationController extends Controller
     {
         $perPage = $request->get('per_page', 15);
         $page = $request->get('page', 1);
-        $consultations = Consultation::with(['patient', 'doctor'])
+        $consultations = Consultation::with(['patient', 'doctor', 'personnel'])
             ->where('doctor_id', $doctorId)
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
@@ -317,7 +336,7 @@ class ConsultationController extends Controller
         ]);
 
         $perPage = min((int) request()->get('per_page', 50), 200);
-        $consultations = Consultation::with(['patient', 'doctor'])
+        $consultations = Consultation::with(['patient', 'doctor', 'personnel'])
             ->whereBetween('date', [$validated['start_date'], $validated['end_date']])
             ->orderBy('date', 'desc')
             ->paginate($perPage);

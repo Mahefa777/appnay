@@ -126,8 +126,8 @@ class DashboardController extends Controller
     {
         $query = Patient::selectRaw('
             COUNT(*) as patients_count,
-            SUM(CASE WHEN gender = "male" OR gender = "M" THEN 1 ELSE 0 END) as patients_hommes,
-            SUM(CASE WHEN gender = "female" OR gender = "F" THEN 1 ELSE 0 END) as patients_femmes,
+            SUM(CASE WHEN sexe = "M" THEN 1 ELSE 0 END) as patients_hommes,
+            SUM(CASE WHEN sexe = "F" THEN 1 ELSE 0 END) as patients_femmes,
             SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) as patients_today
         ');
 
@@ -153,7 +153,7 @@ class DashboardController extends Controller
     {
         $query = Doctor::selectRaw('
             COUNT(*) as doctors_count,
-            0 as doctors_actifs,
+            COUNT(*) as doctors_actifs,
             SUM(CASE WHEN JSON_EXTRACT(availability, "$.days") LIKE ? THEN 1 ELSE 0 END) as doctors_disponibles_aujourdhui
         ', ['%' . Carbon::now()->format('l') . '%']);
 
@@ -165,7 +165,7 @@ class DashboardController extends Controller
 
         return [
             'doctors_count'                    => (int) $stats->doctors_count,
-            'doctors_actifs'                   => 0,
+            'doctors_actifs'                   => (int) $stats->doctors_actifs,
             'doctors_disponibles_aujourdhui'   => (int) $stats->doctors_disponibles_aujourdhui,
         ];
     }
@@ -178,11 +178,11 @@ class DashboardController extends Controller
         $query = Consultation::selectRaw('
             COUNT(*) as consultations_count,
             SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END) as consultations_today,
-            SUM(CASE WHEN statut = "completed" THEN 1 ELSE 0 END) as completed_consultations,
-            SUM(CASE WHEN statut = "pending" THEN 1 ELSE 0 END) as pending_consultations,
-            SUM(CASE WHEN statut = "cancelled" THEN 1 ELSE 0 END) as cancelled_consultations,
+            COUNT(*) as completed_consultations,
+            0 as pending_consultations,
+            0 as cancelled_consultations,
             SUM(CASE WHEN statut_paiement = "paye" THEN 1 ELSE 0 END) as paid_consultations,
-            SUM(CASE WHEN statut_paiement = "unpaid" THEN 1 ELSE 0 END) as unpaid_consultations,
+            SUM(CASE WHEN statut_paiement IN ("impaye", "non_paye") THEN 1 ELSE 0 END) as unpaid_consultations,
             SUM(CASE WHEN statut_paiement = "pending" THEN 1 ELSE 0 END) as pending_payments,
             COALESCE(SUM(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as total_revenue
         ', [$today->format('Y-m-d')]);

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDebounce } from '../hooks/useDebounce.js';
 import { 
   Search, 
   Plus, 
@@ -94,6 +95,10 @@ const PatientsPage = React.memo(function PatientsPage() {
   const [patientToDelete, setPatientToDelete] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
   const [togglingUrgence, setTogglingUrgence] = useState(false);
+  const [isQueueDialogOpen, setIsQueueDialogOpen] = useState(false);
+  const [patientForQueue, setPatientForQueue] = useState(null);
+  const [queuePriority, setQueuePriority] = useState('normal');
+  const [queueNotes, setQueueNotes] = useState('');
   const [viewMode, setViewMode] = useState('table'); // 'table' or 'cards'
   const [sortBy, setSortBy] = useState('name');
   const [sortOrder, setSortOrder] = useState('asc');
@@ -104,11 +109,12 @@ const PatientsPage = React.memo(function PatientsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
+  const debouncedSearch = useDebounce(searchTerm, 300);
 
   // Charger les patients depuis l'API avec pagination serveur
   useEffect(() => {
     loadPatients(currentPage);
-  }, [currentPage, searchTerm, filterStatus, filterBloodType, filterAgeRange]);
+  }, [currentPage, debouncedSearch, filterStatus, filterBloodType, filterAgeRange]);
 
   // Charger la liste du personnel (médecins traitants) en parallèle
   useEffect(() => {
@@ -163,11 +169,12 @@ const PatientsPage = React.memo(function PatientsPage() {
       const response = await apiService.getPatients({
         page,
         per_page: 12,
-        search: searchTerm || undefined,
-        sexe: filterStatus !== 'all' ? filterStatus : undefined,
+        search: debouncedSearch || undefined,
+        actif: filterStatus !== 'all' ? filterStatus === 'active' : undefined,
         blood_type: filterBloodType !== 'all' ? filterBloodType : undefined,
         age_min: filterAgeRange === 'senior' ? 65 : filterAgeRange === 'adult' ? 18 : undefined,
         age_max: filterAgeRange === 'pediatric' ? 17 : filterAgeRange === 'adult' ? 64 : undefined,
+        insurance: filterInsurance !== 'all' ? filterInsurance : undefined,
       });
       const payload = response.data || response;
       const patientsData = Array.isArray(payload) ? payload : (payload.patients || []);
@@ -234,7 +241,12 @@ const PatientsPage = React.memo(function PatientsPage() {
     return {
       totalPatients: totalItems,
       activePatients: patients.filter(p => p.actif !== false).length,
-      newThisMonth: totalItems,
+      newThisMonth: patients.filter(p => {
+        if (!p.created_at) return false;
+        const d = new Date(p.created_at);
+        const now = new Date();
+        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      }).length,
       withAllergies: patients.filter(p => p.allergies && (typeof p.allergies === 'string' ? p.allergies.trim() : p.allergies.length > 0)).length,
       pediatricPatients: patients.filter(p => { const age = getAge(p.dateOfBirth); return age !== 'N/A' && age < 18; }).length,
       seniorPatients: patients.filter(p => { const age = getAge(p.dateOfBirth); return age !== 'N/A' && age >= 65; }).length,
@@ -391,6 +403,33 @@ apiData);
     });
     setEditingPatient(patient);
     setIsAddDialogOpen(true);
+  };
+
+  const handleOpenQueueDialog = (patient) => {
+    setPatientForQueue(patient);
+    setQueuePriority('normal');
+    setQueueNotes('');
+    setIsQueueDialogOpen(true);
+  };
+
+  const submitToQueue = async () => {
+    if (!patientForQueue) return;
+    try {
+      const res = await apiService.addPatientToQueue({
+        patient_id: patientForQueue.id,
+        priority: queuePriority,
+        notes: queueNotes
+      });
+      if (res.success) {
+        toast.success(`Patient ajouté à la file d'attente (Ticket: ${res.data.ticket_number})`);
+        setIsQueueDialogOpen(false);
+      } else {
+        toast.error(res.message || 'Erreur lors de l\'ajout');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('Erreur lors de l\'ajout à la file d\'attente');
+    }
   };
 
   const handleViewMedicalRecord = async (patient) => {
@@ -1228,6 +1267,9 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                         <Button variant="ghost" size="sm" onClick={() => handleDeleteClick(patient)} title="Supprimer" className="text-red-500 hover:text-red-700 hover:bg-red-50">
                           <Trash2 className="h-4 w-4" />
                         </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleOpenQueueDialog(patient)} title="Ajouter à la file d'attente">
+                          <Clock className="h-4 w-4 text-orange-500" />
+                        </Button>
                         <Button variant="ghost" size="sm" onClick={() => handleViewMedicalRecord(patient)} title="Dossier médical">
                           <FileText className="h-4 w-4" />
                         </Button>
@@ -1308,6 +1350,9 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => handleDeleteClick(patient)} title="Supprimer" className="text-red-500 hover:text-red-700 hover:bg-red-50">
                         <Trash2 className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handleOpenQueueDialog(patient)} title="Ajouter à la file d'attente">
+                        <Clock className="h-4 w-4 text-orange-500" />
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => handleViewMedicalRecord(patient)} title="Dossier médical">
                         <Eye className="h-4 w-4" />
@@ -1416,6 +1461,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                   <div className="grid grid-cols-2 gap-2 text-sm">
                     <div><span className="font-medium">Tension:</span> {selectedPatient.tension || 'N/A'}</div>
                     <div><span className="font-medium">Température:</span> {selectedPatient.temperature ? `${selectedPatient.temperature} °C` : 'N/A'}</div>
+                    <div><span className="font-medium">Glycémie:</span> {selectedPatient.glycemie ? `${selectedPatient.glycemie}` : 'N/A'}</div>
                     <div><span className="font-medium">SpO₂:</span> {selectedPatient.spo2 ? `${selectedPatient.spo2} %` : 'N/A'}</div>
                     <div><span className="font-medium">FC:</span> {selectedPatient.fc ? `${selectedPatient.fc} bpm` : 'N/A'}</div>
                     <div><span className="font-medium">Poids:</span> {selectedPatient.poids ? `${selectedPatient.poids} kg` : 'N/A'}</div>
@@ -1543,6 +1589,47 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
               <Trash2 className="mr-2 h-4 w-4" />
               Supprimer
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Ajouter à la file d'attente */}
+      <Dialog open={isQueueDialogOpen} onOpenChange={setIsQueueDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Mettre en file d'attente</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center gap-4 mb-2">
+              <div className="font-medium text-lg">{patientForQueue?.name}</div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Priorité</Label>
+              <select 
+                className="w-full border rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                value={queuePriority}
+                onChange={(e) => setQueuePriority(e.target.value)}
+              >
+                <option value="normal">Normal</option>
+                <option value="urgence">Urgence</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Notes (optionnel)</Label>
+              <textarea 
+                className="w-full border rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                rows="3"
+                placeholder="Ex: Patient fiévreux, à voir rapidement"
+                value={queueNotes}
+                onChange={(e) => setQueueNotes(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsQueueDialogOpen(false)}>Annuler</Button>
+            <Button onClick={submitToQueue} className="bg-teal-600 hover:bg-teal-700">Confirmer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

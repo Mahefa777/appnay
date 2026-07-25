@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Vaccination extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $fillable = [
         'patient_id',
         'doctor_id',
@@ -40,3 +42,4 @@ class Vaccination extends Model
         return $this->belongsTo(Doctor::class);
     }
 }
+

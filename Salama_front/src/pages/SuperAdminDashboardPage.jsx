@@ -1,159 +1,401 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import apiService from '../services/apiService.js';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import { Building2, Users, Settings, ArrowLeft, Hash, Activity } from 'lucide-react';
+import { Input } from '../components/ui/Input.jsx';
+import { Label } from '../components/ui/Label.jsx';
+import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Modal.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { toast } from 'sonner';
+import {
+  Building2, Users, Settings, ArrowLeft, Hash, Activity,
+  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff
+} from 'lucide-react';
+
+const initialEtabForm = {
+  nom: '', email: '', telephone: '', adresse: '', ville: '',
+  password: '', password_confirmation: '',
+};
 
 export default function SuperAdminDashboardPage() {
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats]           = useState(null);
+  const [etablissements, setEtablissements] = useState([]);
+  const [loadingStats, setLoadingStats]     = useState(true);
+  const [loadingEtab, setLoadingEtab]       = useState(true);
+  const [search, setSearch]                 = useState('');
   const navigate = useNavigate();
 
-  useEffect(() => {
-    loadStats();
-  }, []);
+  // Modals
+  const [modalMode, setModalMode]         = useState(null); // 'create' | 'edit'
+  const [selectedEtab, setSelectedEtab]   = useState(null);
+  const [etabForm, setEtabForm]           = useState(initialEtabForm);
+  const [submitting, setSubmitting]       = useState(false);
+  const [confirmToggle, setConfirmToggle] = useState(null);
+  const [confirmReset, setConfirmReset]   = useState(null);
+  const [resetPwd, setResetPwd]           = useState('');
+  const [resetPwdConfirm, setResetPwdConfirm] = useState('');
+  const [showPwd, setShowPwd]             = useState(false);
 
-  const loadStats = async () => {
+  // ── Chargement ─────────────────────────────────────────────────────────
+  const loadStats = useCallback(async () => {
     try {
       const res = await apiService.get('/admin/stats');
-      if (res.success) {
-        setStats(res.data);
-      }
-    } catch {
-    } finally {
-      setLoading(false);
+      if (res.success) setStats(res.data);
+    } catch {} finally { setLoadingStats(false); }
+  }, []);
+
+  const loadEtablissements = useCallback(async () => {
+    setLoadingEtab(true);
+    try {
+      const res = await apiService.getEtablissements(search ? { search } : {});
+      if (res.success) setEtablissements(res.data || []);
+      else toast.error(res.message || 'Erreur de chargement');
+    } catch { toast.error('Erreur de chargement des établissements'); }
+    finally { setLoadingEtab(false); }
+  }, [search]);
+
+  useEffect(() => { loadStats(); }, [loadStats]);
+  useEffect(() => { loadEtablissements(); }, [loadEtablissements]);
+
+  // ── Création / Édition établissement ───────────────────────────────────
+  const openCreate = () => { setSelectedEtab(null); setEtabForm(initialEtabForm); setModalMode('create'); };
+  const openEdit = (e) => {
+    setSelectedEtab(e);
+    setEtabForm({ nom: e.nom, email: e.email || '', telephone: e.telephone || '', adresse: e.adresse || '', ville: e.ville || '', password: '', password_confirmation: '' });
+    setModalMode('edit');
+  };
+  const closeModal = () => { setModalMode(null); setSelectedEtab(null); setEtabForm(initialEtabForm); };
+  const handleFormChange = (field, value) => setEtabForm(prev => ({ ...prev, [field]: value }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (modalMode === 'create' && etabForm.password !== etabForm.password_confirmation) {
+      toast.error('Les mots de passe ne correspondent pas'); return;
     }
+    setSubmitting(true);
+    try {
+      let res;
+      if (modalMode === 'create') {
+        res = await apiService.createAdminEtablissement(etabForm);
+      } else {
+        const { password, password_confirmation, ...data } = etabForm;
+        res = await apiService.updateEtablissement(selectedEtab.id, data);
+      }
+      if (res.success) {
+        toast.success(res.message || 'Opération réussie');
+        closeModal(); loadEtablissements(); loadStats();
+      } else toast.error(res.message || 'Erreur');
+    } catch { toast.error('Erreur lors de l\'opération'); }
+    finally { setSubmitting(false); }
   };
 
-  const modules = [
-    {
-      title: 'Créer un établissement',
-      description: 'Ajouter un nouveau centre médical dans le système',
-      icon: Building2,
-      color: 'bg-teal-500',
-      hoverColor: 'hover:bg-teal-600',
-      path: '/tritor52/etablissements/create',
-    },
-    {
-      title: 'Gérer les utilisateurs',
-      description: 'Administrer les comptes et les rôles des utilisateurs',
-      icon: Users,
-      color: 'bg-blue-500',
-      hoverColor: 'hover:bg-blue-600',
-      path: '/tritor52/utilisateurs',
-    },
-    {
-      title: 'Paramètres du centre',
-      description: 'Configurer les informations de l\'établissement',
-      icon: Settings,
-      color: 'bg-amber-500',
-      hoverColor: 'hover:bg-amber-600',
-      path: '/tritor52/parametres',
-    },
-  ];
+  // ── Toggle actif ───────────────────────────────────────────────────────
+  const handleToggle = async (id) => {
+    try {
+      const res = await apiService.toggleEtablissementActive(id);
+      if (res.success) { toast.success(res.message); setConfirmToggle(null); loadEtablissements(); loadStats(); }
+      else toast.error(res.message || 'Erreur');
+    } catch { toast.error('Erreur'); }
+  };
 
+  // ── Reset mot de passe ─────────────────────────────────────────────────
+  const handleResetPassword = async () => {
+    if (resetPwd !== resetPwdConfirm) { toast.error('Les mots de passe ne correspondent pas'); return; }
+    if (resetPwd.length < 6) { toast.error('Minimum 6 caractères'); return; }
+    setSubmitting(true);
+    try {
+      const res = await apiService.resetEtablissementPassword(confirmReset.id, {
+        password: resetPwd, password_confirmation: resetPwdConfirm,
+      });
+      if (res.success) { toast.success(res.message); setConfirmReset(null); setResetPwd(''); setResetPwdConfirm(''); }
+      else toast.error(res.message || 'Erreur');
+    } catch { toast.error('Erreur de réinitialisation'); }
+    finally { setSubmitting(false); }
+  };
+
+  // ── Rendu ───────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+      <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
+
+        {/* En-tête */}
+        <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
-              <Hash className="h-4 w-4" />
-              <span>Super Admin</span>
+              <Hash className="h-4 w-4" /><span>Super Admin</span>
             </div>
             <h1 className="text-3xl font-bold text-gray-900">Tableau de bord</h1>
-            <p className="text-gray-500 mt-1">Gestion centralisée du système médical</p>
+            <p className="text-gray-500 mt-1">Gestion centralisée du système médical Salama</p>
           </div>
-          <Link
-            to="/dashboard"
-            className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Retour à l'application
+          <Link to="/dashboard" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors">
+            <ArrowLeft className="h-4 w-4" /> Retour à l'application
           </Link>
         </div>
 
-        {/* Stats cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">Établissements</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-100">
-                  <Building2 className="h-5 w-5 text-teal-600" />
-                </div>
-                <span className="text-3xl font-bold text-gray-900">
-                  {loading ? '...' : stats?.etablissements ?? '-'}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">Utilisateurs système</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
-                  <Users className="h-5 w-5 text-blue-600" />
-                </div>
-                <span className="text-3xl font-bold text-gray-900">
-                  {loading ? '...' : stats?.utilisateurs ?? '-'}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">Personnel</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
-                  <Activity className="h-5 w-5 text-amber-600" />
-                </div>
-                <span className="text-3xl font-bold text-gray-900">
-                  {loading ? '...' : stats?.personnel ?? '-'}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Module cards */}
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">Modules d'administration</h2>
+        {/* Statistiques globales */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {modules.map((module) => {
-            const Icon = module.icon;
-            return (
-              <button
-                key={module.path}
-                onClick={() => navigate(module.path)}
-                className="group text-left"
-              >
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-teal-200 transition-all duration-200">
-                  <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${module.color} text-white mb-4 group-hover:scale-110 transition-transform`}>
-                    <Icon className="h-6 w-6" />
+          {[
+            { label: 'Établissements', value: stats?.etablissements, icon: Building2, color: 'teal' },
+            { label: 'Établ. actifs', value: stats?.etablissements_actifs, icon: Activity, color: 'green' },
+            { label: 'Personnel total', value: stats?.personnel, icon: Users, color: 'blue' },
+          ].map(({ label, value, icon: Icon, color }) => (
+            <Card key={label}>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <div className={`flex h-12 w-12 items-center justify-center rounded-xl bg-${color}-100`}>
+                    <Icon className={`h-6 w-6 text-${color}-600`} />
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-1">{module.title}</h3>
-                  <p className="text-sm text-gray-500">{module.description}</p>
+                  <div>
+                    <p className="text-sm text-gray-500">{label}</p>
+                    <p className="text-3xl font-bold text-gray-900">{loadingStats ? '...' : (value ?? '—')}</p>
+                  </div>
                 </div>
-              </button>
-            );
-          })}
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
-        {/* Footer info */}
-        <div className="mt-12 pt-6 border-t border-gray-200 text-center">
-          <p className="text-xs text-gray-400">
-            Page accessible via le raccourci secret Ctrl+Tab puis A
-          </p>
+        {/* Gestion des établissements */}
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-teal-100 rounded-lg"><Building2 className="h-5 w-5 text-teal-700" /></div>
+                <div>
+                  <CardTitle>Établissements</CardTitle>
+                  <p className="text-sm text-gray-500 mt-0.5">{etablissements.length} centre(s) enregistré(s)</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Input
+                    placeholder="Rechercher un établissement..."
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+                <button onClick={loadEtablissements} className="p-2 rounded-lg hover:bg-gray-100 transition-colors" title="Actualiser">
+                  <RefreshCw className="h-4 w-4 text-gray-500" />
+                </button>
+                <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white whitespace-nowrap">
+                  <Plus className="h-4 w-4 mr-2" /> Nouveau
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 bg-gray-50">
+                    <th className="text-left px-4 py-3 font-medium text-gray-600">Nom</th>
+                    <th className="text-left px-4 py-3 font-medium text-gray-600">Email</th>
+                    <th className="text-left px-4 py-3 font-medium text-gray-600">Téléphone</th>
+                    <th className="text-left px-4 py-3 font-medium text-gray-600">Ville</th>
+                    <th className="text-center px-4 py-3 font-medium text-gray-600">Personnel</th>
+                    <th className="text-center px-4 py-3 font-medium text-gray-600">Statut</th>
+                    <th className="text-right px-4 py-3 font-medium text-gray-600">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loadingEtab ? (
+                    <tr><td colSpan={7} className="text-center py-12">
+                      <div className="flex items-center justify-center gap-2 text-gray-500">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-teal-600" />
+                        Chargement...
+                      </div>
+                    </td></tr>
+                  ) : etablissements.length === 0 ? (
+                    <tr><td colSpan={7} className="text-center py-12 text-gray-500">
+                      Aucun établissement trouvé
+                    </td></tr>
+                  ) : etablissements.map(etab => (
+                    <tr key={etab.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                      <td className="px-4 py-3 font-medium text-gray-900">{etab.nom}</td>
+                      <td className="px-4 py-3 text-gray-600">{etab.email || '—'}</td>
+                      <td className="px-4 py-3 text-gray-600">{etab.telephone || '—'}</td>
+                      <td className="px-4 py-3 text-gray-600">{etab.ville || '—'}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 bg-blue-50 px-2 py-1 rounded-full">
+                          <Users className="h-3 w-3" />{etab.personnel_count ?? 0}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <Badge variant={etab.is_active ? 'success' : 'destructive'}>
+                          {etab.is_active ? 'Actif' : 'Inactif'}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button onClick={() => openEdit(etab)} className="p-2 rounded-md text-gray-500 hover:text-teal-600 hover:bg-teal-50 transition-colors" title="Modifier">
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button onClick={() => { setConfirmReset(etab); setResetPwd(''); setResetPwdConfirm(''); }} className="p-2 rounded-md text-gray-500 hover:text-amber-600 hover:bg-amber-50 transition-colors" title="Réinitialiser mot de passe">
+                            <KeyRound className="h-4 w-4" />
+                          </button>
+                          <button onClick={() => setConfirmToggle(etab)} className="p-2 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title={etab.is_active ? 'Désactiver' : 'Activer'}>
+                            <Power className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Liens rapides */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <button onClick={() => navigate('/tritor52/parametres')} className="group text-left">
+            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-amber-200 transition-all duration-200">
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-500 text-white mb-4 group-hover:scale-110 transition-transform">
+                <Settings className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-1">Paramètres globaux</h3>
+              <p className="text-sm text-gray-500">Configurer les informations du système</p>
+            </div>
+          </button>
+          <button onClick={() => navigate('/tritor52/etablissements/create')} className="group text-left">
+            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-teal-200 transition-all duration-200">
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-teal-500 text-white mb-4 group-hover:scale-110 transition-transform">
+                <Building2 className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-1">Créer via formulaire secret</h3>
+              <p className="text-sm text-gray-500">Utiliser le formulaire sécurisé par clé secrète</p>
+            </div>
+          </button>
+        </div>
+
+        <div className="pt-4 border-t border-gray-200 text-center">
+          <p className="text-xs text-gray-400">Page Super Admin — Accessible via Ctrl+Tab puis A</p>
         </div>
       </div>
+
+      {/* ── Modal Création ── */}
+      <Modal isOpen={modalMode === 'create'} onClose={closeModal} title="Créer un établissement" size="lg">
+        <form onSubmit={handleSubmit}>
+          <ModalBody>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <Label>Nom de l'établissement <span className="text-red-500">*</span></Label>
+                <Input value={etabForm.nom} onChange={e => handleFormChange('nom', e.target.value)} required placeholder="Centre Médical Salama" />
+              </div>
+              <div>
+                <Label>Email</Label>
+                <Input type="email" value={etabForm.email} onChange={e => handleFormChange('email', e.target.value)} placeholder="contact@centre.mg" />
+              </div>
+              <div>
+                <Label>Téléphone</Label>
+                <Input value={etabForm.telephone} onChange={e => handleFormChange('telephone', e.target.value)} placeholder="034 00 000 00" />
+              </div>
+              <div>
+                <Label>Ville</Label>
+                <Input value={etabForm.ville} onChange={e => handleFormChange('ville', e.target.value)} placeholder="Antananarivo" />
+              </div>
+              <div>
+                <Label>Adresse</Label>
+                <Input value={etabForm.adresse} onChange={e => handleFormChange('adresse', e.target.value)} placeholder="Rue Exemple" />
+              </div>
+              <div className="relative">
+                <Label>Mot de passe <span className="text-red-500">*</span></Label>
+                <div className="relative">
+                  <Input type={showPwd ? 'text' : 'password'} value={etabForm.password} onChange={e => handleFormChange('password', e.target.value)} required minLength={6} placeholder="Min. 6 caractères" />
+                  <button type="button" onClick={() => setShowPwd(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
+                <Input type="password" value={etabForm.password_confirmation} onChange={e => handleFormChange('password_confirmation', e.target.value)} required placeholder="Répéter le mot de passe" />
+              </div>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <div className="flex justify-end gap-3">
+              <Button type="button" variant="outline" onClick={closeModal}>Annuler</Button>
+              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">Créer</Button>
+            </div>
+          </ModalFooter>
+        </form>
+      </Modal>
+
+      {/* ── Modal Édition ── */}
+      <Modal isOpen={modalMode === 'edit'} onClose={closeModal} title={`Modifier — ${selectedEtab?.nom}`} size="lg">
+        <form onSubmit={handleSubmit}>
+          <ModalBody>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <Label>Nom de l'établissement <span className="text-red-500">*</span></Label>
+                <Input value={etabForm.nom} onChange={e => handleFormChange('nom', e.target.value)} required />
+              </div>
+              <div>
+                <Label>Email</Label>
+                <Input type="email" value={etabForm.email} onChange={e => handleFormChange('email', e.target.value)} />
+              </div>
+              <div>
+                <Label>Téléphone</Label>
+                <Input value={etabForm.telephone} onChange={e => handleFormChange('telephone', e.target.value)} />
+              </div>
+              <div>
+                <Label>Ville</Label>
+                <Input value={etabForm.ville} onChange={e => handleFormChange('ville', e.target.value)} />
+              </div>
+              <div>
+                <Label>Adresse</Label>
+                <Input value={etabForm.adresse} onChange={e => handleFormChange('adresse', e.target.value)} />
+              </div>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <div className="flex justify-end gap-3">
+              <Button type="button" variant="outline" onClick={closeModal}>Annuler</Button>
+              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">Enregistrer</Button>
+            </div>
+          </ModalFooter>
+        </form>
+      </Modal>
+
+      {/* ── Confirmation toggle ── */}
+      <ConfirmModal
+        isOpen={!!confirmToggle}
+        onClose={() => setConfirmToggle(null)}
+        onConfirm={() => handleToggle(confirmToggle.id)}
+        title={confirmToggle?.is_active ? 'Désactiver l\'établissement' : 'Activer l\'établissement'}
+        message={`Êtes-vous sûr de vouloir ${confirmToggle?.is_active ? 'désactiver' : 'activer'} "${confirmToggle?.nom}" ?`}
+        confirmText={confirmToggle?.is_active ? 'Désactiver' : 'Activer'}
+      />
+
+      {/* ── Modal reset mot de passe ── */}
+      <Modal isOpen={!!confirmReset} onClose={() => { setConfirmReset(null); setResetPwd(''); setResetPwdConfirm(''); }} title="Réinitialiser le mot de passe" size="sm">
+        <ModalBody>
+          <p className="text-sm text-gray-500 mb-4">
+            Nouveau mot de passe pour l'établissement <strong>{confirmReset?.nom}</strong>
+          </p>
+          <div className="space-y-4">
+            <div>
+              <Label>Nouveau mot de passe</Label>
+              <Input type="password" value={resetPwd} onChange={e => setResetPwd(e.target.value)} placeholder="Min. 6 caractères" minLength={6} />
+            </div>
+            <div>
+              <Label>Confirmer le mot de passe</Label>
+              <Input type="password" value={resetPwdConfirm} onChange={e => setResetPwdConfirm(e.target.value)} />
+            </div>
+          </div>
+        </ModalBody>
+        <ModalFooter>
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="outline" onClick={() => { setConfirmReset(null); setResetPwd(''); setResetPwdConfirm(''); }}>Annuler</Button>
+            <Button onClick={handleResetPassword} loading={submitting} className="bg-amber-600 hover:bg-amber-700 text-white">Réinitialiser</Button>
+          </div>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

@@ -31,6 +31,7 @@ class ParametresCentre extends Model
      * @var array<int, string>
      */
     protected $fillable = [
+        'etablissement_id',
         'nom_centre',
         'adresse',
         'telephone',
@@ -39,6 +40,7 @@ class ParametresCentre extends Model
         'devise',
         'medecin_directeur',
     ];
+
 
     /**
      * Les attributs qui doivent être castés.

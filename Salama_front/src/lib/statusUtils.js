@@ -69,6 +69,14 @@ export const getConsultationStatutLabel = (statut) => {
     case 'en_cours': return 'En cours';
     case 'terminee':
     case 'termine': return 'Terminée';
+    case 'consultation_generale':
+    case 'generale': return 'Consultation générale';
+    case 'hospitalise': return 'Hospitalisé';
+    case 'traitement_continue': return 'Traitement continue';
+    case 'echographie': return 'Échographie';
+    case 'analyses': return 'Analyses';
+    case 'planification_familiale': return 'Planification familiale';
+    case 'consultation_prenatale': return 'Consultation prénatale';
     default: return statut || 'Non défini';
   }
 };
@@ -84,6 +92,15 @@ export const getConsultationStatutColor = (statut) => {
       return 'bg-yellow-100 text-yellow-800';
     case 'cancelled':
       return 'bg-red-100 text-red-800';
+    case 'consultation_generale':
+    case 'generale':
+    case 'hospitalise':
+    case 'traitement_continue':
+    case 'echographie':
+    case 'analyses':
+    case 'planification_familiale':
+    case 'consultation_prenatale':
+      return 'bg-teal-100 text-teal-800';
     default: return 'bg-gray-100 text-gray-800';
   }
 };

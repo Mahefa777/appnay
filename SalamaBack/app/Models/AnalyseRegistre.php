@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AnalyseRegistre extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'analyses_registre';
@@ -104,3 +106,4 @@ class AnalyseRegistre extends Model
         return $query;
     }
 }
+

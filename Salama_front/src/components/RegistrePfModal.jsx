@@ -147,6 +147,10 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
           nom_et_prenom: defaultValues.nom_et_prenom || '',
           age:           defaultValues.age           || '',
           add_tel_prof:  defaultValues.add_tel_prof  || '',
+          // Agent de santé pré-rempli depuis l'équipe de garde de la consultation
+          agent_sante:   defaultValues.agent_sante   || defaultValues.equipe_garde || currentPersonnel?.nom_complet || '',
+          // Date du prochain RDV pré-remplie depuis la consultation
+          rdv:           defaultValues.rdv           || defaultValues.prochain_rdv || defaultValues.follow_up_date || '',
         }));
       } else {
         setFormData({
@@ -226,14 +230,20 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
 
     setLoading(true);
     try {
+      // ── Payload strict : seulement les champs connus du modèle backend ──
+      // Les chaînes vides sont converties en null pour les champs date/nullable
+      const toNullIfEmpty = (v) => (v === '' || v === undefined ? null : v);
+
       const dataToSubmit = {
-        ...formData,
-        age: formData.age || null,
-        add_tel_prof: formData.add_tel_prof || null,
-        agent_sante: formData.agent_sante || null,
-        produit_ddr: formData.produit_ddr || null,
-        ddr_pourcent: formData.ddr_pourcent || null,
-        rdv: formData.rdv || null,
+        date_registre: toNullIfEmpty(formData.date_registre) ?? new Date().toISOString().split('T')[0],
+        nom_et_prenom: formData.nom_et_prenom || '',
+        age:           toNullIfEmpty(formData.age),
+        add_tel_prof:  toNullIfEmpty(formData.add_tel_prof),
+        agent_sante:   toNullIfEmpty(formData.agent_sante),
+        produit_ddr:   toNullIfEmpty(formData.produit_ddr),
+        ddr_pourcent:  toNullIfEmpty(formData.ddr_pourcent),
+        rdv:           toNullIfEmpty(formData.rdv),
+        // etablissement_id est géré côté serveur (header ou auth)
       };
 
       let response;
@@ -252,9 +262,20 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
     } catch (error) {
       console.error('Submit error:', error);
       if (error.response?.status === 422) {
-        setErrors({ ...error.response.data.errors, general: 'Veuillez corriger les erreurs ci-dessous' });
+        const validationErrors = error.response.data?.errors || {};
+        const errorMessage = error.response.data?.message || 'Veuillez corriger les erreurs ci-dessous';
+        // Log détaillé pour debug
+        console.error('Validation errors 422:', JSON.stringify(validationErrors, null, 2));
+        console.error('Payload envoyé qui a causé l\'erreur – vérifiez les champs date');
+        setErrors({ ...validationErrors, general: errorMessage });
+        // Afficher les erreurs dans un toast lisible
+        const firstError = Object.values(validationErrors)[0];
+        if (firstError) {
+          toast.error(Array.isArray(firstError) ? firstError[0] : firstError);
+        }
       } else {
-        setErrors({ general: 'Erreur de connexion au serveur' });
+        setErrors({ general: `Erreur serveur (${error.response?.status || 'réseau'})` });
+        toast.error('Erreur de connexion au serveur');
       }
     } finally {
       setLoading(false);

@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class StockMovement extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory;
 
     protected $table = 'stock_movements';
@@ -97,3 +99,4 @@ class StockMovement extends Model
         return $this->stock_apres < $this->stock_avant;
     }
 }
+

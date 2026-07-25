@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ConfirmModal } from '../components/ui/Modal.jsx';
+import { ConfirmModal, Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal.jsx';
 import { 
   Plus, 
   Edit, 
@@ -48,6 +48,7 @@ export default function TraitementsPage() {
   const [planPatient, setPlanPatient] = useState(null);
   const [isSavingPlan, setIsSavingPlan] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, id: null });
+  const [isTypeModalOpen, setIsTypeModalOpen] = useState(false);
 
   // Charger les données
   const loadData = useCallback(async () => {
@@ -95,19 +96,22 @@ export default function TraitementsPage() {
       (transferData?.statut === 'hospitalise' || transferData?.statut === 'traitement_continue')
     ) {
       transferHandled.current = true;
+      const p = transferData.patient || {};
+      const sv = transferData.signes_vitaux || {};
       setDefaultValues({
-        nom:         transferData.patient?.nom         || '',
-        prenom:      transferData.patient?.prenom      || '',
-        age:         transferData.patient?.age         || '',
-        sexe:        transferData.patient?.sexe        || transferData.patient?.gender || '',
-        adresse:     transferData.patient?.adresse     || '',
-        profession:  transferData.patient?.profession  || '',
-        telephone:   transferData.patient?.telephone   || '',
-        ta:          transferData.signes_vitaux?.ta          || '',
-        temperature: transferData.signes_vitaux?.temperature || '',
-        spo2:        transferData.signes_vitaux?.spo2        || '',
-        fc:          transferData.signes_vitaux?.fc          || '',
-        glycemie:    transferData.signes_vitaux?.glycemie    || '',
+        nom:         p.nom         || '',
+        prenom:      p.prenom      || '',
+        age:         p.age         || '',
+        sexe:        p.sexe        || p.gender || '',
+        adresse:     p.adresse     || p.address || '',
+        profession:  p.profession  || '',
+        telephone:   p.telephone   || p.phone || '',
+        ta:          sv.ta         || sv.tension || '',
+        temperature: sv.temperature || '',
+        spo2:        sv.spo2        || '',
+        fc:          sv.fc          || '',
+        glycemie:    sv.glycemie    || '',
+        statut:      transferData.statut,
       });
       setEditingEntry(null);
       setIsModalOpen(true);
@@ -116,8 +120,20 @@ export default function TraitementsPage() {
   }, [transferData]);
 
   // Gestion du modal
+  const handleAddEntryClick = () => {
+    setIsTypeModalOpen(true);
+  };
+
+  const handleSelectType = (type) => {
+    setIsTypeModalOpen(false);
+    setEditingEntry(null);
+    setDefaultValues({ statut: type });
+    setIsModalOpen(true);
+  };
+
   const handleAddEntry = () => {
     setEditingEntry(null);
+    setDefaultValues(null);
     setIsModalOpen(true);
   };
 
@@ -138,15 +154,6 @@ export default function TraitementsPage() {
       // Rebuild administrations: support legacy single `date`/`qte` and `date_1..date_5` / `dose_1..dose_5`
       const administrations = [];
 
-      if (t.date || t.qte !== undefined) {
-        administrations.push({
-          id: `adm-${t.id || idx}-0`,
-          date: t.date ? String(t.date).split('T')[0] : null,
-          dose: t.qte != null && t.qte !== '' ? String(t.qte) : '',
-          heure: t.heure_prise || '',
-        });
-      }
-
       for (let i = 1; i <= 5; i += 1) {
         const dateField = t[`date_${i}`];
         const doseField = t[`dose_${i}`];
@@ -156,6 +163,7 @@ export default function TraitementsPage() {
             date: dateField ? String(dateField).split('T')[0] : null,
             dose: doseField != null && doseField !== '' ? String(doseField) : '',
             heure: t.heure_prise || '',
+            index: i - 1,
           });
         }
       }
@@ -167,6 +175,7 @@ export default function TraitementsPage() {
           date: t.date ? String(t.date).split('T')[0] : new Date().toISOString().split('T')[0],
           dose: t.qte != null ? String(t.qte) : '',
           heure: t.heure_prise || '',
+          index: 0,
         });
       }
 
@@ -189,11 +198,11 @@ export default function TraitementsPage() {
           jour.medicaments.push(med);
         }
 
-        med.administrations.push({
+        med.administrations[adm.index] = {
           id: adm.id,
           heure: adm.heure || '',
           dose: adm.dose || '',
-        });
+        };
       });
     });
 
@@ -214,6 +223,7 @@ export default function TraitementsPage() {
         spo2: entry.spo2,
         fc: entry.fc,
         glycemie: entry.glycemie,
+        statut: entry.statut,
       },
       jours: jours.length > 0 ? jours : [{
         id: 'jour-1',
@@ -261,13 +271,28 @@ export default function TraitementsPage() {
     setIsSavingPlan(true);
     try {
       const traitements = [];
+      const isHospitalise = patientPlan.patient.statut === 'hospitalise';
 
       patientPlan.jours.forEach((jour) => {
         jour.medicaments.forEach((med) => {
           const nomMed = (med.nom || '').trim();
           if (!nomMed) return;
 
-          if (Array.isArray(med.administrations) && med.administrations.length > 0) {
+          if (!isHospitalise) {
+            // Mode ambulatoire : on doit envoyer exactement 3 administrations (Matin, Midi, Soir) pour préserver les colonnes
+            for (let i = 0; i < 3; i++) {
+              const adm = med.administrations[i];
+              const dose = adm && adm.dose !== undefined && adm.dose !== null ? String(adm.dose).trim() : '';
+              traitements.push({
+                medicament: nomMed,
+                date: jour.date,
+                qte: dose !== '' ? parseInt(dose, 10) || null : null,
+                heure_prise: adm && adm.heure ? adm.heure : null,
+                type_traitement: 'normal',
+                nbr_jours: med.nbr_jours ?? 1,
+              });
+            }
+          } else if (Array.isArray(med.administrations) && med.administrations.length > 0) {
             med.administrations.forEach((adm) => {
               const dose = adm.dose !== undefined && adm.dose !== null ? String(adm.dose).trim() : '';
               traitements.push({
@@ -403,7 +428,7 @@ export default function TraitementsPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Actualiser
           </Button>
-          <Button onClick={handleAddEntry} className="flex items-center gap-2">
+          <Button onClick={handleAddEntryClick} className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
             Nouveau Dossier
           </Button>
@@ -510,6 +535,7 @@ export default function TraitementsPage() {
                     <TableHead>#</TableHead>
                     <TableHead>Nom</TableHead>
                     <TableHead>Prénom</TableHead>
+                    <TableHead>Type</TableHead>
                     <TableHead>Âge</TableHead>
                     <TableHead>Téléphone</TableHead>
                     <TableHead>TA</TableHead>
@@ -517,7 +543,7 @@ export default function TraitementsPage() {
                     <TableHead>SpO2</TableHead>
                     <TableHead>FC</TableHead>
                     <TableHead>Glyc.</TableHead>
-                    <TableHead>Nb Médicaments</TableHead>
+                    <TableHead>Nb Méd.</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -528,6 +554,17 @@ export default function TraitementsPage() {
                       <TableCell>{((page - 1) * 15) + index + 1}</TableCell>
                       <TableCell className="font-medium">{entry.nom}</TableCell>
                       <TableCell>{entry.prenom}</TableCell>
+                      <TableCell>
+                        {entry.statut === 'hospitalise' ? (
+                          <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs">🏥 Hospitalisé</Badge>
+                        ) : entry.statut === 'observation' ? (
+                          <Badge className="bg-orange-100 text-orange-700 border-orange-200 text-xs">👁 Observation</Badge>
+                        ) : entry.statut === 'echographie' ? (
+                          <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-xs">🔬 Échographie</Badge>
+                        ) : (
+                          <Badge className="bg-teal-100 text-teal-700 border-teal-200 text-xs">💊 Continu</Badge>
+                        )}
+                      </TableCell>
                       <TableCell>{entry.age || '-'}</TableCell>
                       <TableCell>{entry.telephone || '-'}</TableCell>
                       <TableCell>{entry.ta || '-'}</TableCell>
@@ -624,6 +661,7 @@ export default function TraitementsPage() {
           isOpen={isModalOpen}
           editingEntry={editingEntry}
           defaultValues={defaultValues}
+          statut={editingEntry?.statut || defaultValues?.statut}
           onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
           onSuccess={async (updatedEntry) => {
             setIsModalOpen(false);
@@ -655,6 +693,34 @@ export default function TraitementsPage() {
         confirmText="Supprimer"
         cancelText="Annuler"
       />
+
+      {/* Modal de Sélection du Type de Traitement */}
+      <Modal isOpen={isTypeModalOpen} onClose={() => setIsTypeModalOpen(false)} size="sm">
+        <ModalHeader>
+          <h2 className="text-lg font-semibold text-gray-900">Nouveau Dossier</h2>
+        </ModalHeader>
+        <ModalBody>
+          <p className="text-sm text-gray-500 mb-4">Sélectionnez le type de traitement :</p>
+          <div className="grid grid-cols-1 gap-4">
+            <Button
+              variant="outline"
+              className="h-auto py-4 flex flex-col items-center justify-center gap-2 border-2 hover:border-teal-500 hover:bg-teal-50"
+              onClick={() => handleSelectType('traitement_continue')}
+            >
+              <Pill className="h-6 w-6 text-teal-600" />
+              <span className="font-medium text-gray-900">Traitement Continu</span>
+            </Button>
+            <Button
+              variant="outline"
+              className="h-auto py-4 flex flex-col items-center justify-center gap-2 border-2 hover:border-blue-500 hover:bg-blue-50"
+              onClick={() => handleSelectType('hospitalise')}
+            >
+              <FileText className="h-6 w-6 text-blue-600" />
+              <span className="font-medium text-gray-900">Hospitalisation</span>
+            </Button>
+          </div>
+        </ModalBody>
+      </Modal>
     </div>
   );
 }

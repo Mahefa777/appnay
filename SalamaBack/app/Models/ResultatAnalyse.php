@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ResultatAnalyse extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'resultats_analyses';
@@ -157,3 +159,4 @@ class ResultatAnalyse extends Model
         ];
     }
 }
+

@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Appointment extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $fillable = [
         'patient_id',
         'doctor_id',
@@ -43,3 +45,4 @@ class Appointment extends Model
         return $this->hasMany(Invoice::class);
     }
 }
+

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Inventory extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $table = 'inventory';
 
     protected $fillable = [
@@ -43,3 +45,4 @@ class Inventory extends Model
         return $this->quantity === 0;
     }
 }
+

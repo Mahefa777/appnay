@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Patient;
 use App\Models\TraitementPatient;
+use App\Models\TraitementSigneVital;
 use App\Models\TraitementLigne;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -62,7 +63,8 @@ class TraitementController extends Controller
             'temperature'  => 'nullable|string|max:10',
             'spo2'         => 'nullable|string|max:10',
             'fc'           => 'nullable|string|max:10',
-            'glycemie'     => 'nullable|string|max:10',
+            'glycemie'     => 'nullable|string|max:20',
+            'statut'       => 'nullable|string|in:traitement_continue,hospitalise,observation,echographie',
             'traitements'                   => 'nullable|array',
             'traitements.*.medicament'      => 'required|string|max:255',
             'traitements.*.date'            => 'required|date',
@@ -98,7 +100,7 @@ class TraitementController extends Controller
             // 2. Create TraitementPatient (dossier de traitement)
             $patientData = $request->only([
                 'nom','prenom','age','sexe','adresse','profession','telephone',
-                'ta','temperature','spo2','fc','glycemie'
+                'ta','temperature','spo2','fc','glycemie','statut'
             ]);
 
             if ($personnel) {
@@ -108,6 +110,20 @@ class TraitementController extends Controller
             }
 
             $patient = TraitementPatient::create($patientData);
+
+            // Log initial vital signs if any is provided
+            if ($request->filled('ta') || $request->filled('temperature') || $request->filled('spo2') || $request->filled('fc') || $request->filled('glycemie')) {
+                TraitementSigneVital::create([
+                    'traitement_patient_id' => $patient->id,
+                    'personnel_id'          => $personnel ? $personnel->id : null,
+                    'ta'                    => $request->ta,
+                    'temperature'           => $request->temperature,
+                    'spo2'                  => $request->spo2,
+                    'fc'                    => $request->fc,
+                    'glycemie'              => $request->glycemie,
+                    'measured_at'           => now(),
+                ]);
+            }
 
             // 3. Create medication lines (group administrations by medication)
             if ($request->filled('traitements')) {
@@ -205,7 +221,8 @@ class TraitementController extends Controller
             'temperature'  => 'nullable|string|max:10',
             'spo2'         => 'nullable|string|max:10',
             'fc'           => 'nullable|string|max:10',
-            'glycemie'     => 'nullable|string|max:10',
+            'glycemie'     => 'nullable|string|max:20',
+            'statut'       => 'nullable|string|in:traitement_continue,hospitalise,observation,echographie',
             'traitements'                   => 'nullable|array',
             'traitements.*.medicament'      => 'required|string|max:255',
             'traitements.*.date'            => 'required|date',
@@ -220,8 +237,26 @@ class TraitementController extends Controller
         try {
             $dossier->update($request->only([
                 'nom','prenom','age','sexe','adresse','profession','telephone',
-                'ta','temperature','spo2','fc','glycemie'
+                'ta','temperature','spo2','fc','glycemie','statut'
             ]));
+
+            // Check if vital signs were updated/provided, and log them to history
+            if ($request->filled('ta') || $request->filled('temperature') || $request->filled('spo2') || $request->filled('fc') || $request->filled('glycemie')) {
+                // To avoid spamming history with identical values, we could check if they differ from the latest history.
+                // But for simplicity and to follow the requirement "Chaque modification doit créer une nouvelle entrée", we just log it.
+                // Or better, only log if it's different from the current dossier's values (wait, $dossier->update just ran, so they are the same now. We should have checked before update or just log the new ones if provided).
+                // Let's log it if provided.
+                TraitementSigneVital::create([
+                    'traitement_patient_id' => $dossier->id,
+                    'personnel_id'          => $request->user() ? $request->user()->id : null,
+                    'ta'                    => $request->ta,
+                    'temperature'           => $request->temperature,
+                    'spo2'                  => $request->spo2,
+                    'fc'                    => $request->fc,
+                    'glycemie'              => $request->glycemie,
+                    'measured_at'           => now(),
+                ]);
+            }
 
             // Delete old medication lines for this dossier
             TraitementLigne::where('traitement_patient_id', $dossier->id)->delete();
@@ -305,7 +340,7 @@ class TraitementController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Supprimé avec succès'
+                'message' => 'Dossier de traitement supprimé avec succès'
             ]);
 
         } catch (\Exception $e) {
@@ -314,6 +349,68 @@ class TraitementController extends Controller
                 'message' => 'Erreur lors de la suppression: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    public function getSignesVitauxHistory($id)
+    {
+        $dossier = TraitementPatient::with(['signesVitauxHistorique.personnel'])->find($id);
+
+        if (!$dossier) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Dossier non trouvé'
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data'    => $dossier->signesVitauxHistorique
+        ]);
+    }
+
+    public function addSignesVitaux(Request $request, $id)
+    {
+        $dossier = TraitementPatient::find($id);
+        if (!$dossier) {
+            return response()->json(['success' => false, 'message' => 'Dossier non trouvé'], 404);
+        }
+
+        $request->validate([
+            'ta'          => 'nullable|string|max:20',
+            'temperature' => 'nullable|string|max:10',
+            'spo2'        => 'nullable|string|max:10',
+            'fc'          => 'nullable|string|max:10',
+            'glycemie'    => 'nullable|string|max:20',
+            'measured_at' => 'nullable|date',
+        ]);
+
+        $personnel = $request->user();
+
+        $signe = TraitementSigneVital::create([
+            'traitement_patient_id' => $dossier->id,
+            'personnel_id'          => $personnel ? $personnel->id : null,
+            'ta'                    => $request->ta,
+            'temperature'           => $request->temperature,
+            'spo2'                  => $request->spo2,
+            'fc'                    => $request->fc,
+            'glycemie'              => $request->glycemie,
+            'measured_at'           => $request->measured_at ?? now(),
+        ]);
+
+        // Also update the main dossier with the latest values
+        $dossier->update([
+            'ta'          => $request->ta ?? $dossier->ta,
+            'temperature' => $request->temperature ?? $dossier->temperature,
+            'spo2'        => $request->spo2 ?? $dossier->spo2,
+            'fc'          => $request->fc ?? $dossier->fc,
+            'glycemie'    => $request->glycemie ?? $dossier->glycemie,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Signes vitaux ajoutés avec succès',
+            'data'    => $signe->load('personnel')
+        ]);
     }
 
     public function statistiques(Request $request): JsonResponse

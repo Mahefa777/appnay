@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 
 class PatientInsurance extends Pivot
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory;
 
     protected $table = 'patient_insurances';

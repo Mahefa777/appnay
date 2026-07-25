@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AnalyseRegistreExamen extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'analyses_registre_examens';
@@ -54,3 +56,4 @@ class AnalyseRegistreExamen extends Model
         return $this->belongsTo(AnalyseRegistre::class, 'analyse_registre_id');
     }
 }
+

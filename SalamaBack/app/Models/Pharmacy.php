@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Pharmacy extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     /**
@@ -225,3 +227,4 @@ class Pharmacy extends Model
             ->orWhere('adresse', 'LIKE', "%{$term}%");
     }
 }
+

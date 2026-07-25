@@ -374,6 +374,33 @@ class ApiService {
     }
   }
 
+  async getTraitementSignesVitauxHistory(traitementId) {
+    try {
+      const response = await apiClient.get(`/traitements/${traitementId}/signes-vitaux`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async addTraitementSignesVitaux(traitementId, data) {
+    try {
+      const response = await apiClient.post(`/traitements/${traitementId}/signes-vitaux`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getStatistiquesTraitements() {
+    try {
+      const response = await apiClient.get('/traitements/statistiques');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // ============= MÉDICAMENTS =============
   
   async getMedicaments(params = {}) {
@@ -770,7 +797,51 @@ class ApiService {
     }
   }
 
-  // ===== PERSONNEL AUTH =====
+  // ===== GESTION ÉTABLISSEMENTS (Super Admin) =====
+
+  async getEtablissements(params = {}) {
+    try {
+      const response = await apiClient.get('/admin/etablissements', { params });
+      return this.handleResponse(response);
+    } catch (error) { return this.handleError(error); }
+  }
+
+  async getEtablissement(id) {
+    try {
+      const response = await apiClient.get(`/admin/etablissements/${id}`);
+      return this.handleResponse(response);
+    } catch (error) { return this.handleError(error); }
+  }
+
+  async createAdminEtablissement(data) {
+    try {
+      const response = await apiClient.post('/admin/etablissements', data);
+      return this.handleResponse(response);
+    } catch (error) { return this.handleError(error); }
+  }
+
+  async updateEtablissement(id, data) {
+    try {
+      const response = await apiClient.put(`/admin/etablissements/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) { return this.handleError(error); }
+  }
+
+  async toggleEtablissementActive(id) {
+    try {
+      const response = await apiClient.put(`/admin/etablissements/${id}/toggle-active`);
+      return this.handleResponse(response);
+    } catch (error) { return this.handleError(error); }
+  }
+
+  async resetEtablissementPassword(id, data) {
+    try {
+      const response = await apiClient.put(`/admin/etablissements/${id}/reset-password`, data);
+      return this.handleResponse(response);
+    } catch (error) { return this.handleError(error); }
+  }
+
+
 
   async registerPersonnel(data) {
     try {
@@ -996,62 +1067,6 @@ class ApiService {
     }
   }
 
-  // ===== TRAITEMENTS =====
-
-  async getTraitements(params = {}) {
-    try {
-      const response = await apiClient.get('/traitements', { params });
-      return this.handleResponse(response);
-    } catch (error) {
-      return this.handleError(error);
-    }
-  }
-
-  async getTraitement(id) {
-    try {
-      const response = await apiClient.get(`/traitements/${id}`);
-      return this.handleResponse(response);
-    } catch (error) {
-      return this.handleError(error);
-    }
-  }
-
-  async createTraitement(data) {
-    try {
-      const response = await apiClient.post('/traitements', data);
-      return this.handleResponse(response);
-    } catch (error) {
-      return this.handleError(error);
-    }
-  }
-
-  async updateTraitement(id, data) {
-    try {
-      const response = await apiClient.put(`/traitements/${id}`, data);
-      return this.handleResponse(response);
-    } catch (error) {
-      return this.handleError(error);
-    }
-  }
-
-  async deleteTraitement(id) {
-    try {
-      const response = await apiClient.delete(`/traitements/${id}`);
-      return this.handleResponse(response);
-    } catch (error) {
-      return this.handleError(error);
-    }
-  }
-
-  async getStatistiquesTraitements() {
-    try {
-      const response = await apiClient.get('/traitements/statistiques');
-      return this.handleResponse(response);
-    } catch (error) {
-      return this.handleError(error);
-    }
-  }
-
   // ============= MÉTHODES GÉNÉRIQUES =============
   
   async get(endpoint, params = {}) {
@@ -1193,7 +1208,20 @@ class ApiService {
     }
   }
 
-  // ============= ADMIN TRANSACTIONS =============
+  async uploadLogoParametres(file) {
+    try {
+      const formData = new FormData();
+      formData.append('logo', file);
+      const response = await apiClient.post('/admin/parametres/upload-logo', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+
 
   async getAdminTransactions(params = {}) {
     try {
@@ -1399,6 +1427,44 @@ class ApiService {
   async deletePatientInsurance(id) {
     try {
       const response = await apiClient.delete(`/patient-insurances/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= FILE D'ATTENTE (WAITING QUEUE) =============
+  async getWaitingQueues(params = {}) {
+    try {
+      const query = new URLSearchParams(params).toString();
+      const response = await apiClient.get(`/waiting-queues${query ? `?${query}` : ''}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async addPatientToQueue(data) {
+    try {
+      const response = await apiClient.post('/waiting-queues', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateQueueStatus(id, status) {
+    try {
+      const response = await apiClient.put(`/waiting-queues/${id}/status`, { status });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async removePatientFromQueue(id) {
+    try {
+      const response = await apiClient.delete(`/waiting-queues/${id}`);
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);

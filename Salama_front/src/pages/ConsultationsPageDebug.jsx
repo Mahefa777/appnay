@@ -26,12 +26,13 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';
 import ConsultationDetailsModal from '../components/ConsultationDetailsModal.jsx';
+import { ExportButton } from '../components/ExportButton.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { useSimpleConsultationsDebug } from '../hooks/useSimpleConsultationsDebug.js';
 import { useDebounce } from '../hooks/useDebounce.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
-import { getStatusLabel, getStatusColor, getTypeConsultationLabel, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
+import { getStatusLabel, getStatusColor, getTypeConsultationLabel, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_TYPE_OPTIONS, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
 
 const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   const { personnel } = usePersonnel();
@@ -137,13 +138,22 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
       temperature: consultation?.temperature || '',
       spo2:        consultation?.spo2        || '',
       fc:          consultation?.fc          || '',
+      glycemie:    consultation?.glycemie    || '',
       poids:       consultation?.poids       || '',
       taille:      consultation?.taille      || '',
     };
 
     // Stocker les données de transfert
     if (statut !== 'consultation_generale' && patient) {
-      setTransfer(statut, patient, signesVitaux, consultation?.id);
+      const extraData = {
+        // Agent de santé (équipe de garde de la consultation)
+        equipe_garde: consultation?.equipe_garde || '',
+        agent_sante:  consultation?.equipe_garde || '',
+        // Prochain rendez-vous saisi dans la consultation
+        prochain_rdv: consultation?.prochain_rdv || consultation?.rdv || consultation?.follow_up_date || '',
+        rdv:          consultation?.prochain_rdv || consultation?.rdv || consultation?.follow_up_date || '',
+      };
+      setTransfer(statut, patient, signesVitaux, consultation?.id, extraData);
     }
 
     // Table de redirection selon le statut
@@ -168,10 +178,10 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   // Debounce filters (300ms) and reset page when they change
   const debouncedFilters = useDebounce(filters, 300);
 
-  // Recharger les données quand les filtres ou la page changent
+  // Recharger les données quand les filtres, le tri ou la page changent
   useEffect(() => {
-    refetch({ ...debouncedFilters, page });
-  }, [debouncedFilters, page, refetch]);
+    refetch({ ...debouncedFilters, page, sort_by: sortBy, sort_order: sortOrder });
+  }, [debouncedFilters, page, sortBy, sortOrder, refetch]);
 
   // Gestionnaires d'événements pour les filtres
   const handleFilterChange = useCallback((key, value) => {
@@ -220,7 +230,21 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
           <h1 className="text-3xl font-bold text-gray-900">Consultations</h1>
           <p className="text-gray-600 mt-1">Gestion des consultations médicales</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex gap-3 flex-wrap">
+          <ExportButton
+            fileName="Consultations"
+            title="Liste des consultations"
+            data={consultations.map(c => ({
+              'Date': new Date(c.consultation_date || c.date || c.created_at).toLocaleDateString('fr-FR'),
+              'Heure': (c.consultation_time || c.heure || '').substring(0, 5) || 'N/A',
+              'Patient': c.patient ? `${c.patient.nom || ''} ${c.patient.prenom || ''}`.trim() : `${c.nom || ''} ${c.prenom || ''}`.trim(),
+              'Motif': c.reason || c.motif || 'Non spécifié',
+              'Statut': getStatusLabel(c.statut) || 'N/A',
+              'Montant': c.consultation_fee || c.montant || '0',
+              'Paiement': getPaymentStatusLabel(c.payment_status || c.statut_paiement) || 'En attente',
+              'Médecin/Personnel': c.personnel ? `${c.personnel.nom || ''} ${c.personnel.prenom || ''}`.trim() : (c.doctor ? `${c.doctor.nom || ''} ${c.doctor.prenom || ''}`.trim() : 'N/A')
+            }))}
+          />
           <Button
             variant="outline"
             onClick={() => refetch({ ...debouncedFilters, page })}

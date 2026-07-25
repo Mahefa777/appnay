@@ -29,6 +29,7 @@ import RegistrePfModal from '../components/RegistrePfModal.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import apiService from '../services/apiService.js';
+import registrePfService from '../services/registrePfService.js';
 import { formatDate } from '../lib/utils.js';
 
 export default function RegistreCpnEchoPfPage() {
@@ -80,7 +81,7 @@ export default function RegistreCpnEchoPfPage() {
       
       let response;
       if (activeTab === 'pf') {
-        response = await apiService.getRegistrePf(params);
+        response = await registrePfService.getRegistrePf(params);
       } else {
         // CPN et Echo utilisent la même source de données unifiée
         response = await apiService.getRegistreCpnEcho(params);
@@ -106,7 +107,7 @@ export default function RegistreCpnEchoPfPage() {
     try {
       let response;
       if (activeTab === 'pf') {
-        response = await apiService.getStatistiquesPf();
+        response = await registrePfService.getStatistiques();
       } else {
         // CPN et Echo utilisent la même source de données unifiée
         response = await apiService.getStatistiquesCpnEcho();
@@ -141,18 +142,31 @@ export default function RegistreCpnEchoPfPage() {
   useEffect(() => {
     if (
       !transferHandled.current &&
-      (transferData?.statut === 'echographie' || transferData?.statut === 'consultation_prenatale')
+      (transferData?.statut === 'echographie' || transferData?.statut === 'consultation_prenatale' || transferData?.statut === 'planification_familiale')
     ) {
       transferHandled.current = true;
+      const p = transferData.patient || {};
+      const tel = p.telephone || p.phone || '';
+      const addr = p.adresse || p.address || '';
+      const prof = p.profession || '';
+      const addTelProf = [addr, tel, prof].filter(Boolean).join(' / ');
       setDefaultValues({
-        nom:         transferData.patient?.nom         || '',
-        prenom:      transferData.patient?.prenom      || '',
-        age:         transferData.patient?.age         || '',
-        adresse:     transferData.patient?.adresse     || '',
-        profession:  transferData.patient?.profession  || '',
-        telephone:   transferData.patient?.telephone   || '',
+        nom:         p.nom         || '',
+        prenom:      p.prenom      || '',
+        nom_et_prenom: `${p.prenom || ''} ${p.nom || ''}`.trim(),
+        age:         p.age         || '',
+        adresse:     p.adresse     || p.address || '',
+        profession:  p.profession  || '',
+        telephone:   p.telephone   || p.phone   || '',
+        add_tel_prof: addTelProf   || tel,
+        // Agent de santé issu de l'équipe de garde de la consultation
+        agent_sante: transferData.agent_sante || transferData.equipe_garde || '',
+        // Date du prochain RDV saisie dans la consultation
+        rdv:         transferData.rdv || transferData.prochain_rdv || transferData.follow_up_date || '',
       });
-      setDefaultTab(transferData.statut === 'echographie' ? 'echo' : 'cpn');
+      const targetTab = transferData.statut === 'echographie' ? 'echo' : transferData.statut === 'planification_familiale' ? 'pf' : 'cpn';
+      setDefaultTab(targetTab);
+      setActiveTab(targetTab);
       setIsModalOpen(true);
       clearTransfer();
     }
@@ -192,7 +206,7 @@ export default function RegistreCpnEchoPfPage() {
     try {
       let response;
       if (activeTab === 'pf') {
-        response = await apiService.deleteRegistrePf(entry.id);
+        response = await registrePfService.deleteRegistrePf(entry.id);
       } else {
         response = await apiService.deleteRegistreCpnEcho(entry.id);
       }
@@ -472,6 +486,7 @@ export default function RegistreCpnEchoPfPage() {
                         <TableHead>DDR %</TableHead>
                         <TableHead>RDV</TableHead>
                         <TableHead>Statut</TableHead>
+                        <TableHead>Équipe de garde</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </>
                     )}
@@ -561,6 +576,7 @@ export default function RegistreCpnEchoPfPage() {
                           <TableCell>{item.ddr_pourcent || '-'}</TableCell>
                           <TableCell>{formatDateCell(item.rdv)}</TableCell>
                           <TableCell>{getRdvStatusBadge(item.rdv_status)}</TableCell>
+                          <TableCell>{item.agent_sante || '-'}</TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
                               <Button
@@ -641,9 +657,11 @@ export default function RegistreCpnEchoPfPage() {
       {activeTab === 'pf' && (
         <RegistrePfModal
           isOpen={isModalOpen}
-          onClose={() => { setIsModalOpen(false); setEditingEntry(null); }}
+          onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
           onSuccess={handleModalSuccess}
           editingRegistre={editingEntry}
+          defaultValues={defaultValues}
+          currentPersonnel={personnel}
         />
       )}
 

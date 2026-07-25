@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Materiel extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'materiel';
@@ -103,3 +105,4 @@ class Materiel extends Model
         return $query->where('est_ensemble', false);
     }
 }
+

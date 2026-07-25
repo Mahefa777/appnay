@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 import { 
   LayoutDashboard, 
   Users, 
@@ -25,7 +26,8 @@ import {
   HeartPulse,
   Pill,
   Shield,
-  DollarSign
+  DollarSign,
+  Clock
 } from 'lucide-react';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
@@ -47,6 +49,12 @@ const navigation = [
     icon: Users,
     permission: 'patients.view',
   },
+  // {
+  //   name: 'File d\'attente',
+  //   href: '/waiting-queue',
+  //   icon: Clock,
+  //   permission: 'patients.view',
+  // },
   {
     name: 'Consultations',
     href: '/consultations',
@@ -71,12 +79,12 @@ const navigation = [
     icon: Pill,
     permission: 'traitements.view',
   },
-  {
-    name: 'Pharmacies',
-    href: '/pharmacies',
-    icon: Building2,
-    permission: 'medicaments.view',
-  },
+  // {
+  //   name: 'Pharmacies',
+  //   href: '/pharmacies',
+  //   icon: Building2,
+  //   permission: 'medicaments.view',
+  // },
   {
     name: 'Médicaments',
     href: '/medicaments',
@@ -89,12 +97,12 @@ const navigation = [
     icon: Package,
     permission: null,
   },
-  {
-    name: 'Rendez-vous',
-    href: '/rdv',
-    icon: Calendar,
-    permission: 'rdv.view',
-  },
+  // {
+  //   name: 'Rendez-vous',
+  //   href: '/rdv',
+  //   icon: Calendar,
+  //   permission: 'rdv.view',
+  // },
   {
     name: 'Registre CPN/Echo/PF',
     href: '/registre-cpn-echo-pf',
@@ -119,18 +127,18 @@ const navigation = [
     icon: CreditCard,
     permission: 'admin',
   },
-  {
-    name: 'Paiements',
-    href: '/payments',
-    icon: DollarSign,
-    permission: 'admin',
-  },
-  {
-    name: 'Assurances',
-    href: '/assurances',
-    icon: Shield,
-    permission: 'admin',
-  },
+  // { tsy ilaina mhts
+  //   name: 'Paiements',
+  //   href: '/payments',
+  //   icon: DollarSign,
+  //   permission: 'admin',
+  // },
+  // {
+  //   name: 'Assurances',
+  //   href: '/assurances',
+  //   icon: Shield,
+  //   permission: 'admin',
+  // },
   {
     name: 'Utilisateurs',
     href: '/users',
@@ -150,6 +158,8 @@ export default function LayoutNew() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const { personnel, logout } = usePersonnel();
   const { etablissement } = useEtablissement();
+  // ✅ Nom et logo depuis SettingsContext — mis à jour en temps réel
+  const { nomCentre, logoUrl } = useSettings();
   const { 
     canAccessConsultations, 
     canAccessPatients, 
@@ -204,10 +214,21 @@ export default function LayoutNew() {
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
       `}>
         <div className="flex items-center justify-between h-16 px-6 flex-shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
-          <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="Logo" className="h-8 w-auto" />
-            <span className="text-xl font-semibold" style={{ color: 'var(--foreground)' }}>
-              {etablissement?.nom || 'Centre Médical'}
+          <div className="flex items-center gap-2 min-w-0">
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt="Logo"
+                className="h-8 w-auto object-contain flex-shrink-0"
+                onError={(e) => { e.target.style.display = 'none'; }}
+              />
+            ) : (
+              <div className="h-8 w-8 rounded-full bg-teal-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
+                {(nomCentre || 'C').charAt(0).toUpperCase()}
+              </div>
+            )}
+            <span className="text-lg font-semibold truncate" style={{ color: 'var(--foreground)' }}>
+              {nomCentre || etablissement?.nom || 'Centre Médical'}
             </span>
           </div>
           <button

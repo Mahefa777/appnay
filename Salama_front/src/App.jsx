@@ -26,6 +26,7 @@ import MaterielPage from './pages/MaterielPage';
 import AnalysesRegistrePage from './pages/AnalysesRegistrePage';
 import TraitementsPage from './pages/TraitementsPage';
 import PatientsPage from './pages/PatientsPage';
+import WaitingQueuePage from './pages/WaitingQueuePage';
 
 // Module pharmacie
 import PharmacyPage from './pages/PharmacyPage';
@@ -224,6 +225,11 @@ function AppRouter() {
               <Route
                 path="/patients"
                 element={<PatientsPage />}
+              />
+
+              <Route
+                path="/waiting-queue"
+                element={<WaitingQueuePage />}
               />
 
               <Route

@@ -15,12 +15,13 @@ export function PatientTransferProvider({ children }) {
   const [transferData, setTransferData] = useState(null);
 
   // Appelé après la création d'une consultation
-  const setTransfer = (statut, patient, signesVitaux, consultationId) => {
+  const setTransfer = (statut, patient, signesVitaux, consultationId, extraData = {}) => {
     setTransferData({
       statut,
       patient,
       signes_vitaux: signesVitaux,
       consultation_id: consultationId,
+      ...extraData,
     });
   };
 

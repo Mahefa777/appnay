@@ -7,6 +7,7 @@ import { Button } from './ui/Button.jsx';
 import { formatDateFr } from '../utils/traitementUtils.js';
 import { getSexeLabel } from '../lib/statusUtils.js';
 import apiService from '../services/apiService.js';
+import SignesVitauxHistory from './traitement/SignesVitauxHistory.jsx';
 
 export default function TraitementDetailModal({ isOpen, onClose, entry }) {
   const [detailEntry, setDetailEntry] = useState(entry);
@@ -292,9 +293,11 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
             </div>
           </div>
 
-          {/* Signes vitaux */}
+          {/* Signes vitaux — Derniers enregistrés */}
           <div className="space-y-3 border-t pt-4">
-            <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2 border-b pb-1"><Activity className="h-4 w-4 text-teal-600" /> Signes Vitaux</h3>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2 border-b pb-1">
+              <Activity className="h-4 w-4 text-teal-600" /> Derniers Signes Vitaux
+            </h3>
             <div className="flex flex-wrap gap-2">
               {activeEntry.ta && <Badge variant="outline" className="bg-blue-50 border-blue-200 text-blue-800 text-sm px-3 py-1">TA : {activeEntry.ta}</Badge>}
               {activeEntry.temperature && <Badge variant="outline" className="bg-orange-50 border-orange-200 text-orange-800 text-sm px-3 py-1">T° : {activeEntry.temperature}</Badge>}
@@ -304,6 +307,13 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
               {!activeEntry.ta && !activeEntry.temperature && !activeEntry.spo2 && !activeEntry.fc && !activeEntry.glycemie && <span className="text-gray-400 text-sm">Aucun signe vital enregistré</span>}
             </div>
           </div>
+
+          {/* Historique complet des signes vitaux */}
+          {activeEntry.id && (
+            <div className="border-t pt-4">
+              <SignesVitauxHistory traitementId={activeEntry.id} readOnly={true} />
+            </div>
+          )}
 
           {/* Traitements */}
           <div className="space-y-4 border-t pt-4">

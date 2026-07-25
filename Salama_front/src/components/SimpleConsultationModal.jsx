@@ -95,7 +95,9 @@ const buildInitialFormData = (userId, userName) => ({
   glycemie: '',
   tdr: '',
   antecedents_medicaux: '',
-  traitement_recu: ''
+  traitement_recu: '',
+  // Prochain rendez-vous
+  prochain_rdv: ''
 });
 
 export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, editingConsultation, prefillPatient }) {
@@ -145,6 +147,8 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
       tdr: editingConsultation.tdr || '',
       antecedents_medicaux: editingConsultation.antecedents_medicaux || '',
       traitement_recu: editingConsultation.traitement_recu || '',
+      // Prochain rendez-vous
+      prochain_rdv: editingConsultation.prochain_rdv || editingConsultation.rdv || editingConsultation.follow_up_date || '',
     }));
   }
 }, [editingConsultation]);
@@ -153,6 +157,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
   const handlePatientSelect = useCallback((patient) => {
     setFormData(prev => ({
       ...prev,
+      patient_id: patient.id,
       nom: patient.nom || '',
       prenom: patient.prenom || '',
       telephone: patient.telephone || patient.phone || '',
@@ -206,23 +211,25 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
   const validateAll = () => {
     const newErrors = {};
 
-    // Validation des informations patient (toujours requises)
-    if (!formData.nom?.trim()) {
-      newErrors.nom = 'Le nom est requis';
-    }
-    if (!formData.prenom?.trim()) {
-      newErrors.prenom = 'Le prénom est requis';
-    }
-    if (!formData.telephone?.trim()) {
-      newErrors.telephone = 'Le téléphone est requis';
-    } else if (!/^[0-9+\-\s()]+$/.test(formData.telephone)) {
-      newErrors.telephone = 'Format de téléphone invalide';
-    }
-    if (!formData.sexe) {
-      newErrors.sexe = 'Le sexe est requis';
-    }
-    if (!formData.age?.toString().trim()) {
-      newErrors.age = "L'âge est requis";
+    // Validation des informations patient (toujours requises sauf si on utilise un patient existant)
+    if (!formData.patient_id) {
+      if (!formData.nom?.trim()) {
+        newErrors.nom = 'Le nom est requis';
+      }
+      if (!formData.prenom?.trim()) {
+        newErrors.prenom = 'Le prénom est requis';
+      }
+      if (!formData.telephone?.trim()) {
+        newErrors.telephone = 'Le téléphone est requis';
+      } else if (!/^[0-9+\-\s()]+$/.test(formData.telephone)) {
+        newErrors.telephone = 'Format de téléphone invalide';
+      }
+      if (!formData.sexe) {
+        newErrors.sexe = 'Le sexe est requis';
+      }
+      if (!formData.age?.toString().trim()) {
+        newErrors.age = "L'âge est requis";
+      }
     }
 
     // Validation des informations consultation (toujours requises)
@@ -293,6 +300,11 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
         tdr: formData.tdr || null,
         antecedents_medicaux: formData.antecedents_medicaux || null,
         traitement_recu: formData.traitement_recu || null,
+
+        // Prochain rendez-vous (transfert vers module cible)
+        prochain_rdv: formData.prochain_rdv || null,
+        rdv:          formData.prochain_rdv || null,
+        follow_up_date: formData.prochain_rdv || null,
         
         // Champs automatiques
         doctor_id: personnel?.id || 1,
@@ -300,7 +312,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
         consultation_time: formData.heure_consultation
           ? `${formData.heure_consultation}:00`
           : `${new Date().toTimeString().slice(0, 5)}:00`,
-        patient_id: null // Plus de référence vers la table patients
+        patient_id: formData.patient_id || null
       };
 
 
@@ -318,9 +330,37 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
       }
 
       if (response?.success) {
+        // Construire l'objet patient à partir de formData (source fiable)
+        // puis fusionner avec les données retournées par l'API s'il y en a
+        const patientFromForm = {
+          id:         formData.patient_id || null,
+          nom:        formData.nom?.trim()        || '',
+          prenom:     formData.prenom?.trim()      || '',
+          age:        formData.age                 || '',
+          sexe:       formData.sexe                || '',
+          telephone:  formData.telephone?.trim()   || '',
+          adresse:    formData.adresse?.trim()      || '',
+          profession: formData.profession?.trim()  || '',
+          phone:      formData.telephone?.trim()   || '',
+          address:    formData.adresse?.trim()      || '',
+          gender:     formData.sexe                || '',
+        };
+
+        const apiPatient = response.data?.patient || response.patient || {};
+        const mergedPatient = { ...patientFromForm, ...apiPatient };
+
+        // S'assurer que telephone et adresse sont toujours présents
+        // (l'API peut utiliser des noms de champs différents)
+        if (!mergedPatient.telephone && mergedPatient.phone) {
+          mergedPatient.telephone = mergedPatient.phone;
+        }
+        if (!mergedPatient.adresse && mergedPatient.address) {
+          mergedPatient.adresse = mergedPatient.address;
+        }
+
         const responseData = {
-          statut:  response.data?.statut  || response.statut  || 'consultation_generale',
-          patient: response.data?.patient || response.patient || null,
+          statut:  response.data?.statut  || response.statut  || formData.statut || 'consultation_generale',
+          patient: mergedPatient,
           data:    response.data?.data    || response.data    || null,
         };
         onSuccess?.(responseData);
@@ -406,7 +446,54 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                     </div>
                   )}
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {formData.patient_id ? (
+                    <div className="bg-teal-50 border border-teal-200 rounded-lg p-4 flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-teal-100 rounded-full flex items-center justify-center">
+                          <User className="h-5 w-5 text-teal-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-teal-900">{formData.nom} {formData.prenom}</p>
+                          <p className="text-sm text-teal-700">Patient existant sélectionné</p>
+                        </div>
+                      </div>
+                      {!editingConsultation && (
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="sm"
+                          className="text-teal-700 hover:bg-teal-100"
+                          onClick={() => {
+                            setFormData(prev => ({
+                              ...prev,
+                              patient_id: '',
+                              nom: '',
+                              prenom: '',
+                              telephone: '',
+                              adresse: '',
+                              age: '',
+                              sexe: '',
+                              profession: '',
+                              ddr: '',
+                              dpa: '',
+                              groupe_sanguin: '',
+                              antecedents_medicaux: '',
+                              poids: '',
+                              taille: '',
+                              tension: '',
+                              temperature: '',
+                              spo2: '',
+                              fc: ''
+                            }));
+                          }}
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          Changer
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <Label htmlFor="nom" className="text-sm font-medium text-gray-700">
                         Nom <span className="text-red-500">*</span>
@@ -718,7 +805,8 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         </div>
                       </div>
                     </div>
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Section Consultation */}
@@ -790,19 +878,36 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                     </select>
                   </div>
 
-                  <div>
-                    <Label htmlFor="equipe_garde" className="text-sm font-medium text-gray-700">
-                      Équipe de garde
-                    </Label>
-                    <Input
-                      id="equipe_garde"
-                      value={formData.equipe_garde || ''}
-                      onChange={(e) => handleInputChange('equipe_garde', e.target.value)}
-                      placeholder="Chercher ou taper plusieurs noms, séparés par des virgules"
-                      className="mt-1"
-                      disabled={loading}
-                    />
-                    <p className="text-xs text-gray-500 mt-1">Séparez les membres par des virgules</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="equipe_garde" className="text-sm font-medium text-gray-700">
+                        Équipe de garde / Agent de santé
+                      </Label>
+                      <Input
+                        id="equipe_garde"
+                        value={formData.equipe_garde || ''}
+                        onChange={(e) => handleInputChange('equipe_garde', e.target.value)}
+                        placeholder="Ex: Dr. Marie K., Inf. Jean D."
+                        className="mt-1"
+                        disabled={loading}
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Séparez les membres par des virgules</p>
+                    </div>
+                    <div>
+                      <Label htmlFor="prochain_rdv" className="text-sm font-medium text-gray-700">
+                        Date du prochain RDV
+                      </Label>
+                      <Input
+                        id="prochain_rdv"
+                        type="date"
+                        value={formData.prochain_rdv || ''}
+                        onChange={(e) => handleInputChange('prochain_rdv', e.target.value)}
+                        className="mt-1"
+                        disabled={loading}
+                        min={formData.date_consultation}
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Optionnel – pré-remplit le registre de destination</p>
+                    </div>
                   </div>
 
                   <div>

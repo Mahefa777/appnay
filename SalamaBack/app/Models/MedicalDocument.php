@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class MedicalDocument extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory;
 
     protected $fillable = [

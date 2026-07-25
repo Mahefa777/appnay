@@ -109,19 +109,19 @@ export default function AnalysesRegistrePage() {
     setPage(1);
   }, [date, statutPaiement]);
 
-  // Détecter les données de transfert depuis la consultation
   useEffect(() => {
     if (
       !transferHandled.current &&
       transferData?.statut === 'analyses'
     ) {
       transferHandled.current = true;
+      const p = transferData.patient || {};
       setDefaultValues({
-        nom:         transferData.patient?.nom         || '',
-        prenom:      transferData.patient?.prenom      || '',
-        age:         transferData.patient?.age         || '',
-        adresse:     transferData.patient?.adresse     || '',
-        telephone:   transferData.patient?.telephone   || '',
+        nom:         p.nom         || '',
+        prenom:      p.prenom      || '',
+        age:         p.age         || '',
+        adresse:     p.adresse     || p.address || '',
+        telephone:   p.telephone   || p.phone   || '',
       });
       setEditingAnalyse(null);
       setIsModalOpen(true);

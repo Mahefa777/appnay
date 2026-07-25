@@ -8,6 +8,8 @@ use Carbon\Carbon;
 
 class RegistrePf extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory;
 
     protected $table = 'registre_pf';
@@ -38,14 +40,16 @@ class RegistrePf extends Model
     {
         return [
             'etablissement_id' => 'nullable|integer|exists:etablissements,id',
-            'date_registre' => 'nullable|date|before_or_equal:today',
-            'nom_et_prenom' => 'required|string|max:150',
-            'age' => 'nullable|string|max:10',
-            'add_tel_prof' => 'nullable|string|max:255',
-            'agent_sante' => 'nullable|string|max:150',
-            'produit_ddr' => 'nullable|string|max:100',
-            'ddr_pourcent' => 'nullable|string|max:100',
-            'rdv' => 'nullable|date|after_or_equal:date_registre',
+            // Pas de contrainte before_or_equal:today (décalage UTC possible)
+            'date_registre'    => 'nullable|date',
+            'nom_et_prenom'    => 'required|string|max:150',
+            'age'              => 'nullable|string|max:10',
+            'add_tel_prof'     => 'nullable|string|max:255',
+            'agent_sante'      => 'nullable|string|max:150',
+            'produit_ddr'      => 'nullable|string|max:100',
+            'ddr_pourcent'     => 'nullable|string|max:100',
+            // Pas de contrainte after_or_equal:date_registre (RDV peut être quelconque)
+            'rdv'              => 'nullable|date',
         ];
     }
 
@@ -56,14 +60,14 @@ class RegistrePf extends Model
     {
         return [
             'etablissement_id' => 'nullable|integer|exists:etablissements,id',
-            'date_registre' => 'required|date',
-            'nom_et_prenom' => 'required|string|max:150',
-            'age' => 'nullable|string|max:10',
-            'add_tel_prof' => 'nullable|string|max:255',
-            'agent_sante' => 'nullable|string|max:150',
-            'produit_ddr' => 'nullable|string|max:100',
-            'ddr_pourcent' => 'nullable|string|max:100',
-            'rdv' => 'nullable|date',
+            'date_registre'    => 'required|date',
+            'nom_et_prenom'    => 'required|string|max:150',
+            'age'              => 'nullable|string|max:10',
+            'add_tel_prof'     => 'nullable|string|max:255',
+            'agent_sante'      => 'nullable|string|max:150',
+            'produit_ddr'      => 'nullable|string|max:100',
+            'ddr_pourcent'     => 'nullable|string|max:100',
+            'rdv'              => 'nullable|date',
         ];
     }
 
@@ -144,3 +148,4 @@ class RegistrePf extends Model
         };
     }
 }
+

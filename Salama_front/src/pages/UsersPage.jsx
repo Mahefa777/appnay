@@ -5,119 +5,138 @@ import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Modal.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { Card, CardContent, CardHeader } from '../components/ui/Card.jsx';
 import { toast } from 'sonner';
-import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, Users } from 'lucide-react';
 
-const ROLES = [
-  { value: 'admin', label: 'Administrateur' },
-  { value: 'medecin', label: 'Médecin' },
-  { value: 'infirmier', label: 'Infirmier' },
-  { value: 'secretaire', label: 'Secrétaire' },
-  { value: 'laborantin', label: 'Laborantin' },
+const POSTES = [
+  { value: 'admin',      label: 'Administrateur' },
+  { value: 'gerant',     label: 'Gérant' },
+  { value: 'medecin',    label: 'Médecin' },
+  { value: 'docteur',    label: 'Docteur' },
+  { value: 'infirmiere', label: 'Infirmier(e)' },
+  { value: 'pharmacien', label: 'Pharmacien' },
 ];
 
-const ROLE_BADGE_VARIANTS = {
-  admin: 'primary',
-  medecin: 'info',
-  infirmier: 'success',
-  secretaire: 'warning',
-  laborantin: 'secondary',
+const POSTE_BADGE = {
+  admin:      'primary',
+  gerant:     'secondary',
+  medecin:    'info',
+  docteur:    'info',
+  infirmiere: 'success',
+  pharmacien: 'warning',
 };
 
-const initialFormState = {
+const initialForm = {
   nom: '',
   prenom: '',
   email: '',
-  mot_de_passe: '',
-  mot_de_passe_confirmation: '',
-  role: 'secretaire',
-  actif: true,
+  password: '',
+  password_confirmation: '',
+  poste: 'medecin',
+  is_active: true,
 };
 
 export default function UsersPage() {
-  const [utilisateurs, setUtilisateurs] = useState([]);
-  const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
-  const [page, setPage] = useState(1);
+  const [personnels, setPersonnels]   = useState([]);
+  const [pagination, setPagination]   = useState({ current_page: 1, last_page: 1, total: 0 });
+  const [loading, setLoading]         = useState(true);
+  const [search, setSearch]           = useState('');
+  const [posteFilter, setPosteFilter] = useState('');
+  const [page, setPage]               = useState(1);
 
-  const [modalMode, setModalMode] = useState(null);
+  const [modalMode, setModalMode]       = useState(null); // 'create' | 'edit'
   const [selectedUser, setSelectedUser] = useState(null);
-  const [form, setForm] = useState(initialFormState);
-  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm]                 = useState(initialForm);
+  const [submitting, setSubmitting]     = useState(false);
 
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [confirmToggle, setConfirmToggle] = useState(null);
-  const [confirmReset, setConfirmReset] = useState(null);
-  const [resetPassword, setResetPassword] = useState('');
-  const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
+  const [confirmReset, setConfirmReset]   = useState(null);
+  const [resetPwd, setResetPwd]           = useState('');
+  const [resetPwdConfirm, setResetPwdConfirm] = useState('');
 
-  const fetchUsers = useCallback(async () => {
+  // ── Chargement ─────────────────────────────────────────────────────────
+  const fetchPersonnels = useCallback(async () => {
     setLoading(true);
     try {
       const params = { page };
-      if (search) params.search = search;
-      if (roleFilter) params.role = roleFilter;
+      if (search)      params.search = search;
+      if (posteFilter) params.poste  = posteFilter;
+
       const res = await apiService.getUtilisateurs(params);
       if (res.success) {
-        setUtilisateurs(res.data || []);
+        setPersonnels(res.data || []);
         if (res.pagination) setPagination(res.pagination);
       } else {
         toast.error(res.message || 'Erreur de chargement');
       }
     } catch {
-      toast.error('Erreur de chargement des utilisateurs');
+      toast.error('Erreur de chargement du personnel');
     } finally {
       setLoading(false);
     }
-  }, [page, search, roleFilter]);
+  }, [page, search, posteFilter]);
 
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  useEffect(() => { fetchPersonnels(); }, [fetchPersonnels]);
+  useEffect(() => { setPage(1); }, [search, posteFilter]);
 
-  useEffect(() => { setPage(1); }, [search, roleFilter]);
-
+  // ── Modals ─────────────────────────────────────────────────────────────
   const openCreate = () => {
     setSelectedUser(null);
-    setForm(initialFormState);
+    setForm(initialForm);
     setModalMode('create');
   };
 
   const openEdit = (user) => {
     setSelectedUser(user);
-    setForm({ nom: user.nom, prenom: user.prenom, email: user.email, role: user.role, actif: user.actif, mot_de_passe: '', mot_de_passe_confirmation: '' });
+    setForm({
+      nom: user.nom || '',
+      prenom: user.prenom || '',
+      email: user.email || '',
+      poste: user.poste || 'medecin',
+      is_active: user.is_active ?? user.actif ?? true,
+      password: '',
+      password_confirmation: '',
+    });
     setModalMode('edit');
   };
 
-  const handleChange = (field, value) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+  const closeModal = () => {
+    setModalMode(null);
+    setSelectedUser(null);
+    setForm(initialForm);
   };
 
+  const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
+
+  // ── Création / Édition ─────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     try {
       let res;
       if (modalMode === 'create') {
-        res = await apiService.createUtilisateur(form);
-        if (res.success) {
-          toast.success('Utilisateur créé avec succès');
-          closeModal();
-          fetchUsers();
-        } else {
-          toast.error(res.message || 'Erreur de création');
+        if (form.password !== form.password_confirmation) {
+          toast.error('Les mots de passe ne correspondent pas');
+          return;
         }
-      } else if (modalMode === 'edit') {
-        const data = { nom: form.nom, prenom: form.prenom, email: form.email, role: form.role, actif: form.actif };
+        res = await apiService.createUtilisateur({
+          nom: form.nom,
+          prenom: form.prenom,
+          email: form.email || undefined,
+          poste: form.poste,
+          is_active: form.is_active,
+          password: form.password,
+          password_confirmation: form.password_confirmation,
+        });
+        if (res.success) { toast.success('Personnel créé avec succès'); closeModal(); fetchPersonnels(); }
+        else toast.error(res.message || 'Erreur de création');
+      } else {
+        const data = { nom: form.nom, prenom: form.prenom, email: form.email, poste: form.poste, is_active: form.is_active };
         res = await apiService.updateUtilisateur(selectedUser.id, data);
-        if (res.success) {
-          toast.success('Utilisateur mis à jour');
-          closeModal();
-          fetchUsers();
-        } else {
-          toast.error(res.message || 'Erreur de mise à jour');
-        }
+        if (res.success) { toast.success('Personnel mis à jour'); closeModal(); fetchPersonnels(); }
+        else toast.error(res.message || 'Erreur de mise à jour');
       }
     } catch {
       toast.error('Erreur lors de l\'enregistrement');
@@ -126,86 +145,66 @@ export default function UsersPage() {
     }
   };
 
+  // ── Suppression ────────────────────────────────────────────────────────
   const handleDelete = async (id) => {
     try {
       const res = await apiService.deleteUtilisateur(id);
-      if (res.success) {
-        toast.success('Utilisateur supprimé');
-        setConfirmDelete(null);
-        fetchUsers();
-      } else {
-        toast.error(res.message || 'Erreur de suppression');
-      }
-    } catch {
-      toast.error('Erreur de suppression');
-    }
+      if (res.success) { toast.success('Personnel supprimé'); setConfirmDelete(null); fetchPersonnels(); }
+      else toast.error(res.message || 'Erreur');
+    } catch { toast.error('Erreur de suppression'); }
   };
 
+  // ── Toggle actif ───────────────────────────────────────────────────────
   const handleToggleActif = async (id) => {
     try {
       const res = await apiService.toggleUtilisateurActif(id);
-      if (res.success) {
-        toast.success(res.message);
-        setConfirmToggle(null);
-        fetchUsers();
-      } else {
-        toast.error(res.message || 'Erreur');
-      }
-    } catch {
-      toast.error('Erreur');
-    }
+      if (res.success) { toast.success(res.message); setConfirmToggle(null); fetchPersonnels(); }
+      else toast.error(res.message || 'Erreur');
+    } catch { toast.error('Erreur'); }
   };
 
+  // ── Reset mot de passe ─────────────────────────────────────────────────
   const handleResetPassword = async () => {
-    if (resetPassword !== resetPasswordConfirm) {
-      toast.error('Les mots de passe ne correspondent pas');
-      return;
-    }
-    if (resetPassword.length < 8) {
-      toast.error('Le mot de passe doit contenir au moins 8 caractères');
-      return;
-    }
+    if (resetPwd !== resetPwdConfirm) { toast.error('Les mots de passe ne correspondent pas'); return; }
+    if (resetPwd.length < 6) { toast.error('Minimum 6 caractères'); return; }
     setSubmitting(true);
     try {
       const res = await apiService.resetUtilisateurPassword(confirmReset.id, {
-        mot_de_passe: resetPassword,
-        mot_de_passe_confirmation: resetPasswordConfirm,
+        mot_de_passe: resetPwd,
+        mot_de_passe_confirmation: resetPwdConfirm,
       });
       if (res.success) {
         toast.success('Mot de passe réinitialisé');
-        setConfirmReset(null);
-        setResetPassword('');
-        setResetPasswordConfirm('');
-      } else {
-        toast.error(res.message || 'Erreur');
-      }
-    } catch {
-      toast.error('Erreur de réinitialisation');
-    } finally {
-      setSubmitting(false);
-    }
+        setConfirmReset(null); setResetPwd(''); setResetPwdConfirm('');
+      } else toast.error(res.message || 'Erreur');
+    } catch { toast.error('Erreur de réinitialisation'); }
+    finally { setSubmitting(false); }
   };
 
-  const closeModal = () => {
-    setModalMode(null);
-    setSelectedUser(null);
-    setForm(initialFormState);
-  };
+  const isActive = (u) => u.is_active ?? u.actif ?? true;
 
+  // ── Rendu ───────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
+      {/* En-tête */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Utilisateurs</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            {pagination.total} utilisateur(s) — Gestion des comptes du système
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-teal-100 rounded-lg">
+            <Users className="h-6 w-6 text-teal-700" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Personnel</h1>
+            <p className="text-sm text-gray-500 mt-0.5">
+              {pagination.total} membre(s) — Personnel de votre établissement
+            </p>
+          </div>
         </div>
         <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white">
-          <Plus className="h-4 w-4 mr-2" /> Nouvel utilisateur
+          <Plus className="h-4 w-4 mr-2" /> Ajouter un membre
         </Button>
       </div>
 
+      {/* Tableau */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row gap-3">
@@ -219,17 +218,18 @@ export default function UsersPage() {
               />
             </div>
             <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
+              value={posteFilter}
+              onChange={(e) => setPosteFilter(e.target.value)}
               className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
             >
-              <option value="">Tous les rôles</option>
-              {ROLES.map((r) => (
-                <option key={r.value} value={r.value}>{r.label}</option>
+              <option value="">Tous les postes</option>
+              {POSTES.map((p) => (
+                <option key={p.value} value={p.value}>{p.label}</option>
               ))}
             </select>
           </div>
         </CardHeader>
+
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -238,7 +238,7 @@ export default function UsersPage() {
                   <th className="text-left px-4 py-3 font-medium text-gray-600">Nom</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">Prénom</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">Email</th>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Rôle</th>
+                  <th className="text-left px-4 py-3 font-medium text-gray-600">Poste</th>
                   <th className="text-center px-4 py-3 font-medium text-gray-600">Statut</th>
                   <th className="text-right px-4 py-3 font-medium text-gray-600">Actions</th>
                 </tr>
@@ -253,26 +253,26 @@ export default function UsersPage() {
                       </div>
                     </td>
                   </tr>
-                ) : utilisateurs.length === 0 ? (
+                ) : personnels.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-12 text-gray-500">
-                      Aucun utilisateur trouvé
+                      Aucun personnel trouvé dans votre établissement
                     </td>
                   </tr>
                 ) : (
-                  utilisateurs.map((user) => (
+                  personnels.map((user) => (
                     <tr key={user.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
                       <td className="px-4 py-3 font-medium text-gray-900">{user.nom}</td>
                       <td className="px-4 py-3 text-gray-700">{user.prenom}</td>
-                      <td className="px-4 py-3 text-gray-700">{user.email}</td>
+                      <td className="px-4 py-3 text-gray-500">{user.email || '—'}</td>
                       <td className="px-4 py-3">
-                        <Badge variant={ROLE_BADGE_VARIANTS[user.role] || 'default'}>
-                          {ROLES.find((r) => r.value === user.role)?.label || user.role}
+                        <Badge variant={POSTE_BADGE[user.poste] || 'default'}>
+                          {POSTES.find(p => p.value === user.poste)?.label || user.poste}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <Badge variant={user.actif ? 'success' : 'destructive'}>
-                          {user.actif ? 'Actif' : 'Inactif'}
+                        <Badge variant={isActive(user) ? 'success' : 'destructive'}>
+                          {isActive(user) ? 'Actif' : 'Inactif'}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -285,16 +285,16 @@ export default function UsersPage() {
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button
-                            onClick={() => { setConfirmReset(user); setResetPassword(''); setResetPasswordConfirm(''); }}
+                            onClick={() => { setConfirmReset(user); setResetPwd(''); setResetPwdConfirm(''); }}
                             className="p-2 rounded-md text-gray-500 hover:text-amber-600 hover:bg-amber-50 transition-colors"
-                            title="Réinitialiser mot de passe"
+                            title="Réinitialiser le mot de passe"
                           >
                             <KeyRound className="h-4 w-4" />
                           </button>
                           <button
                             onClick={() => setConfirmToggle(user)}
                             className="p-2 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-                            title={user.actif ? 'Désactiver' : 'Activer'}
+                            title={isActive(user) ? 'Désactiver' : 'Activer'}
                           >
                             <Power className="h-4 w-4" />
                           </button>
@@ -314,6 +314,7 @@ export default function UsersPage() {
             </table>
           </div>
         </CardContent>
+
         {pagination.last_page > 1 && (
           <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200">
             <span className="text-sm text-gray-500">
@@ -321,14 +322,14 @@ export default function UsersPage() {
             </span>
             <div className="flex gap-2">
               <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page <= 1}
                 className="p-2 rounded-md text-gray-500 hover:text-teal-600 hover:bg-teal-50 disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <button
-                onClick={() => setPage((p) => Math.min(pagination.last_page, p + 1))}
+                onClick={() => setPage(p => Math.min(pagination.last_page, p + 1))}
                 disabled={page >= pagination.last_page}
                 className="p-2 rounded-md text-gray-500 hover:text-teal-600 hover:bg-teal-50 disabled:opacity-30 disabled:cursor-not-allowed"
               >
@@ -339,42 +340,49 @@ export default function UsersPage() {
         )}
       </Card>
 
-      {/* Modal Création */}
-      <Modal isOpen={modalMode === 'create'} onClose={closeModal} title="Nouvel utilisateur" size="lg">
+      {/* ── Modal Création ── */}
+      <Modal isOpen={modalMode === 'create'} onClose={closeModal} title="Ajouter un membre du personnel" size="lg">
         <form onSubmit={handleSubmit}>
           <ModalBody>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Nom</Label>
-                <Input value={form.nom} onChange={(e) => handleChange('nom', e.target.value)} required />
+                <Label>Nom <span className="text-red-500">*</span></Label>
+                <Input value={form.nom} onChange={e => handleChange('nom', e.target.value)} required placeholder="Ex: RAKOTO" />
               </div>
               <div>
-                <Label>Prénom</Label>
-                <Input value={form.prenom} onChange={(e) => handleChange('prenom', e.target.value)} required />
+                <Label>Prénom <span className="text-red-500">*</span></Label>
+                <Input value={form.prenom} onChange={e => handleChange('prenom', e.target.value)} required placeholder="Ex: Jean" />
               </div>
               <div className="col-span-2">
-                <Label>Email</Label>
-                <Input type="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} required />
+                <Label>Email <span className="text-gray-400 text-xs">(optionnel)</span></Label>
+                <Input type="email" value={form.email} onChange={e => handleChange('email', e.target.value)} placeholder="exemple@email.com" />
               </div>
               <div>
-                <Label>Mot de passe</Label>
-                <Input type="password" value={form.mot_de_passe} onChange={(e) => handleChange('mot_de_passe', e.target.value)} required minLength={8} />
+                <Label>Mot de passe <span className="text-red-500">*</span></Label>
+                <Input type="password" value={form.password} onChange={e => handleChange('password', e.target.value)} required minLength={6} placeholder="Min. 6 caractères" />
               </div>
               <div>
-                <Label>Confirmer le mot de passe</Label>
-                <Input type="password" value={form.mot_de_passe_confirmation} onChange={(e) => handleChange('mot_de_passe_confirmation', e.target.value)} required />
+                <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
+                <Input type="password" value={form.password_confirmation} onChange={e => handleChange('password_confirmation', e.target.value)} required placeholder="Répéter le mot de passe" />
               </div>
               <div>
-                <Label>Rôle</Label>
-                <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-                  {ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
+                <Label>Poste <span className="text-red-500">*</span></Label>
+                <select
+                  value={form.poste}
+                  onChange={e => handleChange('poste', e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  {POSTES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
                 </select>
               </div>
               <div className="flex items-end">
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={form.actif} onChange={(e) => handleChange('actif', e.target.checked)} className="rounded border-gray-300 text-teal-600 focus:ring-teal-500" />
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={e => handleChange('is_active', e.target.checked)}
+                    className="rounded border-gray-300 text-teal-600 focus:ring-teal-500"
+                  />
                   <span className="text-sm text-gray-700">Compte actif</span>
                 </label>
               </div>
@@ -383,42 +391,47 @@ export default function UsersPage() {
           <ModalFooter>
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={closeModal}>Annuler</Button>
-              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
-                Créer
-              </Button>
+              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">Créer</Button>
             </div>
           </ModalFooter>
         </form>
       </Modal>
 
-      {/* Modal Édition */}
-      <Modal isOpen={modalMode === 'edit'} onClose={closeModal} title="Modifier l'utilisateur" size="lg">
+      {/* ── Modal Édition ── */}
+      <Modal isOpen={modalMode === 'edit'} onClose={closeModal} title="Modifier le personnel" size="lg">
         <form onSubmit={handleSubmit}>
           <ModalBody>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Nom</Label>
-                <Input value={form.nom} onChange={(e) => handleChange('nom', e.target.value)} required />
+                <Label>Nom <span className="text-red-500">*</span></Label>
+                <Input value={form.nom} onChange={e => handleChange('nom', e.target.value)} required />
               </div>
               <div>
-                <Label>Prénom</Label>
-                <Input value={form.prenom} onChange={(e) => handleChange('prenom', e.target.value)} required />
+                <Label>Prénom <span className="text-red-500">*</span></Label>
+                <Input value={form.prenom} onChange={e => handleChange('prenom', e.target.value)} required />
               </div>
               <div className="col-span-2">
                 <Label>Email</Label>
-                <Input type="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} required />
+                <Input type="email" value={form.email} onChange={e => handleChange('email', e.target.value)} />
               </div>
               <div>
-                <Label>Rôle</Label>
-                <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-                  {ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
+                <Label>Poste</Label>
+                <select
+                  value={form.poste}
+                  onChange={e => handleChange('poste', e.target.value)}
+                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  {POSTES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
                 </select>
               </div>
               <div className="flex items-end">
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={form.actif} onChange={(e) => handleChange('actif', e.target.checked)} className="rounded border-gray-300 text-teal-600 focus:ring-teal-500" />
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={e => handleChange('is_active', e.target.checked)}
+                    className="rounded border-gray-300 text-teal-600 focus:ring-teal-500"
+                  />
                   <span className="text-sm text-gray-700">Compte actif</span>
                 </label>
               </div>
@@ -427,36 +440,39 @@ export default function UsersPage() {
           <ModalFooter>
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={closeModal}>Annuler</Button>
-              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">
-                Enregistrer
-              </Button>
+              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">Enregistrer</Button>
             </div>
           </ModalFooter>
         </form>
       </Modal>
 
-      {/* Confirmation suppression */}
+      {/* ── Confirmation suppression ── */}
       <ConfirmModal
         isOpen={!!confirmDelete}
         onClose={() => setConfirmDelete(null)}
         onConfirm={() => handleDelete(confirmDelete.id)}
-        title="Supprimer l'utilisateur"
-        message={`Êtes-vous sûr de vouloir supprimer ${confirmDelete?.prenom} ${confirmDelete?.nom} ? Cette action est réversible.`}
+        title="Supprimer le personnel"
+        message={`Êtes-vous sûr de vouloir supprimer ${confirmDelete?.prenom} ${confirmDelete?.nom} ?`}
         confirmText="Supprimer"
       />
 
-      {/* Confirmation toggle actif */}
+      {/* ── Confirmation toggle ── */}
       <ConfirmModal
         isOpen={!!confirmToggle}
         onClose={() => setConfirmToggle(null)}
         onConfirm={() => handleToggleActif(confirmToggle.id)}
-        title={confirmToggle?.actif ? 'Désactiver l\'utilisateur' : 'Activer l\'utilisateur'}
-        message={`Êtes-vous sûr de vouloir ${confirmToggle?.actif ? 'désactiver' : 'activer'} ${confirmToggle?.prenom} ${confirmToggle?.nom} ?`}
-        confirmText={confirmToggle?.actif ? 'Désactiver' : 'Activer'}
+        title={isActive(confirmToggle ?? {}) ? "Désactiver le compte" : "Activer le compte"}
+        message={`Êtes-vous sûr de vouloir ${isActive(confirmToggle ?? {}) ? 'désactiver' : 'activer'} ${confirmToggle?.prenom} ${confirmToggle?.nom} ?`}
+        confirmText={isActive(confirmToggle ?? {}) ? 'Désactiver' : 'Activer'}
       />
 
-      {/* Modal réinitialisation mot de passe */}
-      <Modal isOpen={!!confirmReset} onClose={() => { setConfirmReset(null); setResetPassword(''); setResetPasswordConfirm(''); }} title="Réinitialiser le mot de passe" size="sm">
+      {/* ── Modal reset mot de passe ── */}
+      <Modal
+        isOpen={!!confirmReset}
+        onClose={() => { setConfirmReset(null); setResetPwd(''); setResetPwdConfirm(''); }}
+        title="Réinitialiser le mot de passe"
+        size="sm"
+      >
         <ModalBody>
           <p className="text-sm text-gray-500 mb-4">
             Nouveau mot de passe pour <strong>{confirmReset?.prenom} {confirmReset?.nom}</strong>
@@ -464,20 +480,18 @@ export default function UsersPage() {
           <div className="space-y-4">
             <div>
               <Label>Nouveau mot de passe</Label>
-              <Input type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} minLength={8} />
+              <Input type="password" value={resetPwd} onChange={e => setResetPwd(e.target.value)} placeholder="Min. 6 caractères" minLength={6} />
             </div>
             <div>
               <Label>Confirmer le mot de passe</Label>
-              <Input type="password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} />
+              <Input type="password" value={resetPwdConfirm} onChange={e => setResetPwdConfirm(e.target.value)} />
             </div>
           </div>
         </ModalBody>
         <ModalFooter>
           <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => { setConfirmReset(null); setResetPassword(''); setResetPasswordConfirm(''); }}>Annuler</Button>
-            <Button onClick={handleResetPassword} loading={submitting} className="bg-amber-600 hover:bg-amber-700 text-white">
-              Réinitialiser
-            </Button>
+            <Button type="button" variant="outline" onClick={() => { setConfirmReset(null); setResetPwd(''); setResetPwdConfirm(''); }}>Annuler</Button>
+            <Button onClick={handleResetPassword} loading={submitting} className="bg-amber-600 hover:bg-amber-700 text-white">Réinitialiser</Button>
           </div>
         </ModalFooter>
       </Modal>

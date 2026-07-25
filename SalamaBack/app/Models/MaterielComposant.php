@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MaterielComposant extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'materiel_composant';
@@ -73,3 +75,4 @@ class MaterielComposant extends Model
         return $libelle;
     }
 }
+

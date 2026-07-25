@@ -9,6 +9,8 @@ use Carbon\Carbon;
 
 class RegistreCpnEcho extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'registre_cpn_echo';
@@ -231,3 +233,4 @@ class RegistreCpnEcho extends Model
             ->get();
     }
 }
+

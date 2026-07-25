@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Staff extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $fillable = [
         'first_name',
         'last_name',

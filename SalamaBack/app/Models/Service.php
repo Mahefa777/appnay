@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Service extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $fillable = [
         'name',
         'description',
@@ -23,3 +25,4 @@ class Service extends Model
         'updated_at' => 'datetime'
     ];
 }
+

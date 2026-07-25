@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Invoice extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     protected $fillable = [
         'invoice_number',
         'patient_id',
@@ -45,4 +47,5 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 }
+
 

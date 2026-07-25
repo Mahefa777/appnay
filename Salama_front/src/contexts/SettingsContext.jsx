@@ -5,8 +5,9 @@ const SettingsContext = createContext(null);
 
 export function SettingsProvider({ children }) {
   const [settings, setSettings] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading]   = useState(true);
 
+  // ── Chargement depuis l'API ──────────────────────────────────────────
   const loadSettings = useCallback(async () => {
     setLoading(true);
     try {
@@ -15,20 +16,46 @@ export function SettingsProvider({ children }) {
         setSettings(res.data);
       }
     } catch {
-      // Silencieux
+      // Silencieux — l'app fonctionne sans paramètres
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadSettings();
-  }, [loadSettings]);
+  useEffect(() => { loadSettings(); }, [loadSettings]);
 
-  const devise = settings?.devise || 'Ar';
+  // ── Mise à jour optimiste (instantanée sans rechargement API) ────────
+  // Utilisée par SettingsPage pour que les changements soient visibles
+  // partout dans l'app immédiatement après la sauvegarde.
+  const updateSettings = useCallback((newData) => {
+    setSettings(prev => prev ? { ...prev, ...newData } : newData);
+  }, []);
+
+  // ── Valeurs dérivées pratiques ───────────────────────────────────────
+  const devise          = settings?.devise           || 'Ar';
+  const nomCentre       = settings?.nom_centre       || 'Centre Médical';
+  const logoUrl         = settings?.logo_url         || null;
+  const medecinDirecteur= settings?.medecin_directeur|| '';
+  const telephone       = settings?.telephone        || '';
+  const adresse         = settings?.adresse          || '';
+  const email           = settings?.email            || '';
 
   return (
-    <SettingsContext.Provider value={{ settings, devise, loading, reload: loadSettings }}>
+    <SettingsContext.Provider value={{
+      settings,
+      loading,
+      // Valeurs directement accessibles
+      devise,
+      nomCentre,
+      logoUrl,
+      medecinDirecteur,
+      telephone,
+      adresse,
+      email,
+      // Actions
+      reload: loadSettings,
+      updateSettings,
+    }}>
       {children}
     </SettingsContext.Provider>
   );

@@ -123,11 +123,21 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
   useEffect(() => {
     if (!transferHandled.current && transferData?.statut === 'planification_familiale') {
       transferHandled.current = true;
+      const p = transferData.patient || {};
+      const tel = p.telephone || p.phone || '';
+      const addr = p.adresse || p.address || '';
+      const prof = p.profession || '';
+      // Le champ PF combine adresse, téléphone et profession
+      const addTelProf = [addr, tel, prof].filter(Boolean).join(' / ');
       setDefaultValues({
-        nom_et_prenom: `${transferData.patient?.prenom || ''} ${transferData.patient?.nom || ''}`.trim(),
-        age:           transferData.patient?.age       || '',
-        add_tel_prof:  transferData.patient?.telephone || '',
+        nom_et_prenom: `${p.prenom || ''} ${p.nom || ''}`.trim(),
+        age:           p.age || '',
+        add_tel_prof:  addTelProf || tel,
         date_registre: new Date().toISOString().split('T')[0],
+        // Agent de santé issu de l'équipe de garde de la consultation
+        agent_sante:   transferData.agent_sante || transferData.equipe_garde || '',
+        // Date du prochain RDV saisie dans la consultation
+        rdv:           transferData.rdv || transferData.prochain_rdv || transferData.follow_up_date || '',
       });
       setIsModalOpen(true);
       clearTransfer();
@@ -423,14 +433,17 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Date Registre</TableHead>
-                    <TableHead>Nom et Prénom</TableHead>
-                    <TableHead>Produit / DDR</TableHead>
-                    <TableHead>RDV</TableHead>
-                    <TableHead>Statut RDV</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
+                    <TableRow>
+                      <TableHead>Date Registre</TableHead>
+                      <TableHead>Nom et Prénom</TableHead>
+                      <TableHead>Âge</TableHead>
+                      <TableHead>ADD / Tel / Prof</TableHead>
+                      <TableHead>Produit / DDR</TableHead>
+                      <TableHead>RDV</TableHead>
+                      <TableHead>Statut RDV</TableHead>
+                      <TableHead>Équipe de garde</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
                 </TableHeader>
                 <TableBody>
                   {registres.map((registre) => (
@@ -444,7 +457,10 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
                       <TableCell className="font-medium">
                         {registre.nom_et_prenom}
                       </TableCell>
-                      
+                      <TableCell>{registre.age || '-'}</TableCell>
+                      <TableCell className="max-w-xs truncate">
+                        {registre.add_tel_prof || '-'}
+                      </TableCell>
                       <TableCell className="max-w-xs truncate">
                         {registre.produit_ddr || '-'}
                       </TableCell>
@@ -457,6 +473,9 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
                         ) : (
                           <span className="text-gray-400">-</span>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        {registre.agent_sante || '-'}
                       </TableCell>
                       <TableCell>
                         <Badge className={getRdvStatusColor(registre.rdv_status)}>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
@@ -7,57 +7,106 @@ import { Label } from '../components/ui/Label.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
-import { Save, Building2, ArrowLeft } from 'lucide-react';
+import { Save, Building2, ArrowLeft, CheckCircle2, ImageIcon, Upload, Link2, X, Loader2 } from 'lucide-react';
 
 export default function SuperAdminSettingsPage() {
-  const { settings, reload } = useSettings();
+  const { settings, reload, updateSettings } = useSettings();
   const [form, setForm] = useState({
-    nom_centre: settings?.nom_centre || '',
-    adresse: settings?.adresse || '',
-    telephone: settings?.telephone || '',
-    email: settings?.email || '',
-    logo_url: settings?.logo_url || '',
-    devise: settings?.devise || 'Ar',
+    nom_centre:        settings?.nom_centre        || '',
+    adresse:           settings?.adresse           || '',
+    telephone:         settings?.telephone         || '',
+    email:             settings?.email             || '',
+    logo_url:          settings?.logo_url          || '',
+    devise:            settings?.devise            || 'Ar',
     medecin_directeur: settings?.medecin_directeur || '',
   });
-  const [loading, setLoading] = useState(!settings);
-  const [saving, setSaving] = useState(false);
+  const [loading, setLoading]           = useState(!settings);
+  const [saving, setSaving]             = useState(false);
+  const [saved, setSaved]               = useState(false);
+  const [logoMode, setLogoMode]         = useState('url');
+  const [logoFile, setLogoFile]         = useState(null);
+  const [logoPreview, setLogoPreview]   = useState(settings?.logo_url || null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const fileInputRef                    = useRef(null);
 
   useEffect(() => {
     if (settings) {
       setForm({
-        nom_centre: settings.nom_centre || '',
-        adresse: settings.adresse || '',
-        telephone: settings.telephone || '',
-        email: settings.email || '',
-        logo_url: settings.logo_url || '',
-        devise: settings.devise || 'Ar',
+        nom_centre:        settings.nom_centre        || '',
+        adresse:           settings.adresse           || '',
+        telephone:         settings.telephone         || '',
+        email:             settings.email             || '',
+        logo_url:          settings.logo_url          || '',
+        devise:            settings.devise            || 'Ar',
         medecin_directeur: settings.medecin_directeur || '',
       });
+      setLogoPreview(settings.logo_url || null);
       setLoading(false);
     }
   }, [settings]);
 
   const handleChange = (field, value) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm(prev => ({ ...prev, [field]: value }));
+    setSaved(false);
+    if (field === 'logo_url') setLogoPreview(value || null);
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const allowed = ['image/jpeg','image/jpg','image/png','image/gif','image/svg+xml','image/webp'];
+    if (!allowed.includes(file.type)) { toast.error('Format non supporté. JPG, PNG, GIF, SVG ou WebP.'); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error('Fichier trop volumineux (max 2 Mo).'); return; }
+    setLogoFile(file); setSaved(false);
+    const reader = new FileReader();
+    reader.onload = (ev) => setLogoPreview(ev.target.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleUploadFile = async () => {
+    if (!logoFile) return null;
+    setUploadingLogo(true);
+    try {
+      const res = await apiService.uploadLogoParametres(logoFile);
+      if (res.success) {
+        const url = res.logo_url;
+        setForm(prev => ({ ...prev, logo_url: url }));
+        setLogoPreview(url); setLogoFile(null);
+        updateSettings({ logo_url: url });
+        toast.success('Logo uploadé avec succès');
+        return url;  // ✅ Retourner l'URL
+      } else { toast.error(res.message || 'Erreur d\'upload'); return null; }
+    } catch { toast.error('Erreur lors de l\'upload'); return null; }
+    finally { setUploadingLogo(false); }
+  };
+
+  const removeLogo = () => {
+    setLogoFile(null); setLogoPreview(null);
+    setForm(prev => ({ ...prev, logo_url: '' }));
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    // Récupérer l'URL uploadée si un fichier est en attente
+    let finalLogoUrl = form.logo_url;
+    if (logoFile) {
+      const uploadedUrl = await handleUploadFile();
+      if (uploadedUrl) finalLogoUrl = uploadedUrl;
+    }
+    const payload = { ...form, logo_url: finalLogoUrl };
     setSaving(true);
     try {
-      const res = await apiService.updateParametresCentre(form);
+      const res = await apiService.updateParametresCentre(payload);
       if (res.success) {
-        toast.success('Paramètres mis à jour avec succès');
+        updateSettings(payload);
+        setSaved(true);
+        toast.success('Paramètres mis à jour — visibles immédiatement partout');
         reload();
-      } else {
-        toast.error(res.message || 'Erreur de sauvegarde');
-      }
-    } catch {
-      toast.error('Erreur de sauvegarde');
-    } finally {
-      setSaving(false);
-    }
+        setTimeout(() => setSaved(false), 3000);
+      } else toast.error(res.message || 'Erreur de sauvegarde');
+    } catch { toast.error('Erreur de sauvegarde'); }
+    finally { setSaving(false); }
   };
 
   if (loading) {
@@ -75,19 +124,24 @@ export default function SuperAdminSettingsPage() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
-              <Building2 className="h-4 w-4" />
-              <span>Super Admin</span>
+              <Building2 className="h-4 w-4" /><span>Super Admin</span>
             </div>
             <h1 className="text-3xl font-bold text-gray-900">Paramètres du centre</h1>
-            <p className="text-gray-500 mt-1">Configurez les informations de votre établissement médical</p>
+            <p className="text-gray-500 mt-1">Les modifications sont appliquées immédiatement partout</p>
           </div>
-          <Link
-            to="/tritor52"
-            className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Retour
-          </Link>
+          <div className="flex items-center gap-3">
+            {saved && (
+              <div className="flex items-center gap-2 text-green-600 text-sm font-medium animate-in fade-in">
+                <CheckCircle2 className="h-4 w-4" /> Appliqué en temps réel
+              </div>
+            )}
+            <Link
+              to="/tritor52"
+              className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" /> Retour
+            </Link>
+          </div>
         </div>
 
         <Card>
@@ -98,7 +152,7 @@ export default function SuperAdminSettingsPage() {
               </div>
               <div>
                 <CardTitle>Informations générales</CardTitle>
-                <p className="text-sm text-gray-500">Ces informations apparaissent sur les documents et factures</p>
+                <p className="text-sm text-gray-500">Ces informations apparaissent sur les documents et dans la barre latérale</p>
               </div>
             </div>
           </CardHeader>
@@ -106,7 +160,10 @@ export default function SuperAdminSettingsPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="md:col-span-2">
-                  <Label>Nom du centre médical</Label>
+                  <Label>
+                    Nom du centre médical
+                    <span className="ml-2 text-xs text-teal-600 font-normal">(visible dans la barre latérale)</span>
+                  </Label>
                   <Input
                     value={form.nom_centre}
                     onChange={(e) => handleChange('nom_centre', e.target.value)}
@@ -161,29 +218,87 @@ export default function SuperAdminSettingsPage() {
                   </select>
                 </div>
                 <div className="md:col-span-2">
-                  <Label>Logo (URL)</Label>
-                  <Input
-                    value={form.logo_url}
-                    onChange={(e) => handleChange('logo_url', e.target.value)}
-                    placeholder="https://exemple.com/logo.png"
-                  />
-                  {form.logo_url && (
-                    <div className="mt-2">
-                      <img
-                        src={form.logo_url}
-                        alt="Aperçu du logo"
-                        className="h-16 w-auto object-contain rounded border"
-                        onError={(e) => { e.target.style.display = 'none'; }}
-                      />
+                  <Label>
+                    <span className="flex items-center gap-2">
+                      <ImageIcon className="h-4 w-4 text-gray-400" />
+                      Logo
+                      <span className="text-xs text-teal-600 font-normal">(visible dans la barre latérale)</span>
+                    </span>
+                  </Label>
+                  <div className="flex mt-2 mb-3 rounded-lg border border-gray-200 overflow-hidden w-fit">
+                    <button type="button" onClick={() => setLogoMode('url')} className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${ logoMode === 'url' ? 'bg-teal-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50' }`}>
+                      <Link2 className="h-3.5 w-3.5" /> URL
+                    </button>
+                    <button type="button" onClick={() => setLogoMode('file')} className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors border-l border-gray-200 ${ logoMode === 'file' ? 'bg-teal-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50' }`}>
+                      <Upload className="h-3.5 w-3.5" /> Fichier local
+                    </button>
+                  </div>
+                  {logoMode === 'url' && (
+                    <Input value={form.logo_url} onChange={(e) => handleChange('logo_url', e.target.value)} placeholder="https://exemple.com/logo.png" />
+                  )}
+                  {logoMode === 'file' && (
+                    <div className="space-y-3">
+                      <div onClick={() => fileInputRef.current?.click()} className="relative border-2 border-dashed border-gray-300 rounded-xl p-6 text-center cursor-pointer hover:border-teal-400 hover:bg-teal-50 transition-colors group">
+                        <input ref={fileInputRef} type="file" accept="image/jpeg,image/jpg,image/png,image/gif,image/svg+xml,image/webp" onChange={handleFileChange} className="hidden" />
+                        <Upload className="h-8 w-8 text-gray-400 group-hover:text-teal-500 mx-auto mb-2 transition-colors" />
+                        <p className="text-sm font-medium text-gray-700">{logoFile ? logoFile.name : 'Cliquez pour choisir un fichier'}</p>
+                        <p className="text-xs text-gray-400 mt-1">JPG, PNG, GIF, SVG, WebP — max 2 Mo</p>
+                      </div>
+                      {logoFile && (
+                        <div className="flex items-center gap-3">
+                          <Button type="button" onClick={handleUploadFile} loading={uploadingLogo} className="bg-teal-600 hover:bg-teal-700 text-white text-sm">
+                            {uploadingLogo ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Upload...</> : <><Upload className="h-4 w-4 mr-2" /> Uploader le logo</>}
+                          </Button>
+                          <button type="button" onClick={removeLogo} className="text-sm text-red-500 hover:text-red-700 flex items-center gap-1"><X className="h-3.5 w-3.5" /> Annuler</button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {logoPreview && (
+                    <div className="mt-4 flex items-center gap-4 p-4 bg-gray-50 rounded-xl border border-gray-200">
+                      <img src={logoPreview} alt="Aperçu" className="h-16 w-auto max-w-[120px] object-contain rounded-lg border bg-white p-1 shadow-sm" onError={(e) => { e.target.style.display = 'none'; }} />
+                      <div className="flex-1"><p className="text-sm font-medium text-gray-700">Aperçu du logo</p></div>
+                      <button type="button" onClick={removeLogo} className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50"><X className="h-4 w-4" /></button>
                     </div>
                   )}
                 </div>
               </div>
 
+              {/* Aperçu sidebar en direct */}
+              <div className="rounded-xl border-2 border-dashed border-teal-200 bg-teal-50 p-4">
+                <p className="text-xs font-medium text-teal-700 mb-3 uppercase tracking-wide">
+                  Aperçu barre latérale (temps réel)
+                </p>
+                <div className="flex items-center gap-3 bg-white rounded-lg px-4 py-3 shadow-sm border border-gray-200 max-w-xs">
+                  {form.logo_url ? (
+                    <img
+                      src={form.logo_url}
+                      alt="Logo"
+                      className="h-8 w-auto object-contain"
+                      onError={(e) => { e.target.style.display = 'none'; }}
+                    />
+                  ) : (
+                    <div className="h-8 w-8 rounded-full bg-teal-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
+                      {(form.nom_centre || 'C').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <span className="text-sm font-semibold text-gray-800 truncate">
+                    {form.nom_centre || 'Centre Médical'}
+                  </span>
+                </div>
+              </div>
+
               <div className="flex justify-end pt-4 border-t border-gray-200">
-                <Button type="submit" loading={saving} className="bg-teal-600 hover:bg-teal-700 text-white">
-                  <Save className="h-4 w-4 mr-2" />
-                  Enregistrer les paramètres
+                <Button
+                  type="submit"
+                  loading={saving}
+                  className={`transition-all duration-300 text-white ${saved ? 'bg-green-600 hover:bg-green-700' : 'bg-teal-600 hover:bg-teal-700'}`}
+                >
+                  {saved ? (
+                    <><CheckCircle2 className="h-4 w-4 mr-2" /> Enregistré</>
+                  ) : (
+                    <><Save className="h-4 w-4 mr-2" /> Enregistrer les paramètres</>
+                  )}
                 </Button>
               </div>
             </form>

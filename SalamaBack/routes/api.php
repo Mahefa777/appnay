@@ -189,6 +189,8 @@ Route::post('/traitements',             [TraitementController::class, 'store']);
 Route::get('/traitements/{id}',         [TraitementController::class, 'show']);
 Route::put('/traitements/{id}',         [TraitementController::class, 'update']);
 Route::delete('/traitements/{id}',      [TraitementController::class, 'destroy']);
+Route::get('/traitements/{id}/signes-vitaux', [TraitementController::class, 'getSignesVitauxHistory']);
+Route::post('/traitements/{id}/signes-vitaux', [TraitementController::class, 'addSignesVitaux']);
 
 // Routes alternatives pour statistiques et alertes (contournement)
 Route::get('/registre-pf-stats-simple', function() {
@@ -440,34 +442,37 @@ Route::prefix('auth')->group(function () {
 // ---- Routes Admin (protégées) ----
 Route::middleware('personnel')->group(function () {
 Route::prefix('admin')->group(function () {
-    // Stats dashboard super admin
-    Route::get('stats', function () {
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'etablissements' => \App\Models\Etablissement::count(),
-                'utilisateurs' => \App\Models\Utilisateur::count(),
-                'personnel' => \App\Models\Personnel::count(),
-            ]
-        ]);
+    // ── Stats globales Super Admin
+    Route::get('stats', [App\Http\Controllers\Api\EtablissementManagerController::class, 'globalStats']);
+
+    // ── Gestion des établissements (Super Admin)
+    Route::prefix('etablissements')->group(function () {
+        Route::get('/',                      [App\Http\Controllers\Api\EtablissementManagerController::class, 'index']);
+        Route::post('/',                     [App\Http\Controllers\Api\EtablissementManagerController::class, 'store']);
+        Route::get('/{id}',                  [App\Http\Controllers\Api\EtablissementManagerController::class, 'show']);
+        Route::put('/{id}',                  [App\Http\Controllers\Api\EtablissementManagerController::class, 'update']);
+        Route::put('/{id}/toggle-active',    [App\Http\Controllers\Api\EtablissementManagerController::class, 'toggleActive']);
+        Route::put('/{id}/reset-password',   [App\Http\Controllers\Api\EtablissementManagerController::class, 'resetPassword']);
     });
 
-    // Utilisateurs
-    Route::get('utilisateurs', [App\Http\Controllers\Api\UtilisateurController::class, 'index']);
-    Route::post('utilisateurs', [App\Http\Controllers\Api\UtilisateurController::class, 'store']);
-    Route::get('utilisateurs/{id}', [App\Http\Controllers\Api\UtilisateurController::class, 'show']);
-    Route::put('utilisateurs/{id}', [App\Http\Controllers\Api\UtilisateurController::class, 'update']);
-    Route::delete('utilisateurs/{id}', [App\Http\Controllers\Api\UtilisateurController::class, 'destroy']);
-    Route::put('utilisateurs/{id}/role', [App\Http\Controllers\Api\UtilisateurController::class, 'updateRole']);
-    Route::put('utilisateurs/{id}/actif', [App\Http\Controllers\Api\UtilisateurController::class, 'toggleActif']);
-    Route::put('utilisateurs/{id}/reset-password', [App\Http\Controllers\Api\UtilisateurController::class, 'resetPassword']);
+    // Gestion du personnel de l'établissement (filtré par etablissement_id)
+    Route::get('utilisateurs',                      [App\Http\Controllers\Api\PersonnelManagerController::class, 'index']);
+    Route::post('utilisateurs',                     [App\Http\Controllers\Api\PersonnelManagerController::class, 'store']);
+    Route::get('utilisateurs/{id}',                 [App\Http\Controllers\Api\PersonnelManagerController::class, 'show']);
+    Route::put('utilisateurs/{id}',                 [App\Http\Controllers\Api\PersonnelManagerController::class, 'update']);
+    Route::delete('utilisateurs/{id}',              [App\Http\Controllers\Api\PersonnelManagerController::class, 'destroy']);
+    Route::put('utilisateurs/{id}/actif',           [App\Http\Controllers\Api\PersonnelManagerController::class, 'toggleActif']);
+    Route::put('utilisateurs/{id}/reset-password',  [App\Http\Controllers\Api\PersonnelManagerController::class, 'resetPassword']);
+
 
     // Paramètres du centre
     Route::prefix('parametres')->group(function () {
         Route::get('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'index']);
         Route::put('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'update']);
         Route::get('/centre-info', [App\Http\Controllers\Api\ParametresCentreController::class, 'getCentreInfo']);
+        Route::post('/upload-logo', [App\Http\Controllers\Api\ParametresCentreController::class, 'uploadLogo']);
     });
+
 
     // Transactions financières (admin uniquement)
     Route::prefix('transactions')->group(function () {
@@ -481,6 +486,12 @@ Route::prefix('admin')->group(function () {
 });
 
 // ---- Routes pour les nouvelles fonctionnalités (Centre Médical Complet) ----
+Route::get('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'index']);
+Route::post('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'store']);
+Route::put('waiting-queues/{id}/status', [App\Http\Controllers\Api\WaitingQueueController::class, 'updateStatus']);
+Route::delete('waiting-queues/{id}', [App\Http\Controllers\Api\WaitingQueueController::class, 'destroy']);
+
+
 Route::apiResource('departments', App\Http\Controllers\DepartmentController::class);
 Route::apiResource('insurances', App\Http\Controllers\InsuranceController::class);
 Route::apiResource('payments', App\Http\Controllers\PaymentController::class);

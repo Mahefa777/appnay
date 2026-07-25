@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Consultation extends Model
 {
+    use \App\Traits\BelongsToEtablissement;
+
     use HasFactory;
 
     /**
@@ -268,6 +270,14 @@ class Consultation extends Model
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class, 'doctor_id');
+    }
+
+    /**
+     * Obtenir le personnel qui a créé la consultation
+     */
+    public function personnel(): BelongsTo
+    {
+        return $this->belongsTo(Personnel::class, 'personnel_id');
     }
 
     /**
@@ -514,3 +524,4 @@ class Consultation extends Model
         ];
     }
 }
+

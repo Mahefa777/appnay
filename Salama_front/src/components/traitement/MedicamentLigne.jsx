@@ -196,13 +196,7 @@ export default function MedicamentLigne({ medicament, onUpdateMedicament, editab
                       .map((p) => (
                         <th
                           key={p.nom}
-                          colSpan={
-                            groupes[p.nom].filter((a) => a.heure).length +
-                            (medicament.administrations.filter((a) => !a.heure).length > 0 &&
-                            Object.keys(groupes).filter((k) => groupes[k].length > 0).length === 0
-                              ? 1
-                              : 0)
-                          }
+                          colSpan={groupes[p.nom].length}
                           className="border-r border-gray-200 px-3 py-2 text-center text-xs font-bold uppercase tracking-wider text-teal-700 bg-teal-50/50"
                         >
                           {p.nom}
@@ -262,33 +256,15 @@ export default function MedicamentLigne({ medicament, onUpdateMedicament, editab
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2 px-4 py-2">
-              {!aDesHeuresRenseignees || periodesListe.length === 0
-                ? medicament.administrations.map((adm) => (
-                    <DoseCell
-                      key={adm.id}
-                      administration={adm}
-                      onValiderDose={handleValiderDose}
-                      onChangerHeure={handleChangerHeureManuellement}
-                      onSupprimer={handleSupprimerAdministration}
-                    />
-                  ))
-                : null}
-
-              {aDesHeuresRenseignees && periodesListe.length > 0 && (
-                <>
-                  {medicament.administrations
-                    .filter((a) => !a.heure)
-                    .map((adm) => (
-                      <DoseCell
-                        key={adm.id}
-                        administration={adm}
-                        onValiderDose={handleValiderDose}
-                        onChangerHeure={handleChangerHeureManuellement}
-                        onSupprimer={handleSupprimerAdministration}
-                      />
-                    ))}
-                </>
-              )}
+              {medicament.administrations.map((adm) => (
+                <DoseCell
+                  key={adm.id}
+                  administration={adm}
+                  onValiderDose={handleValiderDose}
+                  onChangerHeure={handleChangerHeureManuellement}
+                  onSupprimer={handleSupprimerAdministration}
+                />
+              ))}
 
               <button
                 type="button"
@@ -473,6 +449,11 @@ function DoseCell({ administration, onValiderDose, onChangerHeure, onSupprimer }
               value={doseValue}
               onChange={(e) => setDoseValue(e.target.value)}
               onKeyDown={handleKeyDown}
+              onBlur={() => {
+                if (doseValue.trim()) {
+                  onValiderDose(administration.id, doseValue.trim());
+                }
+              }}
               placeholder={PLACEHOLDER_DOSE}
               className="w-full h-7 text-xs text-center border-none outline-none bg-transparent p-0 placeholder:text-gray-400 placeholder:italic"
             />

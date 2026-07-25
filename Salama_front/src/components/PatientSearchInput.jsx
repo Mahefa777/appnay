@@ -80,7 +80,7 @@ export default function PatientSearchInput({ onPatientSelect, loading = false })
           onBlur={handleBlur}
           placeholder="Rechercher un patient par nom, téléphone..."
           className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-          disabled={loading || isLoading}
+          disabled={loading}
         />
         {(loading || isLoading) && (
           <div className="absolute right-3 top-1/2 transform -translate-y-1/2">

@@ -4,6 +4,7 @@ import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import { Label } from './ui/Label.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
+import { Badge } from './ui/Badge.jsx';
 import TraitementJourAccordion from './traitement/TraitementJourAccordion.jsx';
 import {
   getDateDuJour,
@@ -16,7 +17,7 @@ import { toast } from 'sonner';
 const initialFormData = {
   nom: '', prenom: '', age: '', sexe: '',
   adresse: '', profession: '', telephone: '', ta: '',
-  temperature: '', spo2: '', fc: '',
+  temperature: '', spo2: '', fc: '', glycemie: '',
 };
 
 function creerPremierJour() {
@@ -37,7 +38,7 @@ function nouveauMedicament() {
   };
 }
 
-export default function TraitementModal({ isOpen, onClose, onSuccess, editingEntry, defaultValues }) {
+export default function TraitementModal({ isOpen, onClose, onSuccess, editingEntry, defaultValues, statut: statutProp }) {
   const [formData, setFormData] = useState(initialFormData);
   const [jours, setJours] = useState([creerPremierJour()]);
   const [loading, setLoading] = useState(false);
@@ -70,6 +71,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
               heure: t.heure_prise || '',
               dose: doseValue != null ? String(doseValue) : '',
               date: dateValue ? String(dateValue).split('T')[0] : fallbackDate,
+              index: i - 1,
             });
           }
         }
@@ -80,6 +82,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
             heure: t.heure_prise || '',
             dose: t.qte != null ? String(t.qte) : '',
             date: fallbackDate,
+            index: 0,
           });
         }
 
@@ -105,11 +108,11 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
             };
             jour.medicaments.push(med);
           }
-          med.administrations.push({
+          med.administrations[adm.index] = {
             id: adm.id,
             heure: adm.heure,
             dose: adm.dose,
-          });
+          };
         });
       });
 
@@ -129,6 +132,8 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         temperature: editingEntry.temperature || '',
         spo2:        editingEntry.spo2        || '',
         fc:          editingEntry.fc          || '',
+        glycemie:    editingEntry.glycemie    || '',
+        statut:      editingEntry.statut      || 'traitement_continue',
       });
       setJours(joursReconstruits.length > 0 ? joursReconstruits : [creerPremierJour()]);
     } else if (defaultValues) {
@@ -144,10 +149,12 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         temperature: defaultValues.temperature || '',
         spo2:        defaultValues.spo2        || '',
         fc:          defaultValues.fc          || '',
+        glycemie:    defaultValues.glycemie    || '',
+        statut:      defaultValues.statut      || 'traitement_continue',
       });
       setJours([creerPremierJour()]);
     } else {
-      setFormData(initialFormData);
+      setFormData({ ...initialFormData, statut: 'traitement_continue' });
       setJours([creerPremierJour()]);
     }
   }, [isOpen, editingEntry, defaultValues]);
@@ -201,13 +208,33 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
     if (!validate()) return;
     setLoading(true);
     try {
+      const s = (v) => (v !== null && v !== undefined ? String(v) : '');
+
+      // Le statut vient de: prop explicite (nouvelle création) > formData.statut (édition existante) > fallback
+      const statutFinal = statutProp || formData.statut || 'traitement_continue';
+      const isHospitalise = statutFinal === 'hospitalise';
+
       const traitements = [];
+
       jours.forEach(jour => {
         jour.medicaments
           .filter(m => m.nom.trim() !== '')
           .forEach(med => {
             const nbrJours = med.nbr_jours ?? 1;
-            if (med.administrations.length > 0) {
+            if (!isHospitalise) {
+              // Mode ambulatoire : on doit envoyer exactement 3 administrations (Matin, Midi, Soir) pour préserver les colonnes
+              for (let i = 0; i < 3; i++) {
+                const adm = med.administrations[i];
+                traitements.push({
+                  medicament: med.nom.trim(),
+                  date: jour.date,
+                  qte: adm && adm.dose ? parseInt(adm.dose, 10) || null : null,
+                  heure_prise: adm && adm.heure ? adm.heure : null,
+                  type_traitement: 'normal',
+                  nbr_jours: nbrJours,
+                });
+              }
+            } else if (med.administrations.length > 0) {
               med.administrations.forEach(adm => {
                 traitements.push({
                   medicament: med.nom.trim(),
@@ -231,9 +258,6 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
           });
       });
 
-      const ageStr = formData.age !== null && formData.age !== undefined ? String(formData.age) : '';
-
-      const s = (v) => (v !== null && v !== undefined ? String(v) : '');
 
       const payload = {
         nom:        s(formData.nom).trim(),
@@ -247,6 +271,8 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         temperature: s(formData.temperature).trim() || null,
         spo2:       s(formData.spo2).trim()        || null,
         fc:         s(formData.fc).trim()          || null,
+        glycemie:   s(formData.glycemie || '').trim() || null,
+        statut:     statutFinal,
         traitements,
       };
 
@@ -285,6 +311,15 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
           <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
             <User className="h-5 w-5 text-teal-600" />
             {editingEntry ? 'Modifier le dossier de traitement' : 'Nouveau dossier de traitement'}
+            {(statutProp || formData.statut) === 'hospitalise' ? (
+              <Badge variant="outline" className="ml-2 bg-blue-50 text-blue-700 border-blue-200">
+                🏥 Hospitalisation
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="ml-2 bg-teal-50 text-teal-700 border-teal-200">
+                💊 Traitement Continu
+              </Badge>
+            )}
           </DialogTitle>
         </DialogHeader>
 
@@ -348,7 +383,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
             <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider border-b pb-1 flex items-center gap-2">
               <Activity className="h-4 w-4 text-teal-600" /> Signes Vitaux
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div>
                 <Label htmlFor="ta">TA</Label>
                 <Input id="ta" placeholder="13/7" className="mt-1"
@@ -369,6 +404,11 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
                 <Input id="fc" placeholder="88" className="mt-1"
                   value={formData.fc} onChange={e => handleInputChange('fc', e.target.value)} disabled={loading} />
               </div>
+              <div>
+                <Label htmlFor="glycemie">Glycémie</Label>
+                <Input id="glycemie" placeholder="1.10" className="mt-1"
+                  value={formData.glycemie} onChange={e => handleInputChange('glycemie', e.target.value)} disabled={loading} />
+              </div>
             </div>
           </div>
 
@@ -388,6 +428,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
                   onAjouterJour={estDernierJour(jour.id) ? handleAjouterJour : undefined}
                   onUpdateMedicament={handleUpdateMedicament}
                   onAjouterMedicament={handleAjouterMedicament}
+                  statut={statutProp}
                 />
               ))}
             </div>
