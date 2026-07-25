@@ -165,6 +165,10 @@ class RegistreCpnEchoController extends Controller
         
         $validated = $request->validate(RegistreCpnEcho::validationRulesUpdate());
 
+        if (!isset($validated['type']) || empty($validated['type'])) {
+            $validated['type'] = $registre->type ?? ($request->get('rdv_echo') ? 'Échographie' : 'CPN');
+        }
+
         // Déterminer et affecter l'etablissement_id si fourni
         if (empty($validated['etablissement_id'])) {
             $etabId = $request->header('X-Etablissement-Id') ?? $request->header('X-Etablissement');

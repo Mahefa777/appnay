@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
 import { 
   Plus, 
+  Eye,
   Edit, 
   Trash2, 
   Calendar, 
@@ -25,11 +26,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/Select.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import RegistreCpnEchoModal from '../components/RegistreCpnEchoModal.jsx';
-import RegistrePfModal from '../components/RegistrePfModal.jsx';
+import RegistreCpnEchoDetailsModal from '../components/RegistreCpnEchoDetailsModal.jsx';
+
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import apiService from '../services/apiService.js';
-import registrePfService from '../services/registrePfService.js';
+
 import { formatDate } from '../lib/utils.js';
 
 export default function RegistreCpnEchoPfPage() {
@@ -38,9 +40,11 @@ export default function RegistreCpnEchoPfPage() {
   const transferHandled = useRef(false);
   
   // États
-  const [activeTab, setActiveTab] = useState('cpn'); // 'cpn' | 'echo' | 'pf'
+  const [activeTab, setActiveTab] = useState('cpn'); // 'cpn' | 'echo' - utilisé uniquement pour positionner le formulaire
   const [defaultValues, setDefaultValues] = useState(null);
   const [defaultTab, setDefaultTab] = useState('cpn');
+  const [selectedEntry, setSelectedEntry] = useState(null);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -79,13 +83,7 @@ export default function RegistreCpnEchoPfPage() {
         rdv_status: rdvStatus,
       };
       
-      let response;
-      if (activeTab === 'pf') {
-        response = await registrePfService.getRegistrePf(params);
-      } else {
-        // CPN et Echo utilisent la même source de données unifiée
-        response = await apiService.getRegistreCpnEcho(params);
-      }
+      let response = await apiService.getRegistreCpnEcho(params);
       
       if (response.success) {
         setData(response.data.data || []);
@@ -100,43 +98,31 @@ export default function RegistreCpnEchoPfPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, page, debouncedSearch, dateDebut, dateFin, rdvStatus]);
+  }, [page, debouncedSearch, dateDebut, dateFin, rdvStatus]);
 
-  // Charger les statistiques selon l'onglet actif
   const loadStats = useCallback(async () => {
     try {
-      let response;
-      if (activeTab === 'pf') {
-        response = await registrePfService.getStatistiques();
-      } else {
-        // CPN et Echo utilisent la même source de données unifiée
-        response = await apiService.getStatistiquesCpnEcho();
-      }
+      let response = await apiService.getStatistiquesCpnEcho();
       
       if (response.success) {
-        if (activeTab === 'pf') {
-          setStats(response.data);
-        } else {
-          // Adapter les statistiques pour l'affichage
-          const cpnEchoStats = response.data;
-          setStats({
-            total: cpnEchoStats.total,
-            ce_mois: 0, // À implémenter si nécessaire
-            avec_rdv: cpnEchoStats.cpn?.rdv_aujourdhui + cpnEchoStats.echo?.rdv_aujourdhui || 0,
-            prochain_rdv: cpnEchoStats.cpn?.rdv_avenir + cpnEchoStats.echo?.rdv_avenir || 0,
-          });
-        }
+        // Adapter les statistiques pour l'affichage
+        const cpnEchoStats = response.data;
+        setStats({
+          total: cpnEchoStats.total,
+          ce_mois: 0, // À implémenter si nécessaire
+          avec_rdv: cpnEchoStats.cpn?.rdv_aujourdhui + cpnEchoStats.echo?.rdv_aujourdhui || 0,
+          prochain_rdv: cpnEchoStats.cpn?.rdv_avenir + cpnEchoStats.echo?.rdv_avenir || 0,
+        });
       }
     } catch (err) {
       console.error('Fetch stats error:', err);
     }
-  }, [activeTab]);
+  }, []);
 
-  // Recharger les données au changement d'onglet
   useEffect(() => {
     loadData();
     loadStats();
-  }, [activeTab, loadData, loadStats]);
+  }, [loadData, loadStats]);
 
   // Détecter les données de transfert au montage
   useEffect(() => {
@@ -164,7 +150,7 @@ export default function RegistreCpnEchoPfPage() {
         // Date du prochain RDV saisie dans la consultation
         rdv:         transferData.rdv || transferData.prochain_rdv || transferData.follow_up_date || '',
       });
-      const targetTab = transferData.statut === 'echographie' ? 'echo' : transferData.statut === 'planification_familiale' ? 'pf' : 'cpn';
+      const targetTab = transferData.statut === 'echographie' ? 'echo' : 'cpn';
       setDefaultTab(targetTab);
       setActiveTab(targetTab);
       setIsModalOpen(true);
@@ -194,6 +180,11 @@ export default function RegistreCpnEchoPfPage() {
     setIsModalOpen(true);
   };
 
+  const handleViewDetails = (entry) => {
+    setSelectedEntry(entry);
+    setIsDetailsOpen(true);
+  };
+
   // Supprimer une entrée
   const handleDeleteClick = (entry) => {
     setDeleteConfirm({ isOpen: true, entry });
@@ -204,12 +195,7 @@ export default function RegistreCpnEchoPfPage() {
     if (!entry) return;
 
     try {
-      let response;
-      if (activeTab === 'pf') {
-        response = await registrePfService.deleteRegistrePf(entry.id);
-      } else {
-        response = await apiService.deleteRegistreCpnEcho(entry.id);
-      }
+      let response = await apiService.deleteRegistreCpnEcho(entry.id);
 
       if (response.success) {
         loadData();
@@ -250,30 +236,10 @@ export default function RegistreCpnEchoPfPage() {
       switch (tab) {
         case 'cpn': return 'bg-teal-600 text-white';
         case 'echo': return 'bg-purple-600 text-white';
-        case 'pf': return 'bg-pink-600 text-white';
         default: return 'bg-gray-600 text-white';
       }
     }
     return 'bg-white text-gray-600 border border-gray-300 hover:bg-gray-50';
-  };
-
-  // Obtenir le statut RDV pour PF
-  const getRdvStatusBadge = (status) => {
-    const statusConfig = {
-      'en_retard': { bg: 'bg-red-100', text: 'text-red-800', label: 'En retard' },
-      'aujourdhui': { bg: 'bg-orange-100', text: 'text-orange-800', label: "Aujourd'hui" },
-      'bientot': { bg: 'bg-yellow-100', text: 'text-yellow-800', label: 'Bientôt' },
-      'a_venir': { bg: 'bg-blue-100', text: 'text-blue-800', label: 'À venir' },
-      'non_planifie': { bg: 'bg-gray-100', text: 'text-gray-800', label: 'Non planifié' }
-    };
-    
-    const config = statusConfig[status] || { bg: 'bg-gray-100', text: 'text-gray-800', label: status };
-    
-    return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.bg} ${config.text}`}>
-        {config.label}
-      </span>
-    );
   };
 
   const resetFilters = () => {
@@ -288,9 +254,9 @@ export default function RegistreCpnEchoPfPage() {
       {/* En-tête */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Registre CPN / Echo / PF</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Registre CPN / Echo</h1>
           <p className="text-gray-600 mt-1">
-            Gestion des registres de consultations prénatales, échographies et planification familiale
+            Gestion des registres de consultations prénatales et échographies
           </p>
         </div>
         <div className="flex gap-2">
@@ -305,27 +271,6 @@ export default function RegistreCpnEchoPfPage() {
         </div>
       </div>
 
-      {/* Onglets */}
-      <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
-        <button
-          onClick={() => handleTabChange('cpn')}
-          className={`flex-1 py-2 px-4 rounded-md font-medium transition-colors ${getTabColor('cpn')}`}
-        >
-          CPN
-        </button>
-        <button
-          onClick={() => handleTabChange('echo')}
-          className={`flex-1 py-2 px-4 rounded-md font-medium transition-colors ${getTabColor('echo')}`}
-        >
-          Echo
-        </button>
-        <button
-          onClick={() => handleTabChange('pf')}
-          className={`flex-1 py-2 px-4 rounded-md font-medium transition-colors ${getTabColor('pf')}`}
-        >
-          PF
-        </button>
-      </div>
 
       {/* Cartes statistiques */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -438,9 +383,7 @@ export default function RegistreCpnEchoPfPage() {
           ) : data.length === 0 ? (
             <div className="text-center py-8">
               <div className="text-gray-400 mx-auto mb-4">
-                {activeTab === 'cpn' && <Heart className="h-12 w-12" />}
-                {activeTab === 'echo' && <Activity className="h-12 w-12" />}
-                {activeTab === 'pf' && <Users className="h-12 w-12" />}
+                <Heart className="h-12 w-12" />
               </div>
               <p className="text-gray-600">Aucun enregistrement trouvé</p>
             </div>
@@ -449,158 +392,65 @@ export default function RegistreCpnEchoPfPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {activeTab === 'cpn' && (
-                      <>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Nom</TableHead>
-                        <TableHead>Prénom</TableHead>
-                        <TableHead>Âge</TableHead>
-                        <TableHead>Tél</TableHead>
-                        <TableHead>RDV CPN</TableHead>
-                        <TableHead>DDR</TableHead>
-                        <TableHead>DPA</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </>
-                    )}
-                    {activeTab === 'echo' && (
-                      <>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Nom</TableHead>
-                        <TableHead>Prénom</TableHead>
-                        <TableHead>Âge</TableHead>
-                        <TableHead>Tél</TableHead>
-                        <TableHead>RDV Echo</TableHead>
-                        <TableHead>DPA Echo</TableHead>
-                        <TableHead>G P A</TableHead>
-                        <TableHead>SA</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </>
-                    )}
-                    {activeTab === 'pf' && (
-                      <>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Nom & Prénom</TableHead>
-                        <TableHead>Âge</TableHead>
-                        <TableHead>ADD / Tel / Prof</TableHead>
-                        <TableHead>Produit / DDR</TableHead>
-                        <TableHead>DDR %</TableHead>
-                        <TableHead>RDV</TableHead>
-                        <TableHead>Statut</TableHead>
-                        <TableHead>Équipe de garde</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </>
-                    )}
+                          <TableHead>Date</TableHead>
+                    <TableHead>Nom</TableHead>
+                    <TableHead>Prénom</TableHead>
+                    <TableHead>Âge</TableHead>
+                    <TableHead>Tél</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>RDV</TableHead>
+                    <TableHead>DPA</TableHead>
+                    <TableHead>G P A</TableHead>
+                    <TableHead>SA</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.map((item) => (
                     <TableRow key={item.id}>
-                      {activeTab === 'cpn' && (
                         <>
                           <TableCell>{formatDateCell(item.date_registre)}</TableCell>
                           <TableCell className="font-medium">{item.nom}</TableCell>
                           <TableCell>{item.prenom}</TableCell>
                           <TableCell>{item.age || '-'}</TableCell>
                           <TableCell>{item.telephone || '-'}</TableCell>
-                          <TableCell>{formatDateCell(item.rdv_cpn)}</TableCell>
-                          <TableCell>{formatDateCell(item.ddr)}</TableCell>
-                          <TableCell>{formatDateCell(item.dpa)}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleEditEntry(item)}
-                                className="flex items-center gap-1"
-                              >
-                                <Edit className="h-3 w-3" />
-                                Modifier
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleDeleteClick(item)}
-                                className="flex items-center gap-1 text-red-600 hover:text-red-700"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                                Supprimer
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </>
-                      )}
-                      {activeTab === 'echo' && (
-                        <>
-                          <TableCell>{formatDateCell(item.date_registre)}</TableCell>
-                          <TableCell className="font-medium">{item.nom}</TableCell>
-                          <TableCell>{item.prenom}</TableCell>
-                          <TableCell>{item.age || '-'}</TableCell>
-                          <TableCell>{item.telephone || '-'}</TableCell>
-                          <TableCell>{formatDateCell(item.rdv_echo)}</TableCell>
-                          <TableCell>{formatDateCell(item.dpa_echo)}</TableCell>
-                          <TableCell>
-                            {item.gestite || '-'} {item.parite || '-'} {item.avortement || '-'}
-                          </TableCell>
+                          <TableCell>{item.type || 'Non spécifié'}</TableCell>
+                          <TableCell>{item.type === 'Échographie' ? formatDateCell(item.rdv_echo) : formatDateCell(item.rdv_cpn)}</TableCell>
+                          <TableCell>{item.type === 'Échographie' ? formatDateCell(item.dpa_echo) : formatDateCell(item.dpa)}</TableCell>
+                          <TableCell>{item.gestite || '-'} / {item.parite || '-'} / {item.avortement || '-'}</TableCell>
                           <TableCell>{item.sa || '-'}</TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
                               <Button
-                                variant="outline"
+                                variant="ghost"
                                 size="sm"
-                                onClick={() => handleEditEntry(item)}
-                                className="flex items-center gap-1"
+                                onClick={() => handleViewDetails(item)}
+                                title="Voir les détails"
+                                className="text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                               >
-                                <Edit className="h-3 w-3" />
-                                Modifier
+                                <Eye className="h-4 w-4" />
                               </Button>
                               <Button
-                                variant="outline"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEditEntry(item)}
+                                title="Modifier"
+                                className="text-teal-600 hover:text-teal-700 hover:bg-teal-50"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
                                 size="sm"
                                 onClick={() => handleDeleteClick(item)}
-                                className="flex items-center gap-1 text-red-600 hover:text-red-700"
+                                title="Supprimer"
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
                               >
-                                <Trash2 className="h-3 w-3" />
-                                Supprimer
+                                <Trash2 className="h-4 w-4" />
                               </Button>
                             </div>
                           </TableCell>
                         </>
-                      )}
-                      {activeTab === 'pf' && (
-                        <>
-                          <TableCell>{formatDateCell(item.date_registre)}</TableCell>
-                          <TableCell className="font-medium">{item.nom_et_prenom}</TableCell>
-                          <TableCell>{item.age || '-'}</TableCell>
-                          <TableCell>{item.add_tel_prof || '-'}</TableCell>
-                          <TableCell>{item.produit_ddr || '-'}</TableCell>
-                          <TableCell>{item.ddr_pourcent || '-'}</TableCell>
-                          <TableCell>{formatDateCell(item.rdv)}</TableCell>
-                          <TableCell>{getRdvStatusBadge(item.rdv_status)}</TableCell>
-                          <TableCell>{item.agent_sante || '-'}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleEditEntry(item)}
-                                className="flex items-center gap-1"
-                              >
-                                <Edit className="h-3 w-3" />
-                                Modifier
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleDeleteClick(item)}
-                                className="flex items-center gap-1 text-red-600 hover:text-red-700"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                                Supprimer
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </>
-                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -642,28 +492,22 @@ export default function RegistreCpnEchoPfPage() {
         </div>
       )}
 
-      {/* Modals — une seule à la fois selon l'onglet actif */}
-      {activeTab !== 'pf' && (
-        <RegistreCpnEchoModal
-          isOpen={isModalOpen}
-          onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
-          onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); loadData(); }}
-          editingEntry={editingEntry}
-          defaultValues={defaultValues}
-          defaultTab={defaultTab}
-          mode={defaultTab}
-        />
-      )}
-      {activeTab === 'pf' && (
-        <RegistrePfModal
-          isOpen={isModalOpen}
-          onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
-          onSuccess={handleModalSuccess}
-          editingRegistre={editingEntry}
-          defaultValues={defaultValues}
-          currentPersonnel={personnel}
-        />
-      )}
+      {/* Modals */}
+      <RegistreCpnEchoModal
+        isOpen={isModalOpen}
+        onClose={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); }}
+        onSuccess={() => { setIsModalOpen(false); setEditingEntry(null); setDefaultValues(null); loadData(); }}
+        editingEntry={editingEntry}
+        defaultValues={defaultValues}
+        defaultTab={defaultTab}
+        mode={activeTab}
+      />
+
+      <RegistreCpnEchoDetailsModal
+        isOpen={isDetailsOpen}
+        onClose={() => { setIsDetailsOpen(false); setSelectedEntry(null); }}
+        registre={selectedEntry}
+      />
 
       {/* Modal de confirmation de suppression */}
       <ConfirmModal

@@ -4,6 +4,7 @@ import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import { Textarea } from './ui/Textarea.jsx';
 import { Label } from './ui/Label.jsx';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/Select.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
@@ -13,13 +14,13 @@ const today = () => new Date().toISOString().split('T')[0];
 
 const initialCpn = {
   date_registre: today(), nom: '', prenom: '', age: '', telephone: '',
-  adresse: '', profession: '', rdv_cpn: '', ddr: '', dpa: '',
+  adresse: '', profession: '', type: 'CPN', rdv_cpn: '', ddr: '', dpa: '',
   gestite: '', parite: '', avortement: '', sa: '', observations: '',
 };
 
 const initialEcho = {
   date_registre: today(), nom: '', prenom: '', age: '', telephone: '',
-  adresse: '', profession: '', rdv_echo: '', ddr: '', dpa_echo: '',
+  adresse: '', profession: '', type: 'Échographie', rdv_echo: '', ddr: '', dpa_echo: '',
   gestite: '', parite: '', avortement: '', sa: '', presentation: '',
   biometrie: '', placenta: '', liquide_amniotique: '', compte_rendu: '', observations: '',
 };
@@ -72,6 +73,7 @@ export default function RegistreCpnEchoModal({
       telephone:  entry?.telephone  || defaults.telephone,
       adresse:    entry?.adresse    || defaults.adresse,
       profession: entry?.profession || defaults.profession,
+      type:       entry?.type       || defaults.type || (tab === 'echo' ? 'Échographie' : 'CPN'),
       gestite:    entry?.gestite    || defaults.gestite,
       parite:     entry?.parite     || defaults.parite,
       avortement: entry?.avortement || defaults.avortement,
@@ -163,6 +165,7 @@ export default function RegistreCpnEchoModal({
         telephone:  formData.telephone  || null,
         adresse:    formData.adresse    || null,
         profession: formData.profession || null,
+        type:       formData.type || (activeTab === 'echo' ? 'Échographie' : 'CPN'),
         gestite:    formData.gestite    || null,
         parite:     formData.parite     || null,
         avortement: formData.avortement || null,
@@ -280,6 +283,20 @@ export default function RegistreCpnEchoModal({
                   value={formData.profession}
                   onChange={e => handleChange('profession', e.target.value)}
                   disabled={loading} />
+              </div>
+
+              <div>
+                <Label htmlFor="type">Type*</Label>
+                <Select value={formData.type} onValueChange={value => handleChange('type', value)}>
+                  <SelectTrigger id="type" className="mt-1">
+                    <SelectValue placeholder="Sélectionner le type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="CPN">CPN</SelectItem>
+                    <SelectItem value="Échographie">Échographie</SelectItem>
+                  </SelectContent>
+                </Select>
+                {errors.type && <p className="text-red-500 text-xs mt-1">{errors.type}</p>}
               </div>
 
               {/* Nom */}

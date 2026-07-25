@@ -379,6 +379,15 @@ export default function AnalysesRegistrePage() {
                             <Edit className="h-3 w-3" />
                             Modifier
                           </Button>
+                          <ExportButton
+                            data={[{ Date: item.date_analyse || '', Nom: item.nom, Prénom: item.prenom, Âge: item.age || '', Adresse: item.adresse || '', Téléphone: item.telephone || '', Statut: item.statut_paiement || '' }]}
+                            fileName={`analyse-${item.id}`}
+                            title={`Analyse ${item.id}`}
+                            label="Exporter"
+                            variant="outline"
+                            size="sm"
+                            showDropdown={false}
+                          />
                           <Button
                             variant="outline"
                             size="sm"

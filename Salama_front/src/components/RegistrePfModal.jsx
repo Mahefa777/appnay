@@ -237,7 +237,7 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
       const dataToSubmit = {
         date_registre: toNullIfEmpty(formData.date_registre) ?? new Date().toISOString().split('T')[0],
         nom_et_prenom: formData.nom_et_prenom || '',
-        age:           toNullIfEmpty(formData.age),
+        age:           toNullIfEmpty(formData.age) !== null ? String(formData.age) : null,
         add_tel_prof:  toNullIfEmpty(formData.add_tel_prof),
         agent_sante:   toNullIfEmpty(formData.agent_sante),
         produit_ddr:   toNullIfEmpty(formData.produit_ddr),
@@ -246,6 +246,7 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
         // etablissement_id est géré côté serveur (header ou auth)
       };
 
+      console.log('Payload envoyé pour Registre PF:', dataToSubmit);
       let response;
       if (editingRegistre) {
         response = await registrePfService.updateRegistrePf(editingRegistre.id, dataToSubmit);
