@@ -133,7 +133,7 @@ const navigation = [
   //   icon: DollarSign,
   //   permission: 'admin',
   // },
-  // {
+  // {²
   //   name: 'Assurances',
   //   href: '/assurances',
   //   icon: Shield,

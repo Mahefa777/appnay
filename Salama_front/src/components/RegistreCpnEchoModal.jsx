@@ -104,17 +104,22 @@ export default function RegistreCpnEchoModal({
     setErrors({});
 
     if (editingEntry) {
-      setFormData(buildFormData(activeTab, editingEntry));
+      const entryTab = editingEntry.type === 'Échographie' ? 'echo' : 'cpn';
+      if (activeTab !== entryTab) {
+        setActiveTab(entryTab);
+      }
+      setFormData(buildFormData(entryTab, editingEntry));
     } else if (defaultValues) {
       setFormData({
-        ...initialCpn,
+        ...(activeTab === 'echo' ? initialEcho : initialCpn),
         date_registre: new Date().toISOString().split('T')[0],
         nom:        defaultValues.nom        || '',
         prenom:     defaultValues.prenom     || '',
-        age:        defaultValues.age        || '',
+        age:        defaultValues.age         || '',
         telephone:  defaultValues.telephone  || '',
         adresse:    defaultValues.adresse    || '',
         profession: defaultValues.profession || '',
+        type:       activeTab === 'echo' ? 'Échographie' : 'CPN',
       });
     } else {
       setFormData(activeTab === 'cpn' ? { ...initialCpn } : { ...initialEcho });
@@ -145,6 +150,7 @@ export default function RegistreCpnEchoModal({
     if (!formData.date_registre) errs.date_registre = 'La date est obligatoire';
     if (!formData.nom.trim())    errs.nom    = 'Le nom est obligatoire';
     if (!formData.prenom.trim()) errs.prenom = 'Le prénom est obligatoire';
+    if (!formData.type)          errs.type   = 'Le type est obligatoire';
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };

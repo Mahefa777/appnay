@@ -395,12 +395,9 @@ export default function RegistreCpnEchoPfPage() {
                           <TableHead>Date</TableHead>
                     <TableHead>Nom</TableHead>
                     <TableHead>Prénom</TableHead>
-                    <TableHead>Âge</TableHead>
-                    <TableHead>Tél</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>RDV</TableHead>
                     <TableHead>DPA</TableHead>
-                    <TableHead>G P A</TableHead>
                     <TableHead>SA</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -412,12 +409,9 @@ export default function RegistreCpnEchoPfPage() {
                           <TableCell>{formatDateCell(item.date_registre)}</TableCell>
                           <TableCell className="font-medium">{item.nom}</TableCell>
                           <TableCell>{item.prenom}</TableCell>
-                          <TableCell>{item.age || '-'}</TableCell>
-                          <TableCell>{item.telephone || '-'}</TableCell>
                           <TableCell>{item.type || 'Non spécifié'}</TableCell>
                           <TableCell>{item.type === 'Échographie' ? formatDateCell(item.rdv_echo) : formatDateCell(item.rdv_cpn)}</TableCell>
                           <TableCell>{item.type === 'Échographie' ? formatDateCell(item.dpa_echo) : formatDateCell(item.dpa)}</TableCell>
-                          <TableCell>{item.gestite || '-'} / {item.parite || '-'} / {item.avortement || '-'}</TableCell>
                           <TableCell>{item.sa || '-'}</TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
