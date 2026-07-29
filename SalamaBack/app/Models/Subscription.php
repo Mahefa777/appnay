@@ -135,7 +135,7 @@ class Subscription extends Model
     public function getCurrentUsage(string $metric): int
     {
         return $this->usageLogs()
-            ->where('metric', $metric)
+            ->where('metric_key', $metric)
             ->where('period_start', '<=', Carbon::now())
             ->where('period_end', '>=', Carbon::now())
             ->sum('value');
@@ -149,10 +149,11 @@ class Subscription extends Model
 
         $usage = $this->usageLogs()
             ->firstOrCreate([
-                'metric' => $metric,
+                'metric_key' => $metric,
                 'period_start' => $periodStart,
                 'period_end' => $periodEnd,
             ], [
+                'metric_name' => $metric,
                 'value' => 0,
             ]);
 
@@ -166,7 +167,7 @@ class Subscription extends Model
         $periodEnd = $today->copy()->endOfMonth();
 
         $usage = $this->usageLogs()
-            ->where('metric', $metric)
+            ->where('metric_key', $metric)
             ->where('period_start', $periodStart)
             ->where('period_end', $periodEnd)
             ->first();

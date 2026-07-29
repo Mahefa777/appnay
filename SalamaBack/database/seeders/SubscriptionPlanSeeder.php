@@ -43,7 +43,6 @@ class SubscriptionPlanSeeder extends Seeder
                 'max_staff' => 10,
                 'max_locations' => 1,
                 'max_storage_mb' => 5000, // 5 GB
-                'max_api_calls_per_month' => 10000,
             ],
             'modules' => [
                 'patients', 'consultations', 'appointments', 'staff',
@@ -115,7 +114,6 @@ class SubscriptionPlanSeeder extends Seeder
                 'max_staff' => 50,
                 'max_locations' => 3,
                 'max_storage_mb' => 50000, // 50 GB
-                'max_api_calls_per_month' => 100000,
             ],
             'modules' => [
                 'patients', 'consultations', 'appointments', 'staff',

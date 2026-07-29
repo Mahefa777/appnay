@@ -394,7 +394,7 @@ Route::prefix('pharmacies')->group(function () {
 Route::prefix('staff')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\StaffController::class, 'index']);
     Route::get('/search', [App\Http\Controllers\Api\StaffController::class, 'search']);
-    Route::post('/', [App\Http\Controllers\Api\StaffController::class, 'store'])->middleware('limits:staff');
+    Route::post('/', [App\Http\Controllers\Api\StaffController::class, 'store']);
     Route::get('/{id}', [App\Http\Controllers\Api\StaffController::class, 'show']);
     Route::put('/{id}', [App\Http\Controllers\Api\StaffController::class, 'update']);
     Route::delete('/{id}', [App\Http\Controllers\Api\StaffController::class, 'destroy']);

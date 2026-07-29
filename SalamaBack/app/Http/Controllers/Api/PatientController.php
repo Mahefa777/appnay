@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Patient;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
@@ -106,6 +107,11 @@ class PatientController extends Controller
             $patient = Patient::create($data);
 
             DB::commit();
+
+            $subscription = \App\Models\Etablissement::find($patient->etablissement_id)?->activeSubscription;
+            if ($subscription) {
+                $subscription->incrementUsage('patients');
+            }
 
             return response()->json([
                 'success' => true,
@@ -240,7 +246,13 @@ class PatientController extends Controller
                 ], 404);
             }
 
+            $etablissementId = $patient->etablissement_id;
             $patient->delete();
+
+            $subscription = \App\Models\Etablissement::find($etablissementId)?->activeSubscription;
+            if ($subscription) {
+                $subscription->decrementUsage('patients');
+            }
 
             return response()->json([
                 'success' => true,

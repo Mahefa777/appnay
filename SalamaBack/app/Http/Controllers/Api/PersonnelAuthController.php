@@ -31,6 +31,21 @@ class PersonnelAuthController extends Controller
                 ], 403);
             }
 
+            $subscription = $etablissement->activeSubscription;
+            if ($subscription) {
+                $staffLimit = $subscription->getLimit('max_staff');
+                if ($staffLimit !== null && $staffLimit > 0) {
+                    $currentStaff = \App\Models\Personnel::where('etablissement_id', $request->etablissement_id)->count();
+                    if ($currentStaff >= $staffLimit) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => "Limite du personnel atteinte ($currentStaff/$staffLimit). Contactez l'administrateur.",
+                            'code' => 'STAFF_LIMIT_EXCEEDED',
+                        ], 403);
+                    }
+                }
+            }
+
             $personnel = Personnel::create([
                 'etablissement_id' => $request->etablissement_id,
                 'nom'              => strtoupper(trim($request->nom)),
@@ -39,6 +54,10 @@ class PersonnelAuthController extends Controller
                 'password'         => bcrypt($request->password),
                 'is_active'        => true,
             ]);
+
+            if ($subscription) {
+                $subscription->incrementUsage('staff');
+            }
 
             return response()->json([
                 'success'   => true,

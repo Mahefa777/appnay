@@ -107,7 +107,6 @@ class AdminSubscriptionController extends Controller
             'limits.max_staff' => 'nullable|integer|min:0',
             'limits.max_locations' => 'nullable|integer|min:0',
             'limits.max_storage_mb' => 'nullable|integer|min:0',
-            'limits.max_api_calls_per_month' => 'nullable|integer|min:0',
         ]);
 
         $plan->update($validated);
@@ -272,12 +271,24 @@ class AdminSubscriptionController extends Controller
     {
         $subscription = Subscription::findOrFail($id);
 
+        // Désactiver les autres abonnements actifs du même établissement
+        Subscription::where('etablissement_id', $subscription->etablissement_id)
+            ->where('id', '!=', $subscription->id)
+            ->whereIn('status', ['trial', 'active'])
+            ->update(['status' => 'cancelled', 'cancelled_at' => Carbon::now()]);
+
         $subscription->renew();
+
+        // Mettre à jour l'établissement pour pointer vers l'abonnement renouvelé
+        $subscription->etablissement->update([
+            'current_subscription_id' => $subscription->id,
+            'subscription_status' => 'active',
+        ]);
 
         return response()->json([
             'success' => true,
             'message' => 'Abonnement renouvelé',
-            'data' => $subscription->fresh(),
+            'data' => $subscription->fresh()->load('etablissement'),
         ]);
     }
 
@@ -353,20 +364,26 @@ class AdminSubscriptionController extends Controller
     {
         $etablissementId = $subscription->etablissement_id;
 
+        $patientsCurrent = \App\Models\Patient::where('etablissement_id', $etablissementId)->count();
+        $patientsLimit = $subscription->getMaxPatients();
+        $staffCurrent = \App\Models\Personnel::where('etablissement_id', $etablissementId)->count();
+        $staffLimit = $subscription->getMaxStaff();
+        $storageLimit = $subscription->getMaxStorageMb();
+
         return [
             'patients_count' => [
-                'current' => \App\Models\Patient::where('etablissement_id', $etablissementId)->count(),
-                'limit' => $subscription->getMaxPatients(),
-                'percentage' => $subscription->getUsagePercentage('patients'),
+                'current' => $patientsCurrent,
+                'limit' => $patientsLimit,
+                'percentage' => $patientsLimit ? min(100, round(($patientsCurrent / $patientsLimit) * 100, 2)) : 0,
             ],
             'staff_count' => [
-                'current' => \App\Models\Personnel::where('etablissement_id', $etablissementId)->count(),
-                'limit' => $subscription->getMaxStaff(),
-                'percentage' => $subscription->getUsagePercentage('staff'),
+                'current' => $staffCurrent,
+                'limit' => $staffLimit,
+                'percentage' => $staffLimit ? min(100, round(($staffCurrent / $staffLimit) * 100, 2)) : 0,
             ],
             'storage_mb' => [
                 'current' => 0,
-                'limit' => $subscription->getMaxStorageMb(),
+                'limit' => $storageLimit,
                 'percentage' => 0,
             ],
         ];

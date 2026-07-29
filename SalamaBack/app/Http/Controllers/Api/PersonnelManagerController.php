@@ -184,6 +184,11 @@ class PersonnelManagerController extends Controller
 
             $personnel->delete();
 
+            $subscription = \App\Models\Etablissement::find($etabId)?->activeSubscription;
+            if ($subscription) {
+                $subscription->decrementUsage('staff');
+            }
+
             return response()->json(['success' => true, 'message' => 'Personnel supprimé avec succès']);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);

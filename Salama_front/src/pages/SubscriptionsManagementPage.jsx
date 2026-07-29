@@ -45,8 +45,9 @@ export default function SubscriptionsManagementPage() {
   });
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
-  const [editLimitsForm, setEditLimitsForm] = useState({});
-  const [savingLimits, setSavingLimits] = useState(false);
+  const [editPlanForm, setEditPlanForm] = useState({});
+  const [savingPlan, setSavingPlan] = useState(false);
+  const [togglingModule, setTogglingModule] = useState(null);
 
   useEffect(() => { loadData(); }, []);
 
@@ -100,35 +101,67 @@ export default function SubscriptionsManagementPage() {
 
   const openEditModal = (plan) => {
     setEditingPlan(plan);
-    setEditLimitsForm({
+    setEditPlanForm({
+      display_name: plan.display_name ?? '',
+      price_monthly: plan.price_monthly ?? 0,
+      price_yearly: plan.price_yearly ?? 0,
       max_patients: plan.limits?.max_patients ?? null,
       max_staff: plan.limits?.max_staff ?? null,
       max_locations: plan.limits?.max_locations ?? null,
       max_storage_mb: plan.limits?.max_storage_mb ?? null,
-      max_api_calls_per_month: plan.limits?.max_api_calls_per_month ?? null,
     });
     setShowEditModal(true);
   };
 
-  const handleLimitChange = (key, value) => {
-    setEditLimitsForm(f => ({ ...f, [key]: value === '' || value === null ? null : Number(value) }));
+  const handlePlanFieldChange = (key, value) => {
+    setEditPlanForm(f => ({ ...f, [key]: value === '' || value === null ? null : Number(value) }));
   };
 
-  const handleSaveLimits = async () => {
+  const handlePlanTextChange = (key, value) => {
+    setEditPlanForm(f => ({ ...f, [key]: value }));
+  };
+
+  const handleSavePlan = async () => {
     if (!editingPlan) return;
-    setSavingLimits(true);
+    setSavingPlan(true);
     try {
-      const res = await apiService.subscriptions.updatePlan(editingPlan.id, { limits: editLimitsForm });
+      const data = {
+        display_name: editPlanForm.display_name,
+        price_monthly: editPlanForm.price_monthly,
+        price_yearly: editPlanForm.price_yearly,
+        limits: {
+          max_patients: editPlanForm.max_patients,
+          max_staff: editPlanForm.max_staff,
+          max_locations: editPlanForm.max_locations,
+          max_storage_mb: editPlanForm.max_storage_mb,
+        },
+      };
+      const res = await apiService.subscriptions.updatePlan(editingPlan.id, data);
       if (res.data.success) {
-        toast.success('Limites mises à jour');
+        toast.success('Plan mis à jour');
         setShowEditModal(false);
         setEditingPlan(null);
         loadData();
       }
     } catch {
-      toast.error('Erreur mise à jour des limites');
+      toast.error('Erreur mise à jour du plan');
     } finally {
-      setSavingLimits(false);
+      setSavingPlan(false);
+    }
+  };
+
+  const handleToggleModule = async (planId, moduleId) => {
+    setTogglingModule(moduleId);
+    try {
+      const res = await apiService.subscriptions.toggleModule(planId, moduleId);
+      if (res.data.success) {
+        toast.success(res.data.message);
+        loadData();
+      }
+    } catch {
+      toast.error('Erreur modification module');
+    } finally {
+      setTogglingModule(null);
     }
   };
 
@@ -346,56 +379,137 @@ export default function SubscriptionsManagementPage() {
         </div>
       </section>
 
-      {/* ── Edit Limits Modal ── */}
+      {/* ── Edit Plan Modal ── */}
       {showEditModal && editingPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowEditModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-150">
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center">
                 <Package className="w-5 h-5 text-indigo-600" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-gray-900">Modifier les limites</h2>
-                <p className="text-sm text-gray-500">Plan : {editingPlan.display_name}</p>
+                <h2 className="text-lg font-bold text-gray-900">Modifier le plan</h2>
+                <p className="text-sm text-gray-500">{editingPlan.display_name}</p>
               </div>
             </div>
 
-            <div className="space-y-5">
-              {[
-                { key: 'max_patients', label: 'Patients max', hint: 'Laisser vide pour illimité' },
-                { key: 'max_staff', label: 'Personnel max', hint: 'Laisser vide pour illimité' },
-                { key: 'max_locations', label: 'Sites max', hint: 'Laisser vide pour illimité' },
-                { key: 'max_storage_mb', label: 'Stockage (Mo) max', hint: 'Laisser vide pour illimité' },
-                { key: 'max_api_calls_per_month', label: 'Appels API / mois', hint: 'Laisser vide pour illimité' },
-              ].map(field => (
-                <div key={field.key}>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">{field.label}</label>
-                  <div className="flex items-center gap-3">
+            <div className="space-y-6">
+              {/* ── Informations ── */}
+              <div>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Informations</p>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Nom d'affichage</label>
+                  <Input
+                    type="text"
+                    value={editPlanForm.display_name ?? ''}
+                    onChange={(e) => handlePlanTextChange('display_name', e.target.value)}
+                    className="w-full h-10"
+                  />
+                </div>
+              </div>
+
+              {/* ── Prix ── */}
+              <div className="pt-4 border-t border-gray-100">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Prix</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Prix mensuel (Ar)</label>
                     <Input
                       type="number"
                       min="0"
-                      placeholder="Illimité"
-                      value={editLimitsForm[field.key] ?? ''}
-                      onChange={(e) => handleLimitChange(field.key, e.target.value)}
-                      className="flex-1 h-10"
+                      value={editPlanForm.price_monthly ?? ''}
+                      onChange={(e) => handlePlanFieldChange('price_monthly', e.target.value)}
+                      className="w-full h-10"
                     />
-                    <label className="flex items-center gap-1.5 text-sm text-gray-500 whitespace-nowrap cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={editLimitsForm[field.key] === null}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            handleLimitChange(field.key, null);
-                          }
-                        }}
-                        className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                      />
-                      Illimité
-                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Prix annuel (Ar)</label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={editPlanForm.price_yearly ?? ''}
+                      onChange={(e) => handlePlanFieldChange('price_yearly', e.target.value)}
+                      className="w-full h-10"
+                    />
                   </div>
                 </div>
-              ))}
+              </div>
+
+              {/* ── Limites ── */}
+              <div className="pt-4 border-t border-gray-100">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Limites</p>
+                <div className="space-y-4">
+                  {[
+                    { key: 'max_patients', label: 'Patients max' },
+                    { key: 'max_staff', label: 'Personnel max' },
+                    { key: 'max_locations', label: 'Sites max' },
+                    { key: 'max_storage_mb', label: 'Stockage (Mo) max' },
+                  ].map(field => (
+                    <div key={field.key}>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">{field.label}</label>
+                      <div className="flex items-center gap-3">
+                        <Input
+                          type="number"
+                          min="0"
+                          placeholder="Illimité"
+                          value={editPlanForm[field.key] ?? ''}
+                          onChange={(e) => handlePlanFieldChange(field.key, e.target.value)}
+                          className="flex-1 h-10"
+                        />
+                        <label className="flex items-center gap-1.5 text-sm text-gray-500 whitespace-nowrap cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editPlanForm[field.key] === null}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                handlePlanFieldChange(field.key, null);
+                              }
+                            }}
+                            className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                          />
+                          Illimité
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* ── Modules ── */}
+              <div className="pt-4 border-t border-gray-100">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Modules</p>
+                <div className="space-y-2">
+                  {(editingPlan.module_accesses || []).map(mod => {
+                    const isToggling = togglingModule === mod.id;
+                    return (
+                      <div key={mod.id} className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-gray-50 transition-colors">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">{mod.module_name}</p>
+                          <p className="text-xs text-gray-400">{mod.module_key}</p>
+                        </div>
+                        <button
+                          onClick={() => handleToggleModule(editingPlan.id, mod.id)}
+                          disabled={isToggling}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${
+                            mod.is_enabled ? 'bg-indigo-600' : 'bg-gray-300'
+                          }`}
+                        >
+                          {isToggling ? (
+                            <div className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto" />
+                          ) : (
+                            <span
+                              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition-transform ${
+                                mod.is_enabled ? 'translate-x-[22px]' : 'translate-x-[2px]'
+                              }`}
+                            />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
               <div className="flex justify-end gap-3 pt-2">
                 <Button
@@ -406,11 +520,11 @@ export default function SubscriptionsManagementPage() {
                   Annuler
                 </Button>
                 <Button
-                  onClick={handleSaveLimits}
-                  disabled={savingLimits}
+                  onClick={handleSavePlan}
+                  disabled={savingPlan}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white h-11 px-6 shadow-sm"
                 >
-                  {savingLimits ? (
+                  {savingPlan ? (
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
                   ) : (
                     <CheckCircle2 className="w-4 h-4 mr-2" />

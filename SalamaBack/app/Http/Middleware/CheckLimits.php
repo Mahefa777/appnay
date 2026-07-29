@@ -29,7 +29,11 @@ class CheckLimits
         }
 
         $subscription = $etablissement->activeSubscription;
-        $limit = $subscription->getLimit($limitType);
+        $limitKey = match ($limitType) {
+            'storage' => 'max_storage_mb',
+            default => 'max_' . $limitType,
+        };
+        $limit = $subscription->getLimit($limitKey);
 
         if ($limit === null || $limit <= 0) {
             return $next($request);
@@ -68,7 +72,6 @@ class CheckLimits
             'patients' => \App\Models\Patient::where('etablissement_id', $subscription->etablissement_id)->count(),
             'staff' => \App\Models\Personnel::where('etablissement_id', $subscription->etablissement_id)->count(),
             'storage' => \App\Models\SubscriptionUsage::getCurrentUsage($subscription, 'storage_mb'),
-            'api_calls' => \App\Models\SubscriptionUsage::getCurrentUsage($subscription, 'api_calls'),
             default => 0,
         };
     }
@@ -79,7 +82,6 @@ class CheckLimits
             'patients' => 'patients',
             'staff' => 'membres du personnel',
             'storage' => 'espace de stockage',
-            'api_calls' => 'appels API',
             default => $limitType,
         };
     }
