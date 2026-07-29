@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -10,7 +11,18 @@ class CheckLimits
 {
     public function handle(Request $request, Closure $next, string $limitType)
     {
-        $etablissement = Auth::guard('etablissement')->user();
+        $user = Auth::user();
+
+        if (!$user) {
+            return $next($request);
+        }
+
+        // Les superadmins contournent les limites
+        if ($user instanceof User) {
+            return $next($request);
+        }
+
+        $etablissement = $user->etablissement ?? null;
 
         if (!$etablissement || !$etablissement->activeSubscription) {
             return $next($request);

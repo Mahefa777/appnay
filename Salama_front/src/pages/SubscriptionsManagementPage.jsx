@@ -1,10 +1,31 @@
 import { useState, useEffect } from 'react';
-import { apiService as api } from '../services/api.js';
+import api, { apiService } from '../services/api.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { toast } from 'sonner';
-import { CreditCard, Users, Package, CheckCircle2, XCircle, AlertTriangle, Search, ChevronLeft, ChevronRight, Crown } from 'lucide-react';
+import { CreditCard, Users, Package, CheckCircle2, XCircle, AlertTriangle, Search, ChevronLeft, ChevronRight, Crown, Building2, CalendarDays, RotateCcw, Ban, Plus, Sparkles } from 'lucide-react';
+
+const STATUS_STYLES = {
+  active:    { bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500', label: 'Actif' },
+  trial:     { bg: 'bg-blue-50',    text: 'text-blue-700',    dot: 'bg-blue-500',    label: 'Essai' },
+  expired:   { bg: 'bg-red-50',     text: 'text-red-700',     dot: 'bg-red-500',     label: 'Expiré' },
+  cancelled: { bg: 'bg-gray-100',   text: 'text-gray-600',    dot: 'bg-gray-400',    label: 'Annulé' },
+  past_due:  { bg: 'bg-amber-50',   text: 'text-amber-700',   dot: 'bg-amber-500',   label: 'En retard' },
+};
+
+const StatCard = ({ icon: Icon, label, value, color }) => (
+  <div className="bg-white rounded-xl border border-gray-200 p-5 transition-shadow hover:shadow-md">
+    <div className="flex items-center gap-4">
+      <div className={`w-12 h-12 rounded-xl ${color.bg} flex items-center justify-center shrink-0`}>
+        <Icon className={`w-6 h-6 ${color.text}`} />
+      </div>
+      <div>
+        <p className="text-2xl font-bold text-gray-900">{value}</p>
+        <p className="text-sm text-gray-500">{label}</p>
+      </div>
+    </div>
+  </div>
+);
 
 export default function SubscriptionsManagementPage() {
   const [subscriptions, setSubscriptions] = useState([]);
@@ -22,6 +43,10 @@ export default function SubscriptionsManagementPage() {
     subscription_plan_id: '',
     billing_cycle: 'monthly',
   });
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(null);
+  const [editLimitsForm, setEditLimitsForm] = useState({});
+  const [savingLimits, setSavingLimits] = useState(false);
 
   useEffect(() => { loadData(); }, []);
 
@@ -29,9 +54,9 @@ export default function SubscriptionsManagementPage() {
     setLoading(true);
     try {
       const [subsRes, plansRes, statsRes, etabRes] = await Promise.all([
-        api.subscriptions.getAll({ page, search, per_page: 20 }),
-        api.subscriptions.getPlans(),
-        api.subscriptions.getStats(),
+        apiService.subscriptions.getAll({ page, search, per_page: 20 }),
+        apiService.subscriptions.getPlans(),
+        apiService.subscriptions.getStats(),
         api.get('/admin/etablissements?per_page=100'),
       ]);
       setSubscriptions(subsRes.data.data?.data || subsRes.data.data || []);
@@ -50,7 +75,7 @@ export default function SubscriptionsManagementPage() {
     setPage(1);
     setLoading(true);
     try {
-      const res = await api.subscriptions.getAll({ search, page: 1, per_page: 20 });
+      const res = await apiService.subscriptions.getAll({ search, page: 1, per_page: 20 });
       setSubscriptions(res.data.data?.data || res.data.data || []);
       setPagination(res.data.data?.pagination || null);
     } catch { toast.error('Erreur recherche'); }
@@ -63,7 +88,7 @@ export default function SubscriptionsManagementPage() {
       return;
     }
     try {
-      const res = await api.subscriptions.assign(assignForm);
+      const res = await apiService.subscriptions.assign(assignForm);
       if (res.data.success) {
         toast.success(res.data.message);
         setShowAssignModal(false);
@@ -73,10 +98,44 @@ export default function SubscriptionsManagementPage() {
     } catch { toast.error('Erreur assignation plan'); }
   };
 
+  const openEditModal = (plan) => {
+    setEditingPlan(plan);
+    setEditLimitsForm({
+      max_patients: plan.limits?.max_patients ?? null,
+      max_staff: plan.limits?.max_staff ?? null,
+      max_locations: plan.limits?.max_locations ?? null,
+      max_storage_mb: plan.limits?.max_storage_mb ?? null,
+      max_api_calls_per_month: plan.limits?.max_api_calls_per_month ?? null,
+    });
+    setShowEditModal(true);
+  };
+
+  const handleLimitChange = (key, value) => {
+    setEditLimitsForm(f => ({ ...f, [key]: value === '' || value === null ? null : Number(value) }));
+  };
+
+  const handleSaveLimits = async () => {
+    if (!editingPlan) return;
+    setSavingLimits(true);
+    try {
+      const res = await apiService.subscriptions.updatePlan(editingPlan.id, { limits: editLimitsForm });
+      if (res.data.success) {
+        toast.success('Limites mises à jour');
+        setShowEditModal(false);
+        setEditingPlan(null);
+        loadData();
+      }
+    } catch {
+      toast.error('Erreur mise à jour des limites');
+    } finally {
+      setSavingLimits(false);
+    }
+  };
+
   const handleCancel = async (id) => {
     if (!confirm('Annuler cet abonnement ?')) return;
     try {
-      await api.subscriptions.cancel(id);
+      await apiService.subscriptions.cancel(id);
       toast.success('Abonnement annulé');
       loadData();
     } catch { toast.error('Erreur'); }
@@ -84,208 +143,199 @@ export default function SubscriptionsManagementPage() {
 
   const handleRenew = async (id) => {
     try {
-      await api.subscriptions.renew(id);
+      await apiService.subscriptions.renew(id);
       toast.success('Abonnement renouvelé');
       loadData();
     } catch { toast.error('Erreur'); }
   };
 
-  const getStatusBadge = (status) => {
-    const styles = {
-      active: 'bg-green-100 text-green-800 border-green-200',
-      trial: 'bg-blue-100 text-blue-800 border-blue-200',
-      cancelled: 'bg-gray-100 text-gray-800 border-gray-200',
-      expired: 'bg-red-100 text-red-800 border-red-200',
-      past_due: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-    };
-    const labels = {
-      active: 'Actif', trial: 'Essai', cancelled: 'Annulé', expired: 'Expiré', past_due: 'En retard',
-    };
+  const StatusBadge = ({ status }) => {
+    const s = STATUS_STYLES[status] || STATUS_STYLES.cancelled;
     return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${styles[status] || 'bg-gray-100 text-gray-800'}`}>
-        {status === 'active' && <CheckCircle2 className="w-3 h-3 mr-1" />}
-        {status === 'trial' && <AlertTriangle className="w-3 h-3 mr-1" />}
-        {status === 'expired' && <XCircle className="w-3 h-3 mr-1" />}
-        {labels[status] || status}
+      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
+        <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+        {s.label}
       </span>
     );
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* ── Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Gestion des abonnements</h1>
+          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Abonnements</h1>
           <p className="text-sm text-gray-500 mt-1">Gérez les plans et abonnements des établissements</p>
         </div>
-        <Button onClick={() => setShowAssignModal(true)} className="bg-teal-600 hover:bg-teal-700 text-white">
+        <Button onClick={() => setShowAssignModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm h-10 px-5">
           <Crown className="w-4 h-4 mr-2" /> Assigner un plan
         </Button>
       </div>
 
-      {/* Stats Cards */}
+      {/* ── Stats ── */}
       {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-100"><CreditCard className="w-5 h-5 text-blue-600" /></div>
-              <div>
-                <p className="text-2xl font-bold">{stats.active_subscriptions || 0}</p>
-                <p className="text-xs text-gray-500">Abonnements actifs</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-100"><Users className="w-5 h-5 text-green-600" /></div>
-              <div>
-                <p className="text-2xl font-bold">{stats.trial_subscriptions || 0}</p>
-                <p className="text-xs text-gray-500">En période d'essai</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-red-100"><XCircle className="w-5 h-5 text-red-600" /></div>
-              <div>
-                <p className="text-2xl font-bold">{stats.expired_subscriptions || 0}</p>
-                <p className="text-xs text-gray-500">Expirés</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-teal-100"><Package className="w-5 h-5 text-teal-600" /></div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total_plans || 0}</p>
-                <p className="text-xs text-gray-500">Plans disponibles</p>
-              </div>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard icon={CreditCard} label="Abonnements actifs" value={stats.active_subscriptions || 0} color={{ bg: 'bg-indigo-50', text: 'text-indigo-600' }} />
+          <StatCard icon={Users} label="En période d'essai" value={stats.trial_subscriptions || 0} color={{ bg: 'bg-blue-50', text: 'text-blue-600' }} />
+          <StatCard icon={XCircle} label="Expirés" value={stats.expired_subscriptions || 0} color={{ bg: 'bg-red-50', text: 'text-red-600' }} />
+          <StatCard icon={Package} label="Plans disponibles" value={stats.total_plans || 0} color={{ bg: 'bg-emerald-50', text: 'text-emerald-600' }} />
         </div>
       )}
 
-      {/* Plans overview */}
+      {/* ── Plans ── */}
       {plans.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {plans.map(plan => (
-            <Card key={plan.id} className={`border-2 ${plan.is_popular ? 'border-teal-400' : 'border-gray-200'}`}>
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-lg">{plan.display_name}</CardTitle>
-                  {plan.is_popular && <span className="text-xs bg-teal-100 text-teal-700 px-2 py-1 rounded-full font-medium">Populaire</span>}
-                </div>
-                <p className="text-sm text-gray-500">{plan.description}</p>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-baseline gap-1 mb-3">
-                  <span className="text-2xl font-bold">{plan.price_monthly?.toLocaleString()} Ar</span>
-                  <span className="text-sm text-gray-500">/mois</span>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-gray-600 mb-1">Modules inclus ({plan.enabled_modules?.length || 0}) :</p>
-                  <div className="flex flex-wrap gap-1">
-                    {(plan.enabled_modules || []).map(mod => (
-                      <span key={mod.module_key} className="text-xs bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full">
-                        {mod.module_name}
+        <section>
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Plans d'abonnement</h2>
+          <div className="grid md:grid-cols-2 gap-5">
+            {plans.map(plan => {
+              const isPopular = plan.is_popular;
+              return (
+                <div
+                  key={plan.id}
+                  className={`relative bg-white rounded-xl border-2 p-6 transition-shadow hover:shadow-lg ${
+                    isPopular ? 'border-indigo-400' : 'border-gray-200'
+                  }`}
+                >
+                  {isPopular && (
+                    <div className="absolute -top-3 right-6">
+                      <span className="inline-flex items-center gap-1 bg-indigo-600 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
+                        <Sparkles className="w-3 h-3" /> Populaire
                       </span>
-                    ))}
+                    </div>
+                  )}
+                  <div className="flex items-start justify-between mb-4">
+                    <div>
+                      <h3 className="text-xl font-bold text-gray-900">{plan.display_name}</h3>
+                      <p className="text-sm text-gray-500 mt-0.5">{plan.description}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-3xl font-bold text-gray-900">{plan.price_monthly?.toLocaleString()} <span className="text-sm font-normal text-gray-500">Ar</span></p>
+                      <p className="text-xs text-gray-400">/mois</p>
+                    </div>
                   </div>
-                  <p className="text-xs font-medium text-gray-600 mt-2 mb-1">Limites :</p>
-                  <div className="grid grid-cols-2 gap-1 text-xs text-gray-500">
-                    <span>Patients: {plan.limits?.max_patients || '∞'}</span>
-                    <span>Personnel: {plan.limits?.max_staff || '∞'}</span>
-                    <span>Sites: {plan.limits?.max_locations || 1}</span>
-                    <span>Stockage: {plan.limits?.max_storage_mb ? `${plan.limits.max_storage_mb} Mo` : '∞'}</span>
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Modules</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(plan.enabled_modules || []).map(mod => (
+                          <span key={mod.module_key} className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-md">
+                            <CheckCircle2 className="w-3 h-3" /> {mod.module_name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-gray-100">
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Limites</p>
+                        <button
+                          onClick={() => openEditModal(plan)}
+                          className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+                        >
+                          Modifier
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-gray-600">
+                        <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-gray-400" /> Patients : {plan.limits?.max_patients || 'Illimité'}</span>
+                        <span className="flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5 text-gray-400" /> Personnel : {plan.limits?.max_staff || 'Illimité'}</span>
+                        <span className="flex items-center gap-1.5"><Package className="w-3.5 h-3.5 text-gray-400" /> Sites : {plan.limits?.max_locations || 1}</span>
+                        <span className="flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5 text-gray-400" /> Stockage : {plan.limits?.max_storage_mb ? `${plan.limits.max_storage_mb} Mo` : 'Illimité'}</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
-      {/* Subscriptions Table */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Abonnements des établissements</CardTitle>
+      {/* ── Table ── */}
+      <section>
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+          <div className="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-gray-900">Abonnements des établissements</h2>
             <div className="flex gap-2">
-              <Input
-                placeholder="Rechercher..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
-                className="w-64"
-              />
-              <Button onClick={handleSearch} size="icon" className="bg-gray-100 hover:bg-gray-200">
-                <Search className="w-4 h-4" />
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="Rechercher..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                  className="w-56 pl-9 h-9 text-sm"
+                />
+              </div>
+              <Button onClick={handleSearch} size="sm" variant="outline" className="h-9">
+                Rechercher
               </Button>
             </div>
           </div>
-        </CardHeader>
-        <CardContent>
+
           {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+            <div className="flex justify-center py-16">
+              <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
             </div>
           ) : subscriptions.length === 0 ? (
-            <p className="text-center text-gray-500 py-8">Aucun abonnement trouvé</p>
+            <div className="text-center py-16">
+              <Package className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+              <p className="text-gray-500 font-medium">Aucun abonnement trouvé</p>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-4 font-medium text-gray-600">Établissement</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-600">Plan</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-600">Statut</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-600">Cycle</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-600">Début</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-600">Fin</th>
-                    <th className="text-right py-3 px-4 font-medium text-gray-600">Actions</th>
+                  <tr className="bg-gray-50 border-b border-gray-200">
+                    {['Établissement', 'Plan', 'Statut', 'Cycle', 'Début', 'Fin', ''].map(h => (
+                      <th key={h} className="text-left py-3.5 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
+                    ))}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-gray-100">
                   {subscriptions.map(sub => (
-                    <tr key={sub.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4">
-                        <p className="font-medium">{sub.etablissement?.nom}</p>
-                        <p className="text-xs text-gray-400">{sub.etablissement?.email}</p>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="font-medium">{sub.plan?.display_name || '-'}</span>
-                      </td>
-                      <td className="py-3 px-4">{getStatusBadge(sub.status)}</td>
-                      <td className="py-3 px-4 text-gray-600 capitalize">{sub.billing_cycle}</td>
-                      <td className="py-3 px-4 text-gray-600">{sub.starts_at ? new Date(sub.starts_at).toLocaleDateString() : '-'}</td>
-                      <td className="py-3 px-4 text-gray-600">{sub.ends_at ? new Date(sub.ends_at).toLocaleDateString() : '-'}</td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex justify-end gap-1">
-                          {sub.status !== 'cancelled' && sub.status !== 'expired' ? (
-                            <Button onClick={() => handleCancel(sub.id)} variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50">
-                              Annuler
-                            </Button>
-                          ) : (
-                            <Button onClick={() => handleRenew(sub.id)} size="sm" className="bg-teal-600 hover:bg-teal-700 text-white">
-                              Renouveler
-                            </Button>
-                          )}
+                    <tr key={sub.id} className="group hover:bg-gray-50 transition-colors">
+                      <td className="py-4 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-lg bg-indigo-50 flex items-center justify-center">
+                            <Building2 className="w-4 h-4 text-indigo-600" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-900">{sub.etablissement?.nom || '–'}</p>
+                            <p className="text-xs text-gray-400">{sub.etablissement?.email || ''}</p>
+                          </div>
                         </div>
+                      </td>
+                      <td className="py-4 px-4">
+                        <span className="font-semibold text-gray-900">{sub.plan?.display_name || '–'}</span>
+                      </td>
+                      <td className="py-4 px-4"><StatusBadge status={sub.status} /></td>
+                      <td className="py-4 px-4 text-gray-600 capitalize">{sub.billing_cycle === 'monthly' ? 'Mensuel' : 'Annuel'}</td>
+                      <td className="py-4 px-4 text-gray-500">{sub.starts_at ? new Date(sub.starts_at).toLocaleDateString('fr-FR') : '–'}</td>
+                      <td className="py-4 px-4 text-gray-500">{sub.ends_at ? new Date(sub.ends_at).toLocaleDateString('fr-FR') : '–'}</td>
+                      <td className="py-4 px-4 text-right">
+                        {sub.status !== 'cancelled' && sub.status !== 'expired' ? (
+                          <Button onClick={() => handleCancel(sub.id)} variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50 h-8">
+                            <Ban className="w-3.5 h-3.5 mr-1.5" /> Annuler
+                          </Button>
+                        ) : (
+                          <Button onClick={() => handleRenew(sub.id)} size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white h-8 shadow-sm">
+                            <RotateCcw className="w-3.5 h-3.5 mr-1.5" /> Renouveler
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {pagination && (
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-gray-500">
+                <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-gray-50">
+                  <p className="text-xs text-gray-500">
                     Page {pagination.current_page || page} sur {pagination.last_page || 1}
                   </p>
                   <div className="flex gap-1">
-                    <Button onClick={() => { setPage(p => Math.max(1, p - 1)); }} disabled={page <= 1} variant="outline" size="sm">
+                    <Button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} variant="outline" size="sm" className="h-8 w-8 p-0">
                       <ChevronLeft className="w-4 h-4" />
                     </Button>
-                    <Button onClick={() => { setPage(p => p + 1); }} disabled={page >= (pagination.last_page || 1)} variant="outline" size="sm">
+                    <Button onClick={() => setPage(p => p + 1)} disabled={page >= (pagination.last_page || 1)} variant="outline" size="sm" className="h-8 w-8 p-0">
                       <ChevronRight className="w-4 h-4" />
                     </Button>
                   </div>
@@ -293,56 +343,152 @@ export default function SubscriptionsManagementPage() {
               )}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      {/* Assign Plan Modal */}
-      {showAssignModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full mx-4 p-6">
-            <h2 className="text-lg font-bold mb-4">Assigner un plan d'abonnement</h2>
-            <div className="space-y-4">
+      {/* ── Edit Limits Modal ── */}
+      {showEditModal && editingPlan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowEditModal(false)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center">
+                <Package className="w-5 h-5 text-indigo-600" />
+              </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Établissement</label>
+                <h2 className="text-lg font-bold text-gray-900">Modifier les limites</h2>
+                <p className="text-sm text-gray-500">Plan : {editingPlan.display_name}</p>
+              </div>
+            </div>
+
+            <div className="space-y-5">
+              {[
+                { key: 'max_patients', label: 'Patients max', hint: 'Laisser vide pour illimité' },
+                { key: 'max_staff', label: 'Personnel max', hint: 'Laisser vide pour illimité' },
+                { key: 'max_locations', label: 'Sites max', hint: 'Laisser vide pour illimité' },
+                { key: 'max_storage_mb', label: 'Stockage (Mo) max', hint: 'Laisser vide pour illimité' },
+                { key: 'max_api_calls_per_month', label: 'Appels API / mois', hint: 'Laisser vide pour illimité' },
+              ].map(field => (
+                <div key={field.key}>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">{field.label}</label>
+                  <div className="flex items-center gap-3">
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="Illimité"
+                      value={editLimitsForm[field.key] ?? ''}
+                      onChange={(e) => handleLimitChange(field.key, e.target.value)}
+                      className="flex-1 h-10"
+                    />
+                    <label className="flex items-center gap-1.5 text-sm text-gray-500 whitespace-nowrap cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editLimitsForm[field.key] === null}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            handleLimitChange(field.key, null);
+                          }
+                        }}
+                        className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      Illimité
+                    </label>
+                  </div>
+                </div>
+              ))}
+
+              <div className="flex justify-end gap-3 pt-2">
+                <Button
+                  variant="outline"
+                  onClick={() => { setShowEditModal(false); setEditingPlan(null); }}
+                  className="h-11 px-6"
+                >
+                  Annuler
+                </Button>
+                <Button
+                  onClick={handleSaveLimits}
+                  disabled={savingLimits}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white h-11 px-6 shadow-sm"
+                >
+                  {savingLimits ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 mr-2" />
+                  )}
+                  Enregistrer
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Assign Modal ── */}
+      {showAssignModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowAssignModal(false)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center">
+                <Crown className="w-5 h-5 text-indigo-600" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">Assigner un plan</h2>
+                <p className="text-sm text-gray-500">Choisissez l'établissement et le plan</p>
+              </div>
+            </div>
+            <div className="space-y-5">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Établissement</label>
                 <select
                   value={assignForm.etablissement_id}
                   onChange={(e) => setAssignForm(f => ({ ...f, etablissement_id: e.target.value }))}
-                  className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white text-sm"
+                  className="w-full h-11 px-3.5 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                 >
-                  <option value="">Sélectionner...</option>
+                  <option value="">Sélectionner un établissement...</option>
                   {etablissements.map(etab => (
                     <option key={etab.id} value={etab.id}>{etab.nom} ({etab.email})</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Plan</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Plan</label>
                 <select
                   value={assignForm.subscription_plan_id}
                   onChange={(e) => setAssignForm(f => ({ ...f, subscription_plan_id: e.target.value }))}
-                  className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white text-sm"
+                  className="w-full h-11 px-3.5 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                 >
-                  <option value="">Sélectionner...</option>
+                  <option value="">Sélectionner un plan...</option>
                   {plans.map(plan => (
-                    <option key={plan.id} value={plan.id}>{plan.display_name} - {plan.price_monthly?.toLocaleString()} Ar/mois</option>
+                    <option key={plan.id} value={plan.id}>{plan.display_name} — {plan.price_monthly?.toLocaleString()} Ar/mois</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Cycle de facturation</label>
-                <select
-                  value={assignForm.billing_cycle}
-                  onChange={(e) => setAssignForm(f => ({ ...f, billing_cycle: e.target.value }))}
-                  className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white text-sm"
-                >
-                  <option value="monthly">Mensuel</option>
-                  <option value="yearly">Annuel</option>
-                </select>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Cycle de facturation</label>
+                <div className="grid grid-cols-2 gap-3">
+                  {['monthly', 'yearly'].map(cycle => (
+                    <button
+                      key={cycle}
+                      type="button"
+                      onClick={() => setAssignForm(f => ({ ...f, billing_cycle: cycle }))}
+                      className={`h-11 rounded-lg border-2 text-sm font-medium transition-all ${
+                        assignForm.billing_cycle === cycle
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                          : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                      }`}
+                    >
+                      {cycle === 'monthly' ? 'Mensuel' : 'Annuel'}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex justify-end gap-2 pt-4">
-                <Button variant="outline" onClick={() => setShowAssignModal(false)}>Annuler</Button>
-                <Button onClick={handleAssign} className="bg-teal-600 hover:bg-teal-700 text-white">
-                  Assigner le plan
+              <div className="flex justify-end gap-3 pt-2">
+                <Button variant="outline" onClick={() => setShowAssignModal(false)} className="h-11 px-6">
+                  Annuler
+                </Button>
+                <Button onClick={handleAssign} className="bg-indigo-600 hover:bg-indigo-700 text-white h-11 px-6 shadow-sm">
+                  <Plus className="w-4 h-4 mr-2" /> Assigner
                 </Button>
               </div>
             </div>

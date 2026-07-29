@@ -18,7 +18,7 @@ Route::middleware('personnel')->group(function () {
 // Patients
 Route::prefix('patients')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\PatientController::class, 'index']);
-    Route::post('/', [App\Http\Controllers\Api\PatientController::class, 'store']);
+    Route::post('/', [App\Http\Controllers\Api\PatientController::class, 'store'])->middleware('limits:patients');
     // Routes statiques AVANT /{id}
     Route::get('/search', [App\Http\Controllers\Api\PatientController::class, 'search']);
     Route::post('/bulk-update', [App\Http\Controllers\Api\PatientController::class, 'bulkUpdate']);
@@ -394,7 +394,7 @@ Route::prefix('pharmacies')->group(function () {
 Route::prefix('staff')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\StaffController::class, 'index']);
     Route::get('/search', [App\Http\Controllers\Api\StaffController::class, 'search']);
-    Route::post('/', [App\Http\Controllers\Api\StaffController::class, 'store']);
+    Route::post('/', [App\Http\Controllers\Api\StaffController::class, 'store'])->middleware('limits:staff');
     Route::get('/{id}', [App\Http\Controllers\Api\StaffController::class, 'show']);
     Route::put('/{id}', [App\Http\Controllers\Api\StaffController::class, 'update']);
     Route::delete('/{id}', [App\Http\Controllers\Api\StaffController::class, 'destroy']);

@@ -103,6 +103,11 @@ class AdminSubscriptionController extends Controller
             'is_popular' => 'boolean',
             'sort_order' => 'integer|min:0',
             'limits' => 'nullable|array',
+            'limits.max_patients' => 'nullable|integer|min:0',
+            'limits.max_staff' => 'nullable|integer|min:0',
+            'limits.max_locations' => 'nullable|integer|min:0',
+            'limits.max_storage_mb' => 'nullable|integer|min:0',
+            'limits.max_api_calls_per_month' => 'nullable|integer|min:0',
         ]);
 
         $plan->update($validated);
