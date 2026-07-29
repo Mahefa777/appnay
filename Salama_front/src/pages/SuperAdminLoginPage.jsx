@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import authService from '../services/authService';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
@@ -11,18 +11,14 @@ export default function SuperAdminLoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const result = await authService.login({ email, password });
+      const result = await login({ email, password });
       if (result.success) {
-        if (result.user.role !== 'superadmin') {
-          authService.clearAuth();
-          toast.error('Accès non autorisé');
-          return;
-        }
         navigate('/tritor52', { replace: true });
       } else {
         toast.error(result.message || 'Identifiants incorrects');

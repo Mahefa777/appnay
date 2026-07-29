@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (!Schema::hasTable('registre_cpn_echo')) { return; }
         Schema::table('registre_cpn_echo', function (Blueprint $table) {
             $table->text('observations')->nullable()->after('sa');
             $table->string('presentation')->nullable()->after('observations');

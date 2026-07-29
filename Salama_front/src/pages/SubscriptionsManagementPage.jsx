@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import api from '../services/api.js';
+import { apiService as api } from '../services/api.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';

@@ -65,7 +65,12 @@ function AuthRedirectHandler() {
 
   useEffect(() => {
     const handler = () => {
-      navigate('/login', { replace: true });
+      const path = window.location.pathname;
+      if (path.startsWith('/tritor52')) {
+        navigate('/tritor52/login', { replace: true });
+      } else {
+        navigate('/login', { replace: true });
+      }
     };
     window.addEventListener('auth:redirect-login', handler);
     return () => window.removeEventListener('auth:redirect-login', handler);
@@ -150,47 +155,26 @@ function AppRouter() {
   const [secretRouteEnabled, setSecretRouteEnabled] = useState(false);
 
   useEffect(() => {
-    let awaitingA = false;
-    let timer = null;
-
     const handleKeyDown = (event) => {
-      const key = event.key;
-
-      // Step 1: detect Ctrl+Tab
-      if (event.ctrlKey && key === 'Tab') {
-        awaitingA = true;
-        // prevent browser tab switch when possible
-        try { event.preventDefault(); } catch (e) {}
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => { awaitingA = false; }, 1500);
-        return;
-      }
-
-      // Step 2: if we are awaiting 'a' and the user presses 'a', activate
-      if (awaitingA && key && key.toLowerCase() === 'a') {
-        awaitingA = false;
-        window.clearTimeout(timer);
+      if (event.code === 'Space' && event.shiftKey) {
+        event.preventDefault();
         setSecretRouteEnabled(true);
 
         if (personnel && ['admin', 'gerant', 'superadmin'].includes(personnel.poste)) {
-          // build a small prefill object with available personnel info
           const prefill = {
             nom: personnel.nom || personnel.name || personnel.fullname || '',
             email: personnel.email || '',
             personnel_id: personnel.id || personnel.personnel_id || null,
           };
-
-          // navigate and pass the prefill data in navigation state
           navigate('/tritor52', { state: { prefill } });
+        } else {
+          navigate('/tritor52');
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.clearTimeout(timer);
-    };
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [navigate, personnel]);
 
   const personnelPrefill = personnel ? {

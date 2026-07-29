@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
@@ -18,6 +19,7 @@ const POSTES = [
 
 export default function PersonnelRegisterPage() {
   const { etablissement } = useEtablissement();
+  const { login } = usePersonnel();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     nom: '', prenom: '', poste: '', password: '', password_confirmation: ''
@@ -51,8 +53,14 @@ export default function PersonnelRegisterPage() {
       });
 
       if (res.success) {
-        toast.success('Inscription réussie ! Connectez-vous.');
-        navigate('/login');
+        const loginRes = await login(etablissement.id, `${form.prenom} ${form.nom}`, form.password);
+        if (loginRes.success) {
+          toast.success('Inscription réussie !');
+          navigate('/dashboard');
+        } else {
+          toast.success('Inscription réussie ! Connectez-vous.');
+          navigate('/login');
+        }
       } else {
         setError(res.message || 'Erreur lors de l\'inscription');
       }

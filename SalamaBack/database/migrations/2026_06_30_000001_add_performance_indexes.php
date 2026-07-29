@@ -23,9 +23,9 @@ return new class extends Migration
 
     public function up(): void
     {
-        $this->addIndexIfNotExists('consultations', 'idx_patient_date', 'patient_id, `date`');
-        $this->addIndexIfNotExists('consultations', 'idx_doctor_date', 'doctor_id, `date`');
-        $this->addIndexIfNotExists('consultations', 'idx_date', '`date`');
+        $this->addIndexIfNotExists('consultations', 'idx_patient_date', 'patient_id, created_at');
+        $this->addIndexIfNotExists('consultations', 'idx_doctor_date', 'doctor_id, created_at');
+        $this->addIndexIfNotExists('consultations', 'idx_date', 'created_at');
         $this->addIndexIfNotExists('consultations', 'idx_statut', 'statut');
         $this->addIndexIfNotExists('consultations', 'idx_statut_paiement', 'statut_paiement');
         $this->addIndexIfNotExists('consultations', 'idx_etablissement', 'etablissement_id');
@@ -33,17 +33,16 @@ return new class extends Migration
 
         $this->addIndexIfNotExists('patients', 'idx_etablissement', 'etablissement_id');
         $this->addIndexIfNotExists('patients', 'idx_phone', 'phone');
-        $this->addIndexIfNotExists('patients', 'idx_name', 'nom, prenom');
+        $this->addIndexIfNotExists('patients', 'idx_name', 'name');
         $this->addIndexIfNotExists('patients', 'idx_urgence', 'urgence');
         $this->addIndexIfNotExists('patients', 'idx_created_at', 'created_at');
-        $this->addIndexIfNotExists('patients', 'idx_sexe', 'sexe');
+        $this->addIndexIfNotExists('patients', 'idx_sexe', 'gender');
 
         $this->addIndexIfNotExists('rdvs', 'idx_date_rdv', 'date_rdv');
         $this->addIndexIfNotExists('rdvs', 'idx_statut', 'statut');
         $this->addIndexIfNotExists('rdvs', 'idx_patient_date', 'id_patient, date_rdv');
         $this->addIndexIfNotExists('rdvs', 'idx_utilisateur_date', 'id_utilisateur, date_rdv');
 
-        $this->addIndexIfNotExists('traitements_patients', 'idx_patient', 'patient_id');
         $this->addIndexIfNotExists('traitements_patients', 'idx_etablissement', 'etablissement_id');
 
         $this->addIndexIfNotExists('traitements', 'idx_traitement_patient', 'traitement_patient_id');

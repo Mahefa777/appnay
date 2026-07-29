@@ -78,6 +78,9 @@ class AuthService {
         // Stocker le token et l'utilisateur
         this.setToken(token);
         this.setUser(user);
+        // Nettoyer le token personnel pour éviter les interférences
+        localStorage.removeItem('personnel_token');
+        localStorage.removeItem('personnel_data');
         
         return {
           success: true,

@@ -1,9 +1,11 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { usePersonnel } from './PersonnelContext.jsx';
 import apiService from '../services/apiService.js';
 
 const SettingsContext = createContext(null);
 
 export function SettingsProvider({ children }) {
+  const { isAuthenticated } = usePersonnel();
   const [settings, setSettings] = useState(null);
   const [loading, setLoading]   = useState(true);
 
@@ -23,13 +25,12 @@ export function SettingsProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const etabToken = localStorage.getItem('etablissement_token');
-    if (!etabToken) {
+    if (isAuthenticated) {
+      loadSettings();
+    } else {
       setLoading(false);
-      return;
     }
-    loadSettings();
-  }, [loadSettings]);
+  }, [loadSettings, isAuthenticated]);
 
   // ── Mise à jour optimiste (instantanée sans rechargement API) ────────
   // Utilisée par SettingsPage pour que les changements soient visibles
@@ -40,7 +41,7 @@ export function SettingsProvider({ children }) {
 
   // ── Valeurs dérivées pratiques ───────────────────────────────────────
   const devise          = settings?.devise           || 'Ar';
-  const nomCentre       = settings?.nom_centre       || 'Centre Médical';
+  const nomCentre       = settings?.nom_centre       || null;
   const logoUrl         = settings?.logo_url         || null;
   const medecinDirecteur= settings?.medecin_directeur|| '';
   const telephone       = settings?.telephone        || '';

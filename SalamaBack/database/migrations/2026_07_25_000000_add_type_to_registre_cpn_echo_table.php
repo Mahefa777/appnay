@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (!Schema::hasTable('registre_cpn_echo')) { return; }
         if (!Schema::hasColumn('registre_cpn_echo', 'type')) {
             Schema::table('registre_cpn_echo', function (Blueprint $table) {
                 $table->enum('type', ['CPN', 'Échographie'])->nullable()->after('profession');
@@ -23,6 +24,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (!Schema::hasTable('registre_cpn_echo')) { return; }
         if (Schema::hasColumn('registre_cpn_echo', 'type')) {
             Schema::table('registre_cpn_echo', function (Blueprint $table) {
                 $table->dropColumn('type');
