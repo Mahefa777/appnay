@@ -9,41 +9,56 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('traitements', function (Blueprint $table) {
-            // Add new FK column
-            $table->unsignedBigInteger('traitement_patient_id')->nullable()->after('id');
-
-            // Add new multi-date columns
-            $table->string('type', 50)->nullable()->after('medicament');
-            $table->date('date_1')->nullable();
-            $table->string('dose_1', 50)->nullable();
-            $table->date('date_2')->nullable();
-            $table->string('dose_2', 50)->nullable();
-            $table->date('date_3')->nullable();
-            $table->string('dose_3', 50)->nullable();
-            $table->date('date_4')->nullable();
-            $table->string('dose_4', 50)->nullable();
-            $table->date('date_5')->nullable();
-            $table->string('dose_5', 50)->nullable();
-            $table->text('notes')->nullable();
-            $table->integer('ordre')->default(0);
-        });
+        if (!Schema::hasColumn('traitements', 'traitement_patient_id')) {
+            Schema::table('traitements', function (Blueprint $table) {
+                $table->unsignedBigInteger('traitement_patient_id')->nullable()->after('id');
+            });
+        }
+        if (!Schema::hasColumn('traitements', 'type')) {
+            Schema::table('traitements', function (Blueprint $table) {
+                $table->string('type', 50)->nullable()->after('medicament');
+                $table->date('date_1')->nullable();
+                $table->string('dose_1', 50)->nullable();
+                $table->date('date_2')->nullable();
+                $table->string('dose_2', 50)->nullable();
+                $table->date('date_3')->nullable();
+                $table->string('dose_3', 50)->nullable();
+                $table->date('date_4')->nullable();
+                $table->string('dose_4', 50)->nullable();
+                $table->date('date_5')->nullable();
+                $table->string('dose_5', 50)->nullable();
+                $table->text('notes')->nullable();
+                $table->integer('ordre')->default(0);
+            });
+        }
 
         // Migrate existing data: link traitements to traitements_patients via id_patient -> patient_id
-        DB::statement('
-            UPDATE traitements t
-            JOIN traitements_patients tp ON tp.patient_id = t.id_patient
-            SET t.traitement_patient_id = tp.id
-            WHERE t.traitement_patient_id IS NULL
-        ');
+        try {
+            if (Schema::hasColumn('traitements', 'traitement_patient_id')) {
+                DB::statement('
+                    UPDATE traitements t
+                    JOIN traitements_patients tp ON tp.patient_id = t.id_patient
+                    SET t.traitement_patient_id = tp.id
+                    WHERE t.traitement_patient_id IS NULL
+                ');
+            }
+        } catch (\Exception $e) {
+            // Table or column may not exist yet — skip data migration
+        }
 
         // Add FK constraint
-        Schema::table('traitements', function (Blueprint $table) {
-            $table->foreign('traitement_patient_id')
-                  ->references('id')
-                  ->on('traitements_patients')
-                  ->onDelete('cascade');
-        });
+        try {
+            if (Schema::hasColumn('traitements', 'traitement_patient_id')) {
+                Schema::table('traitements', function (Blueprint $table) {
+                    $table->foreign('traitement_patient_id')
+                          ->references('id')
+                          ->on('traitements_patients')
+                          ->onDelete('cascade');
+                });
+            }
+        } catch (\Exception $e) {
+            // FK may already exist
+        }
     }
 
     public function down(): void

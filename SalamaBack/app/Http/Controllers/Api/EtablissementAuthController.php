@@ -44,6 +44,8 @@ class EtablissementAuthController extends Controller
                 }
             }
 
+            $subscription = $etablissement->activeSubscription;
+
             return response()->json([
                 'success'       => true,
                 'token'         => $token,
@@ -53,6 +55,17 @@ class EtablissementAuthController extends Controller
                     'email' => $etablissement->email,
                     'ville' => $etablissement->ville,
                 ],
+                'subscription' => $subscription ? [
+                    'id' => $subscription->id,
+                    'status' => $subscription->status,
+                    'plan' => $subscription->plan?->display_name,
+                    'plan_id' => $subscription->subscription_plan_id,
+                    'is_trial' => $subscription->isTrial(),
+                    'trial_days_left' => $subscription->getDaysLeftOnTrial(),
+                    'ends_at' => $subscription->ends_at?->toDateString(),
+                    'trial_ends_at' => $subscription->trial_ends_at?->toDateString(),
+                    'enabled_modules' => $subscription->plan?->getEnabledModules() ?? [],
+                ] : null,
             ]);
 
         } catch (\Exception $e) {
@@ -81,6 +94,8 @@ class EtablissementAuthController extends Controller
             return response()->json(['success' => false, 'message' => 'Token invalide'], 401);
         }
 
+        $subscription = $etablissement->activeSubscription;
+
         return response()->json([
             'success'       => true,
             'etablissement' => [
@@ -88,7 +103,18 @@ class EtablissementAuthController extends Controller
                 'nom'   => $etablissement->nom,
                 'email' => $etablissement->email,
                 'ville' => $etablissement->ville,
-            ]
+            ],
+            'subscription' => $subscription ? [
+                'id' => $subscription->id,
+                'status' => $subscription->status,
+                'plan' => $subscription->plan?->display_name,
+                'plan_id' => $subscription->subscription_plan_id,
+                'is_trial' => $subscription->isTrial(),
+                'trial_days_left' => $subscription->getDaysLeftOnTrial(),
+                'ends_at' => $subscription->ends_at?->toDateString(),
+                'trial_ends_at' => $subscription->trial_ends_at?->toDateString(),
+                'enabled_modules' => $subscription->plan?->getEnabledModules() ?? [],
+            ] : null,
         ]);
     }
 

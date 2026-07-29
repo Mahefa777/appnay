@@ -151,6 +151,12 @@ const navigation = [
     icon: Settings,
     permission: 'admin',
   },
+  {
+    name: 'Mon abonnement',
+    href: '/mon-abonnement',
+    icon: CreditCard,
+    permission: null,
+  },
 ];
 
 export default function LayoutNew() {

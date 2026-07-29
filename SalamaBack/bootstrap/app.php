@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'permission' => \App\Http\Middleware\PermissionMiddleware::class,
             'personnel' => \App\Http\Middleware\AuthenticatePersonnel::class,
+            'subscription' => \App\Http\Middleware\CheckSubscription::class,
+            'limits' => \App\Http\Middleware\CheckLimits::class,
+            'module' => \App\Http\Middleware\CheckModuleAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

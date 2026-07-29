@@ -11,12 +11,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('consultations', function (Blueprint $table) {
-            $table->text('glycemie')->nullable()->comment('Glycémie du patient');
-            $table->enum('tdr', ['positif', 'negatif'])->nullable()->comment('Résultat du TDR (Test Diagnostic Rapide)');
-            $table->text('antecedent')->nullable()->comment('Antécédents médicaux détaillés');
-            $table->text('traitement_recu')->nullable()->comment('Traitement déjà reçu par le patient');
-        });
+        if (!Schema::hasColumn('consultations', 'glycemie')) {
+            Schema::table('consultations', function (Blueprint $table) {
+                $table->text('glycemie')->nullable()->comment('Glycémie du patient');
+                $table->enum('tdr', ['positif', 'negatif'])->nullable()->comment('Résultat du TDR (Test Diagnostic Rapide)');
+                $table->text('antecedent')->nullable()->comment('Antécédents médicaux détaillés');
+                $table->text('traitement_recu')->nullable()->comment('Traitement déjà reçu par le patient');
+            });
+        }
     }
 
     /**
@@ -24,8 +26,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('consultations', function (Blueprint $table) {
-            $table->dropColumn(['glycemie', 'tdr', 'antecedent', 'traitement_recu']);
-        });
+        if (Schema::hasColumn('consultations', 'glycemie')) {
+            Schema::table('consultations', function (Blueprint $table) {
+                $table->dropColumn(['glycemie', 'tdr', 'antecedent', 'traitement_recu']);
+            });
+        }
     }
 };

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { dispatchRedirectToLogin } from './authEvents';
 
 // Configuration de base pour Axios
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
@@ -55,15 +56,11 @@ class AuthService {
     apiClient.interceptors.response.use(
       (response) => response,
       (error) => {
-        if (error.response?.status === 401) {
-          // Éviter la boucle de redirection si déjà sur /login
-          if (window.location.pathname !== '/login') {
-            this.clearAuth();
-            // Nettoyer aussi le token personnel (middleware 'personnel' du backend)
-            localStorage.removeItem('personnel_token');
-            localStorage.removeItem('personnel_data');
-            window.location.href = '/login';
-          }
+        if (error.response?.status === 401 && !error.config.url.includes('/auth/login')) {
+          this.clearAuth();
+          localStorage.removeItem('personnel_token');
+          localStorage.removeItem('personnel_data');
+          dispatchRedirectToLogin();
         }
         return Promise.reject(error);
       }

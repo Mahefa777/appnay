@@ -359,6 +359,8 @@ Route::prefix('vaccinations')->group(function () {
     Route::delete('/{id}', [App\Http\Controllers\Api\VaccinationController::class, 'destroy']);
 });
 
+// Medicines & Pharmacies (Premium - Module Pharmacy)
+Route::middleware('module:pharmacy')->group(function () {
 // Medicines
 Route::get('/medicines/statistiques', [MedicineController::class, 'statistiques']);
 Route::post('/medicines/validate', [MedicineController::class, 'validateFields']);
@@ -386,6 +388,7 @@ Route::prefix('pharmacies')->group(function () {
     Route::put('/{id}/assign-pharmacien', [App\Http\Controllers\Api\PharmacyController::class, 'assignPharmacien']);
     Route::get('/{id}/medicines', [App\Http\Controllers\Api\PharmacyController::class, 'getMedicines']);
 });
+}); // End module:pharmacy
 
 // Staff
 Route::prefix('staff')->group(function () {
@@ -483,19 +486,59 @@ Route::prefix('admin')->group(function () {
         Route::get('/combined-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'combinedStats']);
         Route::get('/invoices/{id}', [App\Http\Controllers\Api\AdminTransactionController::class, 'invoiceDetail']);
     });
+
+    // ── Gestion des abonnements (Super Admin) ──
+    Route::prefix('subscriptions')->group(function () {
+        // Stats
+        Route::get('/stats', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'stats']);
+
+        // Plans management
+        Route::get('/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'indexPlans']);
+        Route::get('/plans/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'showPlan']);
+        Route::post('/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'storePlan']);
+        Route::put('/plans/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'updatePlan']);
+        Route::put('/plans/{planId}/modules/{moduleId}/toggle', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'togglePlanModule']);
+
+        // Subscriptions
+        Route::get('/', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'index']);
+        Route::get('/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'show']);
+        Route::post('/assign', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'assignPlan']);
+        Route::put('/{id}/change-plan', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'changePlan']);
+        Route::post('/{id}/cancel', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'cancelSubscription']);
+        Route::post('/{id}/renew', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'renewSubscription']);
+
+        // Modules definitions
+        Route::get('/modules/definitions', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'getModuleDefinitions']);
+
+        // Establishment subscription
+        Route::get('/by-etablissement/{etablissementId}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'getEtablissementSubscription']);
+    });
 });
 
 // ---- Routes pour les nouvelles fonctionnalités (Centre Médical Complet) ----
-Route::get('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'index']);
-Route::post('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'store']);
-Route::put('waiting-queues/{id}/status', [App\Http\Controllers\Api\WaitingQueueController::class, 'updateStatus']);
-Route::delete('waiting-queues/{id}', [App\Http\Controllers\Api\WaitingQueueController::class, 'destroy']);
+Route::middleware('module:waiting_queue')->group(function () {
+    Route::get('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'index']);
+    Route::post('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'store']);
+    Route::put('waiting-queues/{id}/status', [App\Http\Controllers\Api\WaitingQueueController::class, 'updateStatus']);
+    Route::delete('waiting-queues/{id}', [App\Http\Controllers\Api\WaitingQueueController::class, 'destroy']);
+});
 
+Route::middleware('module:pharmacy')->group(function () {
+    Route::apiResource('pharmacies', App\Http\Controllers\Api\PharmacyController::class);
+    Route::get('pharmacies/{id}/statistics', [App\Http\Controllers\Api\PharmacyController::class, 'statistics']);
+    Route::put('pharmacies/{id}/toggle-status', [App\Http\Controllers\Api\PharmacyController::class, 'toggleStatus']);
+    Route::put('pharmacies/{id}/assign-pharmacien', [App\Http\Controllers\Api\PharmacyController::class, 'assignPharmacien']);
+    Route::get('pharmacies/{id}/medicines', [App\Http\Controllers\Api\PharmacyController::class, 'getMedicines']);
+    Route::get('pharmacies/pharmaciens', [App\Http\Controllers\Api\PharmacyController::class, 'getPharmaciens']);
+});
+
+Route::middleware('module:medical_documents')->group(function () {
+    Route::apiResource('medical-documents', App\Http\Controllers\MedicalDocumentController::class);
+});
 
 Route::apiResource('departments', App\Http\Controllers\DepartmentController::class);
 Route::apiResource('insurances', App\Http\Controllers\InsuranceController::class);
 Route::apiResource('payments', App\Http\Controllers\PaymentController::class);
-Route::apiResource('medical-documents', App\Http\Controllers\MedicalDocumentController::class);
 Route::apiResource('admissions', App\Http\Controllers\AdmissionController::class);
 Route::apiResource('patient-insurances', App\Http\Controllers\PatientInsuranceController::class);
 Route::get('patient-insurances/by-patient/{patientId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByPatient']);

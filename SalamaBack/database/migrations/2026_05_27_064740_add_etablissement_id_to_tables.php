@@ -45,7 +45,7 @@ return new class extends Migration
         }
 
         // Registre CPN Echo table - add etablissement_id with default 1
-        if (!Schema::hasColumn('registre_cpn_echo', 'etablissement_id')) {
+        if (Schema::hasTable('registre_cpn_echo') && !Schema::hasColumn('registre_cpn_echo', 'etablissement_id')) {
             Schema::table('registre_cpn_echo', function (Blueprint $table) {
                 $table->unsignedBigInteger('etablissement_id')->default(1)->after('id');
             });
@@ -94,7 +94,7 @@ return new class extends Migration
                 $table->dropColumn('etablissement_id');
             });
         }
-        if (Schema::hasColumn('registre_cpn_echo', 'etablissement_id')) {
+        if (Schema::hasTable('registre_cpn_echo') && Schema::hasColumn('registre_cpn_echo', 'etablissement_id')) {
             Schema::table('registre_cpn_echo', function (Blueprint $table) {
                 $table->dropColumn('etablissement_id');
             });

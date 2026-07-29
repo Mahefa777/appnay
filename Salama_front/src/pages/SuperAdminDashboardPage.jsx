@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { toast } from 'sonner';
 import {
   Building2, Users, Settings, ArrowLeft, Hash, Activity,
-  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff
+  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard
 } from 'lucide-react';
 
 const initialEtabForm = {
@@ -251,7 +251,16 @@ export default function SuperAdminDashboardPage() {
         </Card>
 
         {/* Liens rapides */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <button onClick={() => navigate('/tritor52/abonnements')} className="group text-left">
+            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-purple-200 transition-all duration-200">
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-500 text-white mb-4 group-hover:scale-110 transition-transform">
+                <CreditCard className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-1">Abonnements</h3>
+              <p className="text-sm text-gray-500">Gérer les plans et abonnements</p>
+            </div>
+          </button>
           <button onClick={() => navigate('/tritor52/parametres')} className="group text-left">
             <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-amber-200 transition-all duration-200">
               <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-500 text-white mb-4 group-hover:scale-110 transition-transform">

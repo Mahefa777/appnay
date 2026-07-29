@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { dispatchRedirectToLogin } from './authEvents';
 
 // Configuration de l'API
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
@@ -47,13 +48,10 @@ api.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401 && !error.config.url.includes('/auth/login')) {
-      // Token expiré ou invalide
       localStorage.removeItem('jwt_token');
       localStorage.removeItem('personnel_token');
       localStorage.removeItem('personnel_data');
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
-      }
+      dispatchRedirectToLogin();
     }
     return Promise.reject(error);
   }
@@ -214,6 +212,33 @@ export const apiService = {
     refresh: () => api.post('/auth/refresh'),
     getUser: () => api.get('/auth/user'),
     validateToken: () => api.post('/auth/validate-token'),
+  },
+
+  // Abonnements (Subscriptions) - Super Admin
+  subscriptions: {
+    // Plans
+    getPlans: () => api.get('/admin/subscriptions/plans'),
+    getPlan: (id) => api.get(`/admin/subscriptions/plans/${id}`),
+    createPlan: (data) => api.post('/admin/subscriptions/plans', data),
+    updatePlan: (id, data) => api.put(`/admin/subscriptions/plans/${id}`, data),
+    toggleModule: (planId, moduleId) => api.put(`/admin/subscriptions/plans/${planId}/modules/${moduleId}/toggle`),
+    
+    // Subscriptions
+    getAll: (params) => api.get('/admin/subscriptions', { params }),
+    getById: (id) => api.get(`/admin/subscriptions/${id}`),
+    assign: (data) => api.post('/admin/subscriptions/assign', data),
+    changePlan: (id, data) => api.put(`/admin/subscriptions/${id}/change-plan`, data),
+    cancel: (id) => api.post(`/admin/subscriptions/${id}/cancel`),
+    renew: (id) => api.post(`/admin/subscriptions/${id}/renew`),
+    
+    // Stats
+    getStats: () => api.get('/admin/subscriptions/stats'),
+    
+    // Module definitions
+    getModuleDefinitions: () => api.get('/admin/subscriptions/modules/definitions'),
+    
+    // By establishment
+    getByEtablissement: (etablissementId) => api.get(`/admin/subscriptions/by-etablissement/${etablissementId}`),
   },
 };
 

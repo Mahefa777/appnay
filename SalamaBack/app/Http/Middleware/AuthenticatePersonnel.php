@@ -3,7 +3,9 @@ namespace App\Http\Middleware;
 
 use Closure;
 use App\Models\Personnel;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthenticatePersonnel
 {
@@ -23,13 +25,23 @@ class AuthenticatePersonnel
         }
 
         $personnel = Personnel::where('api_token', $token)->where('is_active', true)->first();
-        if (!$personnel) {
-            return response()->json(['success' => false, 'message' => 'Token invalide ou expiré'], 401);
+        if ($personnel) {
+            auth()->setUser($personnel);
+            $request->setUserResolver(function () use ($personnel) { return $personnel; });
+            return $next($request);
         }
 
-        auth()->setUser($personnel);
-        $request->setUserResolver(function () use ($personnel) { return $personnel; });
+        // Fallback : vérifier si c'est un token Sanctum d'un superadmin
+        $accessToken = PersonalAccessToken::findToken($token);
+        if ($accessToken) {
+            $user = $accessToken->tokenable;
+            if ($user instanceof User && $user->role === 'superadmin' && $user->is_active) {
+                auth()->setUser($user);
+                $request->setUserResolver(function () use ($user) { return $user; });
+                return $next($request);
+            }
+        }
 
-        return $next($request);
+        return response()->json(['success' => false, 'message' => 'Token invalide ou expiré'], 401);
     }
 }

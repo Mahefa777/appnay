@@ -22,7 +22,14 @@ export function SettingsProvider({ children }) {
     }
   }, []);
 
-  useEffect(() => { loadSettings(); }, [loadSettings]);
+  useEffect(() => {
+    const etabToken = localStorage.getItem('etablissement_token');
+    if (!etabToken) {
+      setLoading(false);
+      return;
+    }
+    loadSettings();
+  }, [loadSettings]);
 
   // ── Mise à jour optimiste (instantanée sans rechargement API) ────────
   // Utilisée par SettingsPage pour que les changements soient visibles

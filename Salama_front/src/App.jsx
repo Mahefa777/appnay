@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { EtablissementProvider, useEtablissement } from './contexts/EtablissementContext.jsx';
 import { PersonnelProvider, usePersonnel } from './contexts/PersonnelContext.jsx';
 import { PatientTransferProvider } from './contexts/PatientTransferContext.jsx';
-import { AuthProvider } from './contexts/AuthContext.jsx';
+import { AuthProvider, useAuth } from './contexts/AuthContext.jsx';
 import { SettingsProvider } from './contexts/SettingsContext.jsx';
 import { Toaster } from 'sonner';
 
@@ -16,6 +16,9 @@ import SuperAdminDashboardPage from './pages/SuperAdminDashboardPage.jsx';
 import SuperAdminUsersPage from './pages/SuperAdminUsersPage.jsx';
 import SuperAdminSettingsPage from './pages/SuperAdminSettingsPage.jsx';
 import SuperadminEtablissementCreatePage from './pages/SuperadminEtablissementCreatePage.jsx';
+import SuperAdminLoginPage from './pages/SuperAdminLoginPage.jsx';
+import SubscriptionsManagementPage from './pages/SubscriptionsManagementPage.jsx';
+import EstablishmentSubscriptionPage from './pages/EstablishmentSubscriptionPage.jsx';
 
 // Pages existantes
 import DashboardPageWorking from './pages/DashboardPageWorking';
@@ -57,6 +60,20 @@ const EchoCpnPage = () => (
 // Guard établissement
 // ─────────────────────────────────────────────────────────────
 
+function AuthRedirectHandler() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const handler = () => {
+      navigate('/login', { replace: true });
+    };
+    window.addEventListener('auth:redirect-login', handler);
+    return () => window.removeEventListener('auth:redirect-login', handler);
+  }, [navigate]);
+
+  return null;
+}
+
 function EtablissementGuard() {
   const { isAuthenticated, loading } = useEtablissement();
 
@@ -69,7 +86,7 @@ function EtablissementGuard() {
   }
 
   if (!isAuthenticated) {
-    return <EtablissementLoginPage />;
+    return <Navigate to="/etablissement-login" replace />;
   }
 
   return <Outlet />;
@@ -92,6 +109,24 @@ function PersonnelGuard() {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
+}
+
+function SuperAdminGuard() {
+  const { isAuthenticated, user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-900">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated || user?.role !== 'superadmin') {
+    return <Navigate to="/tritor52/login" replace />;
   }
 
   return <Outlet />;
@@ -165,15 +200,35 @@ function AppRouter() {
   } : null;
 
   return (
+      <>
+      <AuthRedirectHandler />
       <Routes>
 
-        {/* Super Admin dashboard & sub-routes - accessible sans établissement */}
-        <Route path="/tritor52" element={<SuperAdminDashboardPage />} />
-        <Route path="/tritor52/utilisateurs" element={<SuperAdminUsersPage />} />
-        <Route path="/tritor52/parametres" element={<SuperAdminSettingsPage />} />
+        {/* Super Admin login */}
+        <Route path="/tritor52/login" element={<SuperAdminLoginPage />} />
+
+        {/* Super Admin dashboard & sub-routes - protégé par SuperAdminGuard */}
+        <Route path="/tritor52" element={<SuperAdminGuard />}>
+          <Route index element={<SuperAdminDashboardPage />} />
+          <Route path="utilisateurs" element={<SuperAdminUsersPage />} />
+          <Route path="abonnements" element={<SubscriptionsManagementPage />} />
+          <Route path="parametres" element={<SuperAdminSettingsPage />} />
+          <Route
+            path="etablissements/create"
+            element={<SuperadminEtablissementCreatePage enabled={secretRouteEnabled} prefill={personnelPrefill} />}
+          />
+        </Route>
+
+        {/* Login établissement */}
         <Route
-          path="/tritor52/etablissements/create"
-          element={<SuperadminEtablissementCreatePage enabled={secretRouteEnabled} prefill={personnelPrefill} />}
+          path="/etablissement-login"
+          element={
+            etablissementAuth ? (
+              <Navigate to="/login" replace />
+            ) : (
+              <EtablissementLoginPage />
+            )
+          }
         />
 
         {/* Login personnel */}
@@ -187,7 +242,7 @@ function AppRouter() {
                 <PersonnelLoginPage />
               )
             ) : (
-              <Navigate to="/" replace />
+              <EtablissementLoginPage />
             )
           }
         />
@@ -203,7 +258,7 @@ function AppRouter() {
                 <PersonnelRegisterPage />
               )
             ) : (
-              <Navigate to="/" replace />
+              <Navigate to="/etablissement-login" replace />
             )
           }
         />
@@ -323,6 +378,11 @@ function AppRouter() {
               />
 
               <Route
+                path="/mon-abonnement"
+                element={<EstablishmentSubscriptionPage />}
+              />
+
+              <Route
                 path="/"
                 element={<Navigate to="/dashboard" replace />}
               />
@@ -332,6 +392,7 @@ function AppRouter() {
         </Route>
 
       </Routes>
+      </>
   );
 }
 

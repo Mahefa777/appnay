@@ -11,9 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('consultations', function (Blueprint $table) {
-            $table->dropColumn('antecedent');
-        });
+        if (Schema::hasColumn('consultations', 'antecedent')) {
+            Schema::table('consultations', function (Blueprint $table) {
+                $table->dropColumn('antecedent');
+            });
+        }
     }
 
     /**
@@ -21,8 +23,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('consultations', function (Blueprint $table) {
-            $table->text('antecedent')->nullable()->comment('Antécédents médicaux détaillés');
-        });
+        if (!Schema::hasColumn('consultations', 'antecedent')) {
+            Schema::table('consultations', function (Blueprint $table) {
+                $table->text('antecedent')->nullable()->comment('Antécédents médicaux détaillés');
+            });
+        }
     }
 };
