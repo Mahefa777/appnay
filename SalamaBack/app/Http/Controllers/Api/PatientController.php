@@ -147,15 +147,6 @@ class PatientController extends Controller
                 $query->orderBy('date_analyse', 'desc');
             },
             'analyses.createdBy',
-            'traitements' => function ($query) {
-                $query->orderBy('date', 'desc');
-            },
-            'traitements.medicamentObj',
-            'traitements.createdBy',
-            'echoCpn' => function ($query) {
-                $query->orderBy('created_at', 'desc');
-            },
-            'echoCpn.createdBy',
         ]);
 
         return response()->json([
@@ -285,17 +276,9 @@ class PatientController extends Controller
             'analyses' => function ($query) {
                 $query->orderBy('date_analyse', 'desc');
             },
-            'analyses.resultats',
-            'traitements' => function ($query) {
-                $query->orderBy('date', 'desc');
-            },
-            'traitements.medicamentObj',
-            'echoCpn' => function ($query) {
-                $query->orderBy('created_at', 'desc');
-            },
         ]);
 
-        $patient->loadCount(['consultations', 'analyses', 'traitements']);
+        $patient->loadCount(['consultations', 'analyses']);
         $patient->load(['lastConsultation']);
 
         return response()->json([
@@ -442,15 +425,12 @@ class PatientController extends Controller
     public function medicalSummary($id): JsonResponse
     {
         $patient = Patient::withCount([
-                'consultations', 'analyses', 'traitements', 'echoCpn', 'rdv'
+                'consultations', 'analyses', 'rdv'
             ])
             ->with([
                 'lastConsultation',
                 'rdv' => fn($q) => $q->where('date_rdv', '>=', now())->orderBy('date_rdv'),
-                'analyses.resultats' => fn($q) => $q->orderBy('date_analyse', 'desc')->take(5),
-                'traitements' => fn($q) => $q->where('statut', 'en_cours')
-                    ->with(['medicamentObj'])
-                    ->orderBy('date', 'desc'),
+                'analyses' => fn($q) => $q->orderBy('date_analyse', 'desc')->take(5),
             ])
             ->find($id);
 
@@ -464,13 +444,10 @@ class PatientController extends Controller
             'statistiques' => [
                 'nb_consultations' => $patient->consultations_count,
                 'nb_analyses' => $patient->analyses_count,
-                'nb_traitements' => $patient->traitements_count,
-                'nb_echo_cpn' => $patient->echo_cpn_count,
                 'nb_rdv' => $patient->rdv_count,
             ],
             'prochain_rdv' => $patient->rdv->first(),
             'dernieres_analyses' => $patient->analyses,
-            'traitements_en_cours' => $patient->traitements,
         ];
 
         return response()->json([

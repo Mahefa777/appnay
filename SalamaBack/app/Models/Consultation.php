@@ -128,6 +128,22 @@ class Consultation extends Model
     ];
 
     /**
+     * Mutator: map `reason` attribute to `motif` DB column.
+     */
+    public function setReasonAttribute($value)
+    {
+        $this->attributes['motif'] = $value;
+    }
+
+    /**
+     * Accessor: return `motif` when reading `reason`.
+     */
+    public function getReasonAttribute()
+    {
+        return $this->attributes['motif'] ?? null;
+    }
+
+    /**
      * Mutator: map `payment_status` attribute to `statut_paiement` DB column.
      */
     public function setPaymentStatusAttribute($value)
@@ -266,10 +282,12 @@ class Consultation extends Model
 
     /**
      * Obtenir le médecin qui a créé la consultation
+     * (sans le scope global d'établissement : la table `doctors` n'a pas
+     * de colonne `etablissement_id` et `doctor_id` est null en pratique)
      */
     public function doctor(): BelongsTo
     {
-        return $this->belongsTo(Doctor::class, 'doctor_id');
+        return $this->belongsTo(Doctor::class, 'doctor_id')->withoutGlobalScopes();
     }
 
     /**
@@ -281,11 +299,11 @@ class Consultation extends Model
     }
 
     /**
-     * Utilisateur qui a créé la consultation
+     * Personnel ayant créé la consultation (colonne réelle : `personnel_id`)
      */
     public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(Utilisateur::class, 'created_by');
+        return $this->belongsTo(Personnel::class, 'personnel_id');
     }
 
     

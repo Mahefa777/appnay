@@ -58,7 +58,7 @@ class ConsultationController extends Controller
             $search = $request->get('search');
             if ($search !== null && $search !== '') {
                 $query->where(function ($q) use ($search) {
-                    $q->where('reason', 'LIKE', "%{$search}%")
+                    $q->where('motif', 'LIKE', "%{$search}%")
                       ->orWhere('diagnostic', 'LIKE', "%{$search}%")
                       ->orWhere('traitement', 'LIKE', "%{$search}%")
                       ->orWhere('symptomes', 'LIKE', "%{$search}%")
@@ -186,6 +186,10 @@ class ConsultationController extends Controller
 
         } catch (\Exception $e) {
             \Log::warning('Patient creation failed: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la création/du chargement du patient: ' . $e->getMessage()
+            ], 422);
         }
 
         $consultation = Consultation::create($validated);
