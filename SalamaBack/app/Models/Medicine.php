@@ -21,6 +21,9 @@ class Medicine extends Model
         'prix',
         'quantite',
         'seuil_alerte',
+        'unite_vente',
+        'plaquettes_par_boite',
+        'comprimes_par_plaquette',
         'date_expiration',
         'description',
 
@@ -175,12 +178,15 @@ class Medicine extends Model
     public static function validationRules(): array
     {
         return [
-            'nom'              => 'required|string|max:150',
-            'prix'             => 'required|numeric|min:0',
-            'quantite'         => 'required|integer|min:0',
-            'seuil_alerte'     => 'required|integer|min:0',
-            'date_expiration'  => 'nullable|date',
-            'description'      => 'nullable|string|max:2000',
+            'nom'                    => 'required|string|max:150',
+            'prix'                   => 'required|numeric|min:0',
+            'quantite'               => 'required|integer|min:0',
+            'seuil_alerte'           => 'required|integer|min:0',
+            'unite_vente'            => 'nullable|string|in:pieces,boite,plaquette,sachet,flacon',
+            'plaquettes_par_boite'   => 'nullable|integer|min:1',
+            'comprimes_par_plaquette' => 'nullable|integer|min:1',
+            'date_expiration'        => 'nullable|date',
+            'description'            => 'nullable|string|max:2000',
         ];
     }
 

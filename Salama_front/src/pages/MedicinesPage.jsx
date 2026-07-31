@@ -11,6 +11,8 @@ import apiService from '../services/apiService.js';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 
+const UNITE_LABELS = { pieces: 'pièces', boite: 'boîtes', plaquette: 'plaquettes', sachet: 'sachets', flacon: 'flacons' };
+
 export default function MedicinesPage() {
   const { devise } = useSettings();
   const [data, setData] = useState([]);
@@ -43,6 +45,9 @@ export default function MedicinesPage() {
     prix: '',
     quantite: '',
     seuil_alerte: '10',
+    unite_vente: 'pieces',
+    plaquettes_par_boite: '',
+    comprimes_par_plaquette: '',
     date_expiration: '',
     description: ''
   });
@@ -102,6 +107,9 @@ export default function MedicinesPage() {
       prix: '',
       quantite: '',
       seuil_alerte: '10',
+      unite_vente: 'pieces',
+      plaquettes_par_boite: '',
+      comprimes_par_plaquette: '',
       date_expiration: '',
       description: ''
     });
@@ -120,14 +128,35 @@ export default function MedicinesPage() {
     return Number(value).toLocaleString('fr-FR');
   };
 
+  // Conversion du stock stocké (en pièces) vers l'unité de vente pour l'édition
+  const toDisplayQuantity = (medicine) => {
+    const qte = medicine.quantite ?? 0;
+    const unite = medicine.unite_vente;
+    if (unite === 'boite') {
+      const ppb = parseInt(medicine.plaquettes_par_boite, 10);
+      const cpp = parseInt(medicine.comprimes_par_plaquette, 10);
+      if (ppb && cpp) return String(Math.floor(qte / (ppb * cpp)));
+      return String(qte);
+    }
+    if (unite === 'plaquette') {
+      const cpp = parseInt(medicine.comprimes_par_plaquette, 10);
+      if (cpp) return String(Math.floor(qte / cpp));
+      return String(qte);
+    }
+    return String(qte);
+  };
+
   const handleEdit = (medicine) => {
     setEditingMedicine(medicine);
     setFormErrors({});
     setFormData({
       nom: medicine.nom || '',
       prix: medicine.prix || '',
-      quantite: medicine.quantite || '',
+      quantite: toDisplayQuantity(medicine),
       seuil_alerte: medicine.seuil_alerte || '10',
+      unite_vente: medicine.unite_vente || 'pieces',
+      plaquettes_par_boite: medicine.plaquettes_par_boite || '',
+      comprimes_par_plaquette: medicine.comprimes_par_plaquette || '',
       date_expiration: cleanDate(medicine.date_expiration),
       description: medicine.description || ''
     });
@@ -145,6 +174,8 @@ export default function MedicinesPage() {
     if (!formData.prix?.toString().trim()) newErrors.prix = 'Le prix est obligatoire';
     if (!formData.quantite?.toString().trim()) newErrors.quantite = 'La quantité est obligatoire';
     if (!formData.seuil_alerte?.toString().trim()) newErrors.seuil_alerte = "Le seuil d'alerte est obligatoire";
+    if (formData.unite_vente === 'boite' && !formData.plaquettes_par_boite?.toString().trim()) newErrors.plaquettes_par_boite = 'Indiquez le nombre de plaquettes par boîte';
+    if ((formData.unite_vente === 'boite' || formData.unite_vente === 'plaquette') && !formData.comprimes_par_plaquette?.toString().trim()) newErrors.comprimes_par_plaquette = 'Indiquez le nombre de comprimés par plaquette';
     if (Object.keys(newErrors).length > 0) {
       setFormErrors(newErrors);
       toast.error('Les champs obligatoires doivent être remplis');
@@ -152,12 +183,25 @@ export default function MedicinesPage() {
     }
     setFormErrors({});
 
+    const unite = formData.unite_vente || 'pieces';
+    const ppb = formData.plaquettes_par_boite ? parseInt(formData.plaquettes_par_boite, 10) : null;
+    const cpp = formData.comprimes_par_plaquette ? parseInt(formData.comprimes_par_plaquette, 10) : null;
+    let quantiteTotale = parseInt(formData.quantite, 10) || 0;
+    if (unite === 'boite' && ppb && cpp) {
+      quantiteTotale = quantiteTotale * ppb * cpp;
+    } else if (unite === 'plaquette' && cpp) {
+      quantiteTotale = quantiteTotale * cpp;
+    }
+
     try {
       const payload = {
         nom: formData.nom,
         prix: parseFloat(formData.prix),
-        quantite: parseInt(formData.quantite),
+        quantite: quantiteTotale,
         seuil_alerte: parseInt(formData.seuil_alerte),
+        unite_vente: unite,
+        plaquettes_par_boite: ppb,
+        comprimes_par_plaquette: cpp,
         date_expiration: formData.date_expiration || null,
         description: formData.description || null
       };
@@ -582,7 +626,7 @@ export default function MedicinesPage() {
       {/* Modal Add/Edit */}
       {isModalOpen && (
         <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingMedicine ? 'Modifier le médicament' : 'Ajouter un médicament'}</DialogTitle>
             </DialogHeader>
@@ -611,7 +655,9 @@ export default function MedicinesPage() {
                 {formErrors.prix && <p className="text-red-500 text-sm mt-1">{formErrors.prix}</p>}
               </div>
               <div>
-                <label className="text-sm font-medium">Quantité <span className="text-red-500">*</span></label>
+                <label className="text-sm font-medium">
+                  Quantité{formData.unite_vente && formData.unite_vente !== 'pieces' ? ` (en ${UNITE_LABELS[formData.unite_vente]})` : ''} <span className="text-red-500">*</span>
+                </label>
                 <Input
                   type="number"
                   min="0"
@@ -622,6 +668,64 @@ export default function MedicinesPage() {
                 />
                 {formErrors.quantite && <p className="text-red-500 text-sm mt-1">{formErrors.quantite}</p>}
               </div>
+              <div>
+                <label className="text-sm font-medium">Unité</label>
+                <select
+                  value={formData.unite_vente}
+                  onChange={(e) => setFormData({ ...formData, unite_vente: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="pieces">Par pièces</option>
+                  <option value="boite">Par boîte</option>
+                  <option value="plaquette">Par plaquette</option>
+                  <option value="sachet">Par sachet</option>
+                  <option value="flacon">Par flacon</option>
+                </select>
+              </div>
+              {formData.unite_vente === 'boite' && (
+                <div className="space-y-3 pl-3 border-l-2 border-blue-200">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Plaquettes par boîte <span className="text-red-500">*</span></label>
+                    <Input
+                      type="number"
+                      min="1"
+                      placeholder="Ex: 4"
+                      value={formData.plaquettes_par_boite}
+                      onChange={(e) => { setFormData({ ...formData, plaquettes_par_boite: e.target.value }); if (formErrors.plaquettes_par_boite) setFormErrors({ ...formErrors, plaquettes_par_boite: undefined }); }}
+                      className={formErrors.plaquettes_par_boite ? 'border-red-500' : ''}
+                    />
+                    {formErrors.plaquettes_par_boite && <p className="text-red-500 text-sm mt-1">{formErrors.plaquettes_par_boite}</p>}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Comprimés par plaquette <span className="text-red-500">*</span></label>
+                    <Input
+                      type="number"
+                      min="1"
+                      placeholder="Ex: 7"
+                      value={formData.comprimes_par_plaquette}
+                      onChange={(e) => { setFormData({ ...formData, comprimes_par_plaquette: e.target.value }); if (formErrors.comprimes_par_plaquette) setFormErrors({ ...formErrors, comprimes_par_plaquette: undefined }); }}
+                      className={formErrors.comprimes_par_plaquette ? 'border-red-500' : ''}
+                    />
+                    {formErrors.comprimes_par_plaquette && <p className="text-red-500 text-sm mt-1">{formErrors.comprimes_par_plaquette}</p>}
+                  </div>
+                </div>
+              )}
+              {formData.unite_vente === 'plaquette' && (
+                <div className="pl-3 border-l-2 border-green-200">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Comprimés par plaquette <span className="text-red-500">*</span></label>
+                    <Input
+                      type="number"
+                      min="1"
+                      placeholder="Ex: 7"
+                      value={formData.comprimes_par_plaquette}
+                      onChange={(e) => { setFormData({ ...formData, comprimes_par_plaquette: e.target.value }); if (formErrors.comprimes_par_plaquette) setFormErrors({ ...formErrors, comprimes_par_plaquette: undefined }); }}
+                      className={formErrors.comprimes_par_plaquette ? 'border-red-500' : ''}
+                    />
+                    {formErrors.comprimes_par_plaquette && <p className="text-red-500 text-sm mt-1">{formErrors.comprimes_par_plaquette}</p>}
+                  </div>
+                </div>
+              )}
               <div>
                 <label className="text-sm font-medium">Seuil d'alerte <span className="text-red-500">*</span></label>
                 <Input
@@ -684,8 +788,26 @@ export default function MedicinesPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Quantité :</span>
-                  <span className="font-medium">{viewingMedicine.quantite} unités</span>
+                  <span className="font-medium">
+                    {viewingMedicine.quantite} {viewingMedicine.unite_vente && viewingMedicine.unite_vente !== 'pieces' ? UNITE_LABELS[viewingMedicine.unite_vente] : 'unités'}
+                  </span>
                 </div>
+                {viewingMedicine.unite_vente === 'boite' && viewingMedicine.plaquettes_par_boite && viewingMedicine.comprimes_par_plaquette && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Conditionnement :</span>
+                    <span className="font-medium">
+                      {viewingMedicine.plaquettes_par_boite} plaquette{viewingMedicine.plaquettes_par_boite > 1 ? 's' : ''}/boîte · {viewingMedicine.comprimes_par_plaquette} comprimé{viewingMedicine.comprimes_par_plaquette > 1 ? 's' : ''}/plaquette
+                    </span>
+                  </div>
+                )}
+                {viewingMedicine.unite_vente === 'plaquette' && viewingMedicine.comprimes_par_plaquette && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Conditionnement :</span>
+                    <span className="font-medium">
+                      {viewingMedicine.comprimes_par_plaquette} comprimé{viewingMedicine.comprimes_par_plaquette > 1 ? 's' : ''}/plaquette
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-gray-600">Seuil d'alerte :</span>
                   <span className="font-medium">{viewingMedicine.seuil_alerte}</span>
