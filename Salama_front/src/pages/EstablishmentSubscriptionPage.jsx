@@ -1,13 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { apiService as api } from '../services/api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { toast } from 'sonner';
-import { CreditCard, CheckCircle2, XCircle, AlertTriangle, Users, Building2, HardDrive, CalendarDays, Clock, Shield, ArrowUpCircle } from 'lucide-react';
+import { CreditCard, CheckCircle2, XCircle, AlertTriangle, Users, Building2, HardDrive, CalendarDays, Clock, Shield, ArrowUpCircle, Crown, Send, Hourglass } from 'lucide-react';
 
 export default function EstablishmentSubscriptionPage() {
   const [subscription, setSubscription] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [plans, setPlans] = useState([]);
+  const [myRequests, setMyRequests] = useState([]);
+  const [selectedPlanId, setSelectedPlanId] = useState(null);
+  const [message, setMessage] = useState('');
+  const [submittingUpgrade, setSubmittingUpgrade] = useState(false);
+
+  const fetchMyRequests = () => {
+    api.upgradeRequests.getMine()
+      .then(res => { if (res.data.success) setMyRequests(res.data.data || []); })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     const etabData = localStorage.getItem('etablissement_data');
@@ -15,12 +26,42 @@ export default function EstablishmentSubscriptionPage() {
     const etab = JSON.parse(etabData);
 
     api.subscriptions.getByEtablissement(etab.id)
-      .then(res => {
-        if (res.data.success) setSubscription(res.data.data);
-      })
+      .then(res => { if (res.data.success) setSubscription(res.data.data); })
       .catch(() => {})
       .finally(() => setLoading(false));
+
+    api.subscriptions.getPlans()
+      .then(res => { if (res.data.success) setPlans(res.data.data || []); })
+      .catch(() => {});
+
+    fetchMyRequests();
   }, []);
+
+  // ── Rang des plans (sort_order, puis prix, puis id) ──
+  const activePlans = useMemo(
+    () => (plans || []).filter(p => p.is_active !== false),
+    [plans]
+  );
+
+  const rankOf = (plan) => {
+    const sorted = [...activePlans].sort((a, b) =>
+      (a.sort_order - b.sort_order) || (Number(a.price_monthly) - Number(b.price_monthly)) || (a.id - b.id)
+    );
+    return sorted.findIndex(x => x.id === plan.id);
+  };
+
+  const currentPlan = subscription?.plan;
+  const currentIsTop = currentPlan && activePlans.length > 0 && rankOf(currentPlan) === activePlans.length - 1;
+  const upgradeOptions = useMemo(() => {
+    if (!currentPlan) return [];
+    const currentRank = rankOf(currentPlan);
+    return [...activePlans]
+      .filter(p => rankOf(p) > currentRank)
+      .sort((a, b) => rankOf(a) - rankOf(b));
+  }, [activePlans, currentPlan]);
+
+  const pendingRequest = myRequests.find(r => r.status === 'pending');
+  const historyRequests = myRequests.filter(r => r.status !== 'pending');
 
   const getStatusBadge = (status) => {
     const styles = {
@@ -46,6 +87,47 @@ export default function EstablishmentSubscriptionPage() {
         {labels[status] || status}
       </span>
     );
+  };
+
+  const getRequestBadge = (status) => {
+    const styles = {
+      pending: 'bg-amber-100 text-amber-800',
+      approved: 'bg-green-100 text-green-800',
+      rejected: 'bg-red-100 text-red-800',
+      cancelled: 'bg-gray-100 text-gray-600',
+    };
+    const labels = {
+      pending: 'En attente',
+      approved: 'Approuvée',
+      rejected: 'Rejetée',
+      cancelled: 'Annulée',
+    };
+    return (
+      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${styles[status] || 'bg-gray-100 text-gray-600'}`}>
+        {status === 'pending' && <Hourglass className="w-3.5 h-3.5" />}
+        {status === 'approved' && <CheckCircle2 className="w-3.5 h-3.5" />}
+        {status === 'rejected' && <XCircle className="w-3.5 h-3.5" />}
+        {labels[status] || status}
+      </span>
+    );
+  };
+
+  const handleSubmitUpgrade = async () => {
+    if (!selectedPlanId) { toast.error('Veuillez choisir un plan'); return; }
+    setSubmittingUpgrade(true);
+    try {
+      const res = await api.upgradeRequests.create({ requested_plan_id: selectedPlanId, message: message || undefined });
+      if (res.data.success) {
+        toast.success('Demande envoyée ! Un administrateur vous répondra sous 24h.');
+        setSelectedPlanId(null);
+        setMessage('');
+        fetchMyRequests();
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Erreur lors de l'envoi de la demande");
+    } finally {
+      setSubmittingUpgrade(false);
+    }
   };
 
   if (loading) {
@@ -137,6 +219,154 @@ export default function EstablishmentSubscriptionPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* ── Upgrade d'abonnement ── */}
+      {currentIsTop ? (
+        <Card className="border-2 border-teal-200 bg-teal-50/50">
+          <CardContent className="p-6 flex items-center gap-4">
+            <Crown className="w-10 h-10 text-teal-500 flex-shrink-0" />
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">Vous bénéficiez du plan le plus élevé</h2>
+              <p className="text-sm text-gray-600 mt-0.5">
+                Votre établissement profite déjà de toutes les fonctionnalités disponibles.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className={`border-2 ${pendingRequest ? 'border-amber-300' : 'border-indigo-200'}`}>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ArrowUpCircle className="w-5 h-5 text-indigo-500" />
+              Upgrader mon abonnement
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {pendingRequest ? (
+              <div className="flex items-start gap-3 p-4 bg-amber-50 rounded-lg border border-amber-200">
+                <Hourglass className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-gray-900">Demande en attente de réponse</p>
+                  <p className="text-sm text-gray-600 mt-1">
+                    Votre demande d'upgrade vers <span className="font-semibold">{pendingRequest.requested_plan?.display_name}</span>
+                    {' '}(envoyée le {new Date(pendingRequest.created_at).toLocaleDateString('fr-FR')}) est en cours de traitement.
+                  </p>
+                  <p className="text-sm text-amber-700 font-medium mt-2">
+                    Un administrateur vous répondra sous 24h. Vous serez notifié dès la réponse.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-gray-600">
+                  Vous êtes actuellement sur le plan <span className="font-semibold">{plan?.display_name}</span>.
+                  Choisissez le plan vers lequel vous souhaitez passer.
+                </p>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {upgradeOptions.map(option => {
+                    const selected = selectedPlanId === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setSelectedPlanId(option.id)}
+                        className={`text-left rounded-xl border-2 p-4 transition-all ${
+                          selected ? 'border-indigo-500 bg-indigo-50 shadow-sm' : 'border-gray-200 hover:border-gray-300 bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            {option.is_popular && (
+                              <span className="inline-flex items-center gap-1 bg-indigo-600 text-white text-xs font-semibold px-2 py-0.5 rounded-full">
+                                <Crown className="w-3 h-3" /> Populaire
+                              </span>
+                            )}
+                            <h3 className="font-semibold text-gray-900">{option.display_name}</h3>
+                          </div>
+                          <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${selected ? 'border-indigo-500' : 'border-gray-300'}`}>
+                            {selected && <span className="w-2 h-2 rounded-full bg-indigo-500" />}
+                          </span>
+                        </div>
+                        <p className="text-sm text-gray-500 mt-1">{option.description}</p>
+                        <p className="mt-2 text-lg font-bold text-gray-900">
+                          {Number(option.price_monthly).toLocaleString()} Ar <span className="text-xs font-normal text-gray-500">/mois</span>
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-gray-700 mb-1 block">Message (optionnel)</label>
+                  <textarea
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="Précisez vos besoins (nombre d'utilisateurs, modules souhaités...)"
+                    className="w-full h-20 px-3 py-2 border border-input rounded-md bg-background text-sm"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <p className="text-xs text-gray-500">
+                    Votre demande sera examinée par nos administrateurs.
+                  </p>
+                  <Button
+                    onClick={handleSubmitUpgrade}
+                    disabled={!selectedPlanId || submittingUpgrade}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+                  >
+                    {submittingUpgrade ? (
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                    ) : (
+                      <Send className="w-4 h-4 mr-2" />
+                    )}
+                    Envoyer la demande
+                  </Button>
+                </div>
+                <p className="text-xs text-teal-600 font-medium">
+                  <Clock className="w-3.5 h-3.5 inline mr-1" />
+                  Réponse sous 24h par un administrateur.
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── Historique des demandes ── */}
+      {historyRequests.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Historique de mes demandes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {historyRequests.map(req => (
+                <div key={req.id} className="flex items-start justify-between gap-4 p-4 rounded-lg border border-gray-100 bg-gray-50/50">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-medium text-sm text-gray-900">
+                        {req.current_plan?.display_name} → {req.requested_plan?.display_name}
+                      </p>
+                      {getRequestBadge(req.status)}
+                    </div>
+                    {req.message && <p className="text-xs text-gray-500 mt-1">« {req.message} »</p>}
+                    {req.admin_notes && (
+                      <p className="text-xs text-gray-600 mt-1">
+                        <span className="font-medium">Réponse admin :</span> {req.admin_notes}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-xs text-gray-400 whitespace-nowrap">
+                    {new Date(req.created_at).toLocaleDateString('fr-FR')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Usage meters */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

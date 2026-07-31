@@ -240,6 +240,14 @@ export const apiService = {
     // By establishment
     getByEtablissement: (etablissementId) => api.get(`/admin/subscriptions/by-etablissement/${etablissementId}`),
   },
+
+  // Demandes d'upgrade d'abonnement
+  upgradeRequests: {
+    create: (data) => api.post('/subscription/upgrade-request', data),
+    getMine: () => api.get('/subscription/upgrade-requests/my'),
+    getAll: (params) => api.get('/admin/subscription-upgrade-requests', { params }),
+    respond: (id, data) => api.post(`/admin/subscription-upgrade-requests/${id}/respond`, data),
+  },
 };
 
 export default api;

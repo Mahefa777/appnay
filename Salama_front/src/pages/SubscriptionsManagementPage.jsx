@@ -13,6 +13,13 @@ const STATUS_STYLES = {
   past_due:  { bg: 'bg-amber-50',   text: 'text-amber-700',   dot: 'bg-amber-500',   label: 'En retard' },
 };
 
+const REQUEST_STATUS_STYLES = {
+  pending:  { bg: 'bg-amber-100', text: 'text-amber-800', label: 'En attente' },
+  approved: { bg: 'bg-emerald-100', text: 'text-emerald-700', label: 'Approuvée' },
+  rejected: { bg: 'bg-red-100', text: 'text-red-700', label: 'Rejetée' },
+  cancelled:{ bg: 'bg-gray-100', text: 'text-gray-600', label: 'Annulée' },
+};
+
 const StatCard = ({ icon: Icon, label, value, color }) => (
   <div className="bg-white rounded-xl border border-gray-200 p-5 transition-shadow hover:shadow-md">
     <div className="flex items-center gap-4">
@@ -49,7 +56,59 @@ export default function SubscriptionsManagementPage() {
   const [savingPlan, setSavingPlan] = useState(false);
   const [togglingModule, setTogglingModule] = useState(null);
 
+  // ── Demandes d'upgrade ──
+  const [upgradeRequests, setUpgradeRequests] = useState([]);
+  const [upgradeLoading, setUpgradeLoading] = useState(false);
+  const [upgradeFilter, setUpgradeFilter] = useState('');
+  const [upgradePage, setUpgradePage] = useState(1);
+  const [upgradePagination, setUpgradePagination] = useState(null);
+  const [respondTarget, setRespondTarget] = useState(null);
+  const [respondNotes, setRespondNotes] = useState('');
+  const [responding, setResponding] = useState(false);
+
   useEffect(() => { loadData(); }, []);
+
+  const loadUpgradeRequests = async () => {
+    setUpgradeLoading(true);
+    try {
+      const res = await apiService.upgradeRequests.getAll({ per_page: 10, status: upgradeFilter || undefined, page: upgradePage });
+      setUpgradeRequests(res.data.data?.data || res.data.data || []);
+      setUpgradePagination(res.data.data?.pagination || null);
+    } catch {
+      toast.error('Erreur chargement demandes d\'upgrade');
+    } finally {
+      setUpgradeLoading(false);
+    }
+  };
+
+  useEffect(() => { loadUpgradeRequests(); }, [upgradeFilter, upgradePage]);
+
+  const openRespondModal = (request, action) => {
+    setRespondTarget({ request, action });
+    setRespondNotes('');
+  };
+
+  const handleRespond = async () => {
+    if (!respondTarget) return;
+    setResponding(true);
+    try {
+      const res = await apiService.upgradeRequests.respond(respondTarget.request.id, {
+        status: respondTarget.action,
+        admin_notes: respondNotes || undefined,
+      });
+      if (res.data.success) {
+        toast.success(res.data.message);
+        setRespondTarget(null);
+        setRespondNotes('');
+        loadUpgradeRequests();
+        loadData();
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Erreur lors de la réponse');
+    } finally {
+      setResponding(false);
+    }
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -214,6 +273,148 @@ export default function SubscriptionsManagementPage() {
           <StatCard icon={Package} label="Plans disponibles" value={stats.total_plans || 0} color={{ bg: 'bg-emerald-50', text: 'text-emerald-600' }} />
         </div>
       )}
+
+      {/* ── Demandes d'upgrade ── */}
+      <section>
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+          <div className="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">Demandes d'upgrade</h2>
+              <p className="text-xs text-gray-500 mt-0.5">Demandes envoyées par les établissements pour changer de plan</p>
+            </div>
+            <div className="flex gap-2 items-center">
+              <select
+                value={upgradeFilter}
+                onChange={(e) => { setUpgradeFilter(e.target.value); setUpgradePage(1); }}
+                className="h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+              >
+                <option value="">Tous les statuts</option>
+                <option value="pending">En attente</option>
+                <option value="approved">Approuvées</option>
+                <option value="rejected">Rejetées</option>
+                <option value="cancelled">Annulées</option>
+              </select>
+              <Button onClick={loadUpgradeRequests} size="sm" variant="outline" className="h-9">
+                Actualiser
+              </Button>
+            </div>
+          </div>
+
+          {upgradeLoading ? (
+            <div className="flex justify-center py-12">
+              <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : upgradeRequests.length === 0 ? (
+            <div className="text-center py-12">
+              <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+              <p className="text-gray-500 font-medium">Aucune demande d'upgrade</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-gray-50 border-b border-gray-200">
+                    {['Établissement', 'Changement de plan', 'Message', 'Statut', 'Date', ''].map(h => (
+                      <th key={h} className="text-left py-3.5 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {upgradeRequests.map(req => {
+                    const st = REQUEST_STATUS_STYLES[req.status] || REQUEST_STATUS_STYLES.pending;
+                    return (
+                      <tr key={req.id} className="hover:bg-gray-50 transition-colors">
+                        <td className="py-4 px-4">
+                          <p className="font-medium text-gray-900">{req.etablissement?.nom || '–'}</p>
+                          <p className="text-xs text-gray-400">{req.etablissement?.email || ''}</p>
+                        </td>
+                        <td className="py-4 px-4">
+                          <div className="flex items-center gap-2">
+                            <span className="text-gray-500">{req.current_plan?.display_name || '–'}</span>
+                            <span className="text-gray-400">→</span>
+                            <span className="font-semibold text-indigo-600">{req.requested_plan?.display_name || '–'}</span>
+                          </div>
+                        </td>
+                        <td className="py-4 px-4 text-gray-500 max-w-[220px]">
+                          {req.message || <span className="text-gray-300">–</span>}
+                        </td>
+                        <td className="py-4 px-4">
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${st.bg} ${st.text}`}>
+                            {req.status === 'pending' && <AlertTriangle className="w-3 h-3" />}
+                            {req.status === 'approved' && <CheckCircle2 className="w-3 h-3" />}
+                            {req.status === 'rejected' && <XCircle className="w-3 h-3" />}
+                            {st.label}
+                          </span>
+                          {req.admin_notes && (
+                            <p className="text-xs text-gray-400 mt-1 max-w-[180px] truncate" title={req.admin_notes}>
+                              {req.admin_notes}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-4 px-4 text-gray-500">
+                          {new Date(req.created_at).toLocaleDateString('fr-FR')}
+                        </td>
+                        <td className="py-4 px-4 text-right whitespace-nowrap">
+                          {req.status === 'pending' ? (
+                            <div className="flex gap-2 justify-end">
+                              <Button
+                                onClick={() => openRespondModal(req, 'approved')}
+                                size="sm"
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 shadow-sm"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> Approuver
+                              </Button>
+                              <Button
+                                onClick={() => openRespondModal(req, 'rejected')}
+                                variant="outline"
+                                size="sm"
+                                className="text-red-600 border-red-200 hover:bg-red-50 h-8"
+                              >
+                                <XCircle className="w-3.5 h-3.5 mr-1.5" /> Rejeter
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-gray-400">
+                              {req.responded_at ? new Date(req.responded_at).toLocaleDateString('fr-FR') : '–'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {upgradePagination && upgradePagination.last_page > 1 && (
+                <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-gray-50">
+                  <p className="text-xs text-gray-500">
+                    Page {upgradePagination.current_page || 1} sur {upgradePagination.last_page || 1}
+                  </p>
+                  <div className="flex gap-1">
+                    <Button
+                      onClick={() => setUpgradePage(p => Math.max(1, p - 1))}
+                      disabled={upgradePage <= 1}
+                      size="sm"
+                      variant="outline"
+                      className="h-8 w-8 p-0"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      onClick={() => setUpgradePage(p => p + 1)}
+                      disabled={upgradePage >= (upgradePagination.last_page || 1)}
+                      size="sm"
+                      variant="outline"
+                      className="h-8 w-8 p-0"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* ── Plans ── */}
       {plans.length > 0 && (
@@ -605,6 +806,79 @@ export default function SubscriptionsManagementPage() {
                   <Plus className="w-4 h-4 mr-2" /> Assigner
                 </Button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ── Respond Upgrade Modal ── */}
+      {respondTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setRespondTarget(null)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center gap-3 mb-6">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${respondTarget.action === 'approved' ? 'bg-emerald-50' : 'bg-red-50'}`}>
+                {respondTarget.action === 'approved'
+                  ? <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  : <XCircle className="w-5 h-5 text-red-600" />}
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">
+                  {respondTarget.action === 'approved' ? 'Approuver la demande' : 'Rejeter la demande'}
+                </h2>
+                <p className="text-sm text-gray-500">
+                  {respondTarget.request.etablissement?.nom || ''} — {respondTarget.request.current_plan?.display_name} → {respondTarget.request.requested_plan?.display_name}
+                </p>
+              </div>
+            </div>
+
+            {respondTarget.request.message && (
+              <div className="p-4 bg-gray-50 rounded-lg border border-gray-100 mb-4">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Message de l'établissement</p>
+                <p className="text-sm text-gray-700">« {respondTarget.request.message} »</p>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  {respondTarget.action === 'approved' ? 'Note (optionnel)' : 'Motif du rejet (optionnel)'}
+                </label>
+                <textarea
+                  value={respondNotes}
+                  onChange={(e) => setRespondNotes(e.target.value)}
+                  rows={4}
+                  placeholder="Cette note sera visible par l'établissement..."
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <Button variant="outline" onClick={() => setRespondTarget(null)} className="h-11 px-6">
+                  Annuler
+                </Button>
+                <Button
+                  onClick={handleRespond}
+                  disabled={responding}
+                  className={`h-11 px-6 shadow-sm text-white ${
+                    respondTarget.action === 'approved'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-red-600 hover:bg-red-700'
+                  }`}
+                >
+                  {responding ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                  ) : (
+                    respondTarget.action === 'approved'
+                      ? <CheckCircle2 className="w-4 h-4 mr-2" />
+                      : <XCircle className="w-4 h-4 mr-2" />
+                  )}
+                  {respondTarget.action === 'approved' ? "Approuver l'upgrade" : 'Rejeter la demande'}
+                </Button>
+              </div>
+              {respondTarget.action === 'approved' && (
+                <p className="text-xs text-emerald-600 bg-emerald-50 border border-emerald-100 rounded-lg p-3">
+                  L'établissement sera immédiatement basculé vers le plan {respondTarget.request.requested_plan?.display_name} après approbation.
+                </p>
+              )}
             </div>
           </div>
         </div>

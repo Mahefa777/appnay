@@ -411,6 +411,10 @@ Route::prefix('inventory')->group(function () {
     Route::put('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'update']);
         Route::delete('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'destroy']);
 });
+
+// ── Demandes d'upgrade d'abonnement (personnel de l'établissement) ──
+Route::post('subscription/upgrade-request', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'store']);
+Route::get('subscription/upgrade-requests/my', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'myRequests']);
 });
 
 // ── Auth Établissement (public — pas besoin d'être connecté) ──
@@ -512,6 +516,13 @@ Route::prefix('admin')->group(function () {
 
         // Establishment subscription
         Route::get('/by-etablissement/{etablissementId}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'getEtablissementSubscription']);
+    });
+
+    // ── Demandes d'upgrade d'abonnement (Super Admin) ──
+    Route::prefix('subscription-upgrade-requests')->group(function () {
+        Route::get('/', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'index']);
+        Route::get('/{id}', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'show']);
+        Route::post('/{id}/respond', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'respond']);
     });
 });
 
