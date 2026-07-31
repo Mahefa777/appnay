@@ -260,10 +260,15 @@ const PatientsPage = React.memo(function PatientsPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    if (!formData.name || !formData.phone) {
+    const newFieldErrors = {};
+    if (!formData.name?.trim()) newFieldErrors.nom = 'Le nom complet est obligatoire';
+    if (!formData.phone?.trim()) newFieldErrors.phone = 'Le téléphone est obligatoire';
+    if (Object.keys(newFieldErrors).length > 0) {
+      setFieldErrors(newFieldErrors);
       toast.error('Veuillez remplir les champs obligatoires');
       return;
     }
+    setFieldErrors({});
 
     setSubmitting(true);
 
@@ -629,6 +634,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                           value={formData.name}
                           onChange={(e) => setFormData({...formData, name: e.target.value})}
                           placeholder="Nom et prénom"
+                          className={(fieldErrors?.nom || fieldErrors?.prenom) ? 'border-red-500' : ''}
                         />
                         {(fieldErrors?.nom || fieldErrors?.prenom) && <p className="text-red-500 text-sm">{fieldErrors.nom || fieldErrors.prenom}</p>}
                       </div>
@@ -642,6 +648,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                           value={formData.phone}
                           onChange={(e) => setFormData({...formData, phone: e.target.value})}
                           placeholder="+261 34 00 000 00"
+                          className={fieldErrors?.phone ? 'border-red-500' : ''}
                         />
                         {fieldErrors?.phone && <p className="text-red-500 text-sm">{fieldErrors.phone}</p>}
                       </div>

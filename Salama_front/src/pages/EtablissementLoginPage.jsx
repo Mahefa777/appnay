@@ -10,6 +10,7 @@ export default function EtablissementLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // const login = async (email, password) => {
   //   const res = await apiService.loginEtablissement({ email, password });
@@ -24,6 +25,14 @@ export default function EtablissementLoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const newErrors = {};
+    if (!email.trim()) newErrors.email = "L'email est obligatoire";
+    if (!password) newErrors.password = 'Le mot de passe est obligatoire';
+    if (Object.keys(newErrors).length > 0) {
+      setFieldErrors(newErrors);
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
       const res = await login(email, password);
@@ -49,14 +58,16 @@ export default function EtablissementLoginPage() {
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <Label>Email</Label>
-            <Input type="email" value={email} onChange={e => setEmail(e.target.value)}
-              placeholder="votre@centre.mg" className="mt-1" disabled={loading} />
+            <Label>Email <span className="text-red-500">*</span></Label>
+            <Input type="email" value={email} onChange={e => { setEmail(e.target.value); if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: undefined })); }}
+              placeholder="votre@centre.mg" className={"mt-1" + (fieldErrors.email ? ' border-red-500' : '')} disabled={loading} />
+            {fieldErrors.email && <p className="text-red-500 text-sm mt-1">{fieldErrors.email}</p>}
           </div>
           <div>
-            <Label>Mot de passe</Label>
-            <Input type="password" value={password} onChange={e => setPassword(e.target.value)}
-              placeholder="••••••••" className="mt-1" disabled={loading} />
+            <Label>Mot de passe <span className="text-red-500">*</span></Label>
+            <Input type="password" value={password} onChange={e => { setPassword(e.target.value); if (fieldErrors.password) setFieldErrors(prev => ({ ...prev, password: undefined })); }}
+              placeholder="••••••••" className={"mt-1" + (fieldErrors.password ? ' border-red-500' : '')} disabled={loading} />
+            {fieldErrors.password && <p className="text-red-500 text-sm mt-1">{fieldErrors.password}</p>}
           </div>
           <Button type="submit" loading={loading} className="w-full bg-teal-600 hover:bg-teal-700 text-white">
             Accéder au système

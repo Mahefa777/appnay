@@ -48,6 +48,7 @@ export default function UsersPage() {
   const [modalMode, setModalMode]       = useState(null); // 'create' | 'edit'
   const [selectedUser, setSelectedUser] = useState(null);
   const [form, setForm]                 = useState(initialForm);
+  const [formErrors, setFormErrors]     = useState({});
   const [submitting, setSubmitting]     = useState(false);
 
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -85,11 +86,13 @@ export default function UsersPage() {
   const openCreate = () => {
     setSelectedUser(null);
     setForm(initialForm);
+    setFormErrors({});
     setModalMode('create');
   };
 
   const openEdit = (user) => {
     setSelectedUser(user);
+    setFormErrors({});
     setForm({
       nom: user.nom || '',
       prenom: user.prenom || '',
@@ -108,11 +111,30 @@ export default function UsersPage() {
     setForm(initialForm);
   };
 
-  const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
+  const handleChange = (field, value) => {
+    setForm(prev => ({ ...prev, [field]: value }));
+    if (formErrors[field]) setFormErrors(prev => ({ ...prev, [field]: undefined }));
+  };
 
   // ── Création / Édition ─────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const newErrors = {};
+    if (!form.nom?.trim()) newErrors.nom = 'Le nom est obligatoire';
+    if (!form.prenom?.trim()) newErrors.prenom = 'Le prénom est obligatoire';
+    if (modalMode === 'create') {
+      if (!form.password) newErrors.password = 'Le mot de passe est obligatoire';
+      else if (form.password.length < 6) newErrors.password = 'Le mot de passe doit contenir au moins 6 caractères';
+      if (!form.password_confirmation) newErrors.password_confirmation = 'La confirmation du mot de passe est obligatoire';
+      if (form.password !== form.password_confirmation) newErrors.password_confirmation = 'Les mots de passe ne correspondent pas';
+      if (!form.poste) newErrors.poste = 'Le poste est obligatoire';
+    }
+    if (Object.keys(newErrors).length > 0) {
+      setFormErrors(newErrors);
+      toast.error('Veuillez remplir les champs obligatoires');
+      return;
+    }
+    setFormErrors({});
     setSubmitting(true);
     try {
       let res;
@@ -347,11 +369,13 @@ export default function UsersPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Nom <span className="text-red-500">*</span></Label>
-                <Input value={form.nom} onChange={e => handleChange('nom', e.target.value)} required placeholder="Ex: RAKOTO" />
+                <Input value={form.nom} onChange={e => handleChange('nom', e.target.value)} placeholder="Ex: RAKOTO" className={formErrors.nom ? 'border-red-500' : ''} />
+                {formErrors.nom && <p className="text-red-500 text-sm mt-1">{formErrors.nom}</p>}
               </div>
               <div>
                 <Label>Prénom <span className="text-red-500">*</span></Label>
-                <Input value={form.prenom} onChange={e => handleChange('prenom', e.target.value)} required placeholder="Ex: Jean" />
+                <Input value={form.prenom} onChange={e => handleChange('prenom', e.target.value)} placeholder="Ex: Jean" className={formErrors.prenom ? 'border-red-500' : ''} />
+                {formErrors.prenom && <p className="text-red-500 text-sm mt-1">{formErrors.prenom}</p>}
               </div>
               <div className="col-span-2">
                 <Label>Email <span className="text-gray-400 text-xs">(optionnel)</span></Label>
@@ -359,21 +383,24 @@ export default function UsersPage() {
               </div>
               <div>
                 <Label>Mot de passe <span className="text-red-500">*</span></Label>
-                <Input type="password" value={form.password} onChange={e => handleChange('password', e.target.value)} required minLength={6} placeholder="Min. 6 caractères" />
+                <Input type="password" value={form.password} onChange={e => handleChange('password', e.target.value)} placeholder="Min. 6 caractères" className={formErrors.password ? 'border-red-500' : ''} />
+                {formErrors.password && <p className="text-red-500 text-sm mt-1">{formErrors.password}</p>}
               </div>
               <div>
                 <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-                <Input type="password" value={form.password_confirmation} onChange={e => handleChange('password_confirmation', e.target.value)} required placeholder="Répéter le mot de passe" />
+                <Input type="password" value={form.password_confirmation} onChange={e => handleChange('password_confirmation', e.target.value)} placeholder="Répéter le mot de passe" className={formErrors.password_confirmation ? 'border-red-500' : ''} />
+                {formErrors.password_confirmation && <p className="text-red-500 text-sm mt-1">{formErrors.password_confirmation}</p>}
               </div>
               <div>
                 <Label>Poste <span className="text-red-500">*</span></Label>
                 <select
                   value={form.poste}
                   onChange={e => handleChange('poste', e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (formErrors.poste ? ' border-red-500' : ' border-gray-300')}
                 >
                   {POSTES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
                 </select>
+                {formErrors.poste && <p className="text-red-500 text-sm mt-1">{formErrors.poste}</p>}
               </div>
               <div className="flex items-end">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -404,11 +431,13 @@ export default function UsersPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Nom <span className="text-red-500">*</span></Label>
-                <Input value={form.nom} onChange={e => handleChange('nom', e.target.value)} required />
+                <Input value={form.nom} onChange={e => handleChange('nom', e.target.value)} className={formErrors.nom ? 'border-red-500' : ''} />
+                {formErrors.nom && <p className="text-red-500 text-sm mt-1">{formErrors.nom}</p>}
               </div>
               <div>
                 <Label>Prénom <span className="text-red-500">*</span></Label>
-                <Input value={form.prenom} onChange={e => handleChange('prenom', e.target.value)} required />
+                <Input value={form.prenom} onChange={e => handleChange('prenom', e.target.value)} className={formErrors.prenom ? 'border-red-500' : ''} />
+                {formErrors.prenom && <p className="text-red-500 text-sm mt-1">{formErrors.prenom}</p>}
               </div>
               <div className="col-span-2">
                 <Label>Email</Label>
@@ -479,11 +508,11 @@ export default function UsersPage() {
           </p>
           <div className="space-y-4">
             <div>
-              <Label>Nouveau mot de passe</Label>
+              <Label>Nouveau mot de passe <span className="text-red-500">*</span></Label>
               <Input type="password" value={resetPwd} onChange={e => setResetPwd(e.target.value)} placeholder="Min. 6 caractères" minLength={6} />
             </div>
             <div>
-              <Label>Confirmer le mot de passe</Label>
+              <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
               <Input type="password" value={resetPwdConfirm} onChange={e => setResetPwdConfirm(e.target.value)} />
             </div>
           </div>

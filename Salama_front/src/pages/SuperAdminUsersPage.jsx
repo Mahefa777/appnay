@@ -47,6 +47,7 @@ export default function SuperAdminUsersPage() {
   const [modalMode, setModalMode] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [form, setForm] = useState(initialFormState);
+  const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -81,21 +82,41 @@ export default function SuperAdminUsersPage() {
   const openCreate = () => {
     setSelectedUser(null);
     setForm(initialFormState);
+    setFormErrors({});
     setModalMode('create');
   };
 
   const openEdit = (user) => {
     setSelectedUser(user);
+    setFormErrors({});
     setForm({ nom: user.nom, prenom: user.prenom, email: user.email, role: user.role, actif: user.actif, mot_de_passe: '', mot_de_passe_confirmation: '' });
     setModalMode('edit');
   };
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    if (formErrors[field]) setFormErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const newErrors = {};
+    if (!form.nom?.trim()) newErrors.nom = 'Le nom est obligatoire';
+    if (!form.prenom?.trim()) newErrors.prenom = 'Le prénom est obligatoire';
+    if (!form.email?.trim()) newErrors.email = "L'email est obligatoire";
+    if (modalMode === 'create') {
+      if (!form.mot_de_passe) newErrors.mot_de_passe = 'Le mot de passe est obligatoire';
+      else if (form.mot_de_passe.length < 8) newErrors.mot_de_passe = 'Le mot de passe doit contenir au moins 8 caractères';
+      if (!form.mot_de_passe_confirmation) newErrors.mot_de_passe_confirmation = 'La confirmation du mot de passe est obligatoire';
+      if (form.mot_de_passe !== form.mot_de_passe_confirmation) newErrors.mot_de_passe_confirmation = 'Les mots de passe ne correspondent pas';
+      if (!form.role) newErrors.role = 'Le rôle est obligatoire';
+    }
+    if (Object.keys(newErrors).length > 0) {
+      setFormErrors(newErrors);
+      toast.error('Veuillez remplir les champs obligatoires');
+      return;
+    }
+    setFormErrors({});
     setSubmitting(true);
     try {
       let res;
@@ -190,6 +211,7 @@ export default function SuperAdminUsersPage() {
     setModalMode(null);
     setSelectedUser(null);
     setForm(initialFormState);
+    setFormErrors({});
   };
 
   return (
@@ -358,32 +380,38 @@ export default function SuperAdminUsersPage() {
             <ModalBody>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Nom</Label>
-                  <Input value={form.nom} onChange={(e) => handleChange('nom', e.target.value)} required />
+                  <Label>Nom <span className="text-red-500">*</span></Label>
+                  <Input value={form.nom} onChange={(e) => handleChange('nom', e.target.value)} className={formErrors.nom ? 'border-red-500' : ''} />
+                  {formErrors.nom && <p className="text-red-500 text-sm mt-1">{formErrors.nom}</p>}
                 </div>
                 <div>
-                  <Label>Prénom</Label>
-                  <Input value={form.prenom} onChange={(e) => handleChange('prenom', e.target.value)} required />
+                  <Label>Prénom <span className="text-red-500">*</span></Label>
+                  <Input value={form.prenom} onChange={(e) => handleChange('prenom', e.target.value)} className={formErrors.prenom ? 'border-red-500' : ''} />
+                  {formErrors.prenom && <p className="text-red-500 text-sm mt-1">{formErrors.prenom}</p>}
                 </div>
                 <div className="col-span-2">
-                  <Label>Email</Label>
-                  <Input type="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} required />
+                  <Label>Email <span className="text-red-500">*</span></Label>
+                  <Input type="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} className={formErrors.email ? 'border-red-500' : ''} />
+                  {formErrors.email && <p className="text-red-500 text-sm mt-1">{formErrors.email}</p>}
                 </div>
                 <div>
-                  <Label>Mot de passe</Label>
-                  <Input type="password" value={form.mot_de_passe} onChange={(e) => handleChange('mot_de_passe', e.target.value)} required minLength={8} />
+                  <Label>Mot de passe <span className="text-red-500">*</span></Label>
+                  <Input type="password" value={form.mot_de_passe} onChange={(e) => handleChange('mot_de_passe', e.target.value)} className={formErrors.mot_de_passe ? 'border-red-500' : ''} />
+                  {formErrors.mot_de_passe && <p className="text-red-500 text-sm mt-1">{formErrors.mot_de_passe}</p>}
                 </div>
                 <div>
-                  <Label>Confirmer le mot de passe</Label>
-                  <Input type="password" value={form.mot_de_passe_confirmation} onChange={(e) => handleChange('mot_de_passe_confirmation', e.target.value)} required />
+                  <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
+                  <Input type="password" value={form.mot_de_passe_confirmation} onChange={(e) => handleChange('mot_de_passe_confirmation', e.target.value)} className={formErrors.mot_de_passe_confirmation ? 'border-red-500' : ''} />
+                  {formErrors.mot_de_passe_confirmation && <p className="text-red-500 text-sm mt-1">{formErrors.mot_de_passe_confirmation}</p>}
                 </div>
                 <div>
-                  <Label>Rôle</Label>
-                  <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <Label>Rôle <span className="text-red-500">*</span></Label>
+                  <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (formErrors.role ? ' border-red-500' : ' border-gray-300')}>
                     {ROLES.map((r) => (
                       <option key={r.value} value={r.value}>{r.label}</option>
                     ))}
                   </select>
+                  {formErrors.role && <p className="text-red-500 text-sm mt-1">{formErrors.role}</p>}
                 </div>
                 <div className="flex items-end">
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -410,16 +438,19 @@ export default function SuperAdminUsersPage() {
             <ModalBody>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Nom</Label>
-                  <Input value={form.nom} onChange={(e) => handleChange('nom', e.target.value)} required />
+                  <Label>Nom <span className="text-red-500">*</span></Label>
+                  <Input value={form.nom} onChange={(e) => handleChange('nom', e.target.value)} className={formErrors.nom ? 'border-red-500' : ''} />
+                  {formErrors.nom && <p className="text-red-500 text-sm mt-1">{formErrors.nom}</p>}
                 </div>
                 <div>
-                  <Label>Prénom</Label>
-                  <Input value={form.prenom} onChange={(e) => handleChange('prenom', e.target.value)} required />
+                  <Label>Prénom <span className="text-red-500">*</span></Label>
+                  <Input value={form.prenom} onChange={(e) => handleChange('prenom', e.target.value)} className={formErrors.prenom ? 'border-red-500' : ''} />
+                  {formErrors.prenom && <p className="text-red-500 text-sm mt-1">{formErrors.prenom}</p>}
                 </div>
                 <div className="col-span-2">
-                  <Label>Email</Label>
-                  <Input type="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} required />
+                  <Label>Email <span className="text-red-500">*</span></Label>
+                  <Input type="email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} className={formErrors.email ? 'border-red-500' : ''} />
+                  {formErrors.email && <p className="text-red-500 text-sm mt-1">{formErrors.email}</p>}
                 </div>
                 <div>
                   <Label>Rôle</Label>
@@ -476,11 +507,11 @@ export default function SuperAdminUsersPage() {
             </p>
             <div className="space-y-4">
               <div>
-                <Label>Nouveau mot de passe</Label>
+                <Label>Nouveau mot de passe <span className="text-red-500">*</span></Label>
                 <Input type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} minLength={8} />
               </div>
               <div>
-                <Label>Confirmer le mot de passe</Label>
+                <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
                 <Input type="password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} />
               </div>
             </div>

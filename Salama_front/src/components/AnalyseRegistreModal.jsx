@@ -208,25 +208,27 @@ export default function AnalyseRegistreModal({
               </div>
 
               <div>
-                <Label htmlFor="nom">Nom *</Label>
+                <Label htmlFor="nom">Nom <span className="text-red-500">*</span></Label>
                 <Input
                   id="nom"
                   placeholder="Nom du patient"
                   value={formData.nom}
                   onChange={e => handleChange('nom', e.target.value)}
                   disabled={loading}
+                  className={errors.nom ? 'border-red-500' : ''}
                 />
                 {errors.nom && <p className="text-red-500 text-xs mt-1">{errors.nom}</p>}
               </div>
 
               <div>
-                <Label htmlFor="prenom">Prénom *</Label>
+                <Label htmlFor="prenom">Prénom <span className="text-red-500">*</span></Label>
                 <Input
                   id="prenom"
                   placeholder="Prénom du patient"
                   value={formData.prenom}
                   onChange={e => handleChange('prenom', e.target.value)}
                   disabled={loading}
+                  className={errors.prenom ? 'border-red-500' : ''}
                 />
                 {errors.prenom && <p className="text-red-500 text-xs mt-1">{errors.prenom}</p>}
               </div>
@@ -286,7 +288,7 @@ export default function AnalyseRegistreModal({
           {/* Examens */}
           <div className="space-y-4 border-t pt-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-medium text-gray-800">Examens</h3>
+              <h3 className="text-base font-medium text-gray-800">Examens <span className="text-red-500">*</span></h3>
             </div>
 
             {formData.examens.map((examen, index) => (
@@ -306,13 +308,14 @@ export default function AnalyseRegistreModal({
                 </div>
 
                 <div>
-                  <Label htmlFor={`examen_${index}_nom`}>Nom de l'examen *</Label>
+                  <Label htmlFor={`examen_${index}_nom`}>Nom de l'examen <span className="text-red-500">*</span></Label>
                   <Input
                     id={`examen_${index}_nom`}
                     placeholder="Ex: UCBU, Antibiogramme, Créatininémie, HBBIC"
                     value={examen.nom_examen}
                     onChange={e => handleExamenChange(index, 'nom_examen', e.target.value)}
                     disabled={loading}
+                    className={errors[`examen_${index}_nom`] ? 'border-red-500' : ''}
                   />
                   {errors[`examen_${index}_nom`] && (
                     <p className="text-red-500 text-xs mt-1">{errors[`examen_${index}_nom`]}</p>

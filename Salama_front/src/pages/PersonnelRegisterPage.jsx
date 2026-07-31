@@ -26,20 +26,29 @@ export default function PersonnelRegisterPage() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const handleChange = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
     setError('');
+    if (fieldErrors[field]) setFieldErrors(prev => ({ ...prev, [field]: undefined }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-
-    if (form.password !== form.password_confirmation) {
-      setError('Les mots de passe ne correspondent pas');
+    const newErrors = {};
+    if (!form.prenom.trim()) newErrors.prenom = 'Le prénom est obligatoire';
+    if (!form.nom.trim()) newErrors.nom = 'Le nom est obligatoire';
+    if (!form.poste) newErrors.poste = 'Le poste est obligatoire';
+    if (!form.password) newErrors.password = 'Le mot de passe est obligatoire';
+    if (!form.password_confirmation) newErrors.password_confirmation = 'La confirmation du mot de passe est obligatoire';
+    if (form.password !== form.password_confirmation) newErrors.password_confirmation = 'Les mots de passe ne correspondent pas';
+    if (Object.keys(newErrors).length > 0) {
+      setFieldErrors(newErrors);
       return;
     }
+    setFieldErrors({});
 
     setLoading(true);
     try {
@@ -91,47 +100,52 @@ export default function PersonnelRegisterPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Prénom *</Label>
-              <Input placeholder="Jean" className="mt-1"
+              <Label>Prénom <span className="text-red-500">*</span></Label>
+              <Input placeholder="Jean" className={"mt-1" + (fieldErrors.prenom ? ' border-red-500' : '')}
                 value={form.prenom} onChange={e => handleChange('prenom', e.target.value)}
                 disabled={loading} />
+              {fieldErrors.prenom && <p className="text-red-500 text-sm mt-1">{fieldErrors.prenom}</p>}
             </div>
             <div>
-              <Label>Nom *</Label>
-              <Input placeholder="RAKOTO" className="mt-1"
+              <Label>Nom <span className="text-red-500">*</span></Label>
+              <Input placeholder="RAKOTO" className={"mt-1" + (fieldErrors.nom ? ' border-red-500' : '')}
                 value={form.nom} onChange={e => handleChange('nom', e.target.value)}
                 disabled={loading} />
+              {fieldErrors.nom && <p className="text-red-500 text-sm mt-1">{fieldErrors.nom}</p>}
             </div>
           </div>
 
           <div>
-            <Label>Poste *</Label>
+            <Label>Poste <span className="text-red-500">*</span></Label>
             <select
               value={form.poste}
               onChange={e => handleChange('poste', e.target.value)}
               disabled={loading}
-              className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className={"mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (fieldErrors.poste ? ' border-red-500' : ' border-gray-300')}
             >
               <option value="">Sélectionner un poste</option>
               {POSTES.map(p => (
                 <option key={p.value} value={p.value}>{p.label}</option>
               ))}
             </select>
+            {fieldErrors.poste && <p className="text-red-500 text-sm mt-1">{fieldErrors.poste}</p>}
           </div>
 
           <div>
-            <Label>Mot de passe *</Label>
-            <Input type="password" placeholder="••••••••" className="mt-1"
+            <Label>Mot de passe <span className="text-red-500">*</span></Label>
+            <Input type="password" placeholder="••••••••" className={"mt-1" + (fieldErrors.password ? ' border-red-500' : '')}
               value={form.password} onChange={e => handleChange('password', e.target.value)}
               disabled={loading} />
+            {fieldErrors.password && <p className="text-red-500 text-sm mt-1">{fieldErrors.password}</p>}
           </div>
 
           <div>
-            <Label>Confirmer le mot de passe *</Label>
-            <Input type="password" placeholder="••••••••" className="mt-1"
+            <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
+            <Input type="password" placeholder="••••••••" className={"mt-1" + (fieldErrors.password_confirmation ? ' border-red-500' : '')}
               value={form.password_confirmation}
               onChange={e => handleChange('password_confirmation', e.target.value)}
               disabled={loading} />
+            {fieldErrors.password_confirmation && <p className="text-red-500 text-sm mt-1">{fieldErrors.password_confirmation}</p>}
           </div>
 
           <Button type="submit" loading={loading}

@@ -32,6 +32,8 @@ const cleanDate = (val) => {
   return val.includes('T') ? val.split('T')[0] : val.split(' ')[0];
 };
 
+const RequiredStar = () => <span className="text-red-500"> *</span>;
+
 // ─── Composant ────────────────────────────────────────────────────────────────
 /**
  * RegistreCpnEchoModal
@@ -167,7 +169,7 @@ export default function RegistreCpnEchoModal({
         date_registre: formData.date_registre,
         nom:        formData.nom.trim(),
         prenom:     formData.prenom.trim(),
-        age:        formData.age        || null,
+        age:        formData.age !== '' && formData.age != null ? Number(formData.age) : null,
         telephone:  formData.telephone  || null,
         adresse:    formData.adresse    || null,
         profession: formData.profession || null,
@@ -274,8 +276,8 @@ export default function RegistreCpnEchoModal({
 
               {/* Date registre */}
               <div>
-                <Label htmlFor="date_registre">Date registre *</Label>
-                <Input id="date_registre" type="date" className="mt-1"
+                <Label htmlFor="date_registre">Date registre<RequiredStar /></Label>
+                <Input id="date_registre" type="date" className={"mt-1" + (errors.date_registre ? ' border-red-500' : '')}
                   value={formData.date_registre}
                   onChange={e => handleChange('date_registre', e.target.value)}
                   disabled={loading} />
@@ -292,9 +294,9 @@ export default function RegistreCpnEchoModal({
               </div>
 
               <div>
-                <Label htmlFor="type">Type*</Label>
+                <Label htmlFor="type">Type<RequiredStar /></Label>
                 <Select value={formData.type} onValueChange={value => handleChange('type', value)}>
-                  <SelectTrigger id="type" className="mt-1">
+                  <SelectTrigger id="type" className={"mt-1" + (errors.type ? ' border-red-500' : '')}>
                     <SelectValue placeholder="Sélectionner le type" />
                   </SelectTrigger>
                   <SelectContent>
@@ -307,8 +309,8 @@ export default function RegistreCpnEchoModal({
 
               {/* Nom */}
               <div>
-                <Label htmlFor="nom">Nom *</Label>
-                <Input id="nom" placeholder="Ex: RAKOTO" className="mt-1"
+                <Label htmlFor="nom">Nom<RequiredStar /></Label>
+                <Input id="nom" placeholder="Ex: RAKOTO" className={"mt-1" + (errors.nom ? ' border-red-500' : '')}
                   value={formData.nom}
                   onChange={e => handleChange('nom', e.target.value)}
                   disabled={loading} />
@@ -317,8 +319,8 @@ export default function RegistreCpnEchoModal({
 
               {/* Prénom */}
               <div>
-                <Label htmlFor="prenom">Prénom *</Label>
-                <Input id="prenom" placeholder="Ex: Jeanne" className="mt-1"
+                <Label htmlFor="prenom">Prénom<RequiredStar /></Label>
+                <Input id="prenom" placeholder="Ex: Jeanne" className={"mt-1" + (errors.prenom ? ' border-red-500' : '')}
                   value={formData.prenom}
                   onChange={e => handleChange('prenom', e.target.value)}
                   disabled={loading} />
@@ -328,7 +330,7 @@ export default function RegistreCpnEchoModal({
               {/* Âge */}
               <div>
                 <Label htmlFor="age">Âge</Label>
-                <Input id="age" placeholder="Ex: 23 ans" className="mt-1"
+                <Input id="age" type="number" min="0" placeholder="Ex: 23" className="mt-1"
                   value={formData.age}
                   onChange={e => handleChange('age', e.target.value)}
                   disabled={loading} />

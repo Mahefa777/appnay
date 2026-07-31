@@ -25,6 +25,7 @@ export default function PharmacyPage() {
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedPharmacy, setSelectedPharmacy] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, pharmacy: null });
+  const [pharmErrors, setPharmErrors] = useState({});
   
   const [formData, setFormData] = useState({
     nom: '',
@@ -95,10 +96,12 @@ export default function PharmacyPage() {
   });
 
   const handleSave = async () => {
-    if (!formData.nom) {
+    if (!formData.nom?.trim()) {
+      setPharmErrors({ nom: 'Le nom de la pharmacie est obligatoire' });
       toast.error('Le nom de la pharmacie est obligatoire');
       return;
     }
+    setPharmErrors({});
     
     try {
       const { data } = isEditDialogOpen
@@ -162,9 +165,11 @@ export default function PharmacyPage() {
 
   const handleAssignPharmacien = async () => {
     if (!selectedPharmacy || !formData.pharmacien_id) {
+      setPharmErrors({ pharmacien_id: 'Veuillez sélectionner un pharmacien' });
       toast.error('Veuillez sélectionner un pharmacien');
       return;
     }
+    setPharmErrors({});
     
     try {
       const { data } = await api.put(`/pharmacies/${selectedPharmacy.id}/assign-pharmacien`, {
@@ -278,12 +283,14 @@ export default function PharmacyPage() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
-                <label className="text-sm font-medium">Nom de la pharmacie *</label>
+                <label className="text-sm font-medium">Nom de la pharmacie <span className="text-red-500">*</span></label>
                 <Input
                   value={formData.nom}
-                  onChange={(e) => setFormData({...formData, nom: e.target.value})}
+                  onChange={(e) => { setFormData({...formData, nom: e.target.value}); if (pharmErrors.nom) setPharmErrors({ ...pharmErrors, nom: undefined }); }}
                   placeholder="Nom de la pharmacie"
+                  className={pharmErrors.nom ? 'border-red-500' : ''}
                 />
+                {pharmErrors.nom && <p className="text-red-500 text-sm mt-1">{pharmErrors.nom}</p>}
               </div>
 
               <div>
@@ -600,11 +607,11 @@ export default function PharmacyPage() {
               />
             </div>
             <div>
-              <label className="text-sm font-medium">Pharmacien responsable</label>
+              <label className="text-sm font-medium">Pharmacien responsable <span className="text-red-500">*</span></label>
               <select
                 value={formData.pharmacien_id}
-                onChange={(e) => setFormData({...formData, pharmacien_id: e.target.value})}
-                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                onChange={(e) => { setFormData({...formData, pharmacien_id: e.target.value}); if (pharmErrors.pharmacien_id) setPharmErrors({ ...pharmErrors, pharmacien_id: undefined }); }}
+                className={"w-full h-10 px-3 rounded-md border bg-background text-sm" + (pharmErrors.pharmacien_id ? ' border-red-500' : ' border-input')}
               >
                 <option value="">Sélectionner un pharmacien</option>
                 {pharmaciens.map(pharmacien => (
@@ -613,6 +620,7 @@ export default function PharmacyPage() {
                   </option>
                 ))}
               </select>
+              {pharmErrors.pharmacien_id && <p className="text-red-500 text-sm mt-1">{pharmErrors.pharmacien_id}</p>}
             </div>
             <div className="flex gap-2 justify-end">
               <Button variant="outline" onClick={() => setIsAssignDialogOpen(false)}>Annuler</Button>

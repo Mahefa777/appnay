@@ -94,7 +94,10 @@ export default function PatientSearchInput({ onPatientSelect, loading = false })
           {patients.map((patient) => (
             <div
               key={patient.id}
-              onClick={() => handlePatientClick(patient)}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                handlePatientClick(patient);
+              }}
               className="px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
             >
               <div className="flex items-center justify-between">

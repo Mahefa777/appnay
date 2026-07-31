@@ -21,15 +21,30 @@ export default function SuperadminEtablissementCreatePage({ enabled = false }) {
   const prefill = location?.state?.prefill || null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setError('');
+    if (fieldErrors[field]) setFieldErrors(prev => ({ ...prev, [field]: undefined }));
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    const newErrors = {};
+    if (!form.secret_key.trim()) newErrors.secret_key = 'La clé secrète est obligatoire';
+    if (!form.nom.trim()) newErrors.nom = "Le nom de l'établissement est obligatoire";
+    if (!form.email.trim()) newErrors.email = "L'email est obligatoire";
+    if (!form.password) newErrors.password = 'Le mot de passe est obligatoire';
+    else if (form.password.length < 6) newErrors.password = 'Le mot de passe doit contenir au moins 6 caractères';
+    if (!form.password_confirmation) newErrors.password_confirmation = 'La confirmation du mot de passe est obligatoire';
+    if (form.password !== form.password_confirmation) newErrors.password_confirmation = 'Les mots de passe ne correspondent pas';
+    if (Object.keys(newErrors).length > 0) {
+      setFieldErrors(newErrors);
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
 
     try {
@@ -89,56 +104,66 @@ export default function SuperadminEtablissementCreatePage({ enabled = false }) {
 
         <form onSubmit={handleSubmit} className="grid gap-6">
           <div>
-            <Label>Clé secrète</Label>
+            <Label>Clé secrète <span className="text-red-500">*</span></Label>
             <Input
               type="password"
               placeholder="Clé secrète superadmin"
               value={form.secret_key}
               onChange={(e) => handleChange('secret_key', e.target.value)}
               disabled={loading}
+              className={fieldErrors.secret_key ? 'border-red-500' : ''}
             />
+            {fieldErrors.secret_key && <p className="text-red-500 text-sm mt-1">{fieldErrors.secret_key}</p>}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <Label>Nom de l’établissement</Label>
+              <Label>Nom de l’établissement <span className="text-red-500">*</span></Label>
               <Input
                 placeholder="Centre Médical Salama"
                 value={form.nom}
                 onChange={(e) => handleChange('nom', e.target.value)}
                 disabled={loading}
+                className={fieldErrors.nom ? 'border-red-500' : ''}
               />
+              {fieldErrors.nom && <p className="text-red-500 text-sm mt-1">{fieldErrors.nom}</p>}
             </div>
             <div>
-              <Label>Email</Label>
+              <Label>Email <span className="text-red-500">*</span></Label>
               <Input
                 type="email"
                 placeholder="contact@centre.mg"
                 value={form.email}
                 onChange={(e) => handleChange('email', e.target.value)}
                 disabled={loading}
+                className={fieldErrors.email ? 'border-red-500' : ''}
               />
+              {fieldErrors.email && <p className="text-red-500 text-sm mt-1">{fieldErrors.email}</p>}
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <Label>Mot de passe</Label>
+              <Label>Mot de passe <span className="text-red-500">*</span></Label>
               <Input
                 type="password"
                 placeholder="••••••••"
                 value={form.password}
                 onChange={(e) => handleChange('password', e.target.value)}
                 disabled={loading}
+                className={fieldErrors.password ? 'border-red-500' : ''}
               />
+              {fieldErrors.password && <p className="text-red-500 text-sm mt-1">{fieldErrors.password}</p>}
             </div>
             <div>
-              <Label>Confirmer le mot de passe</Label>
+              <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
               <Input
                 type="password"
                 placeholder="••••••••"
                 value={form.password_confirmation}
                 onChange={(e) => handleChange('password_confirmation', e.target.value)}
                 disabled={loading}
+                className={fieldErrors.password_confirmation ? 'border-red-500' : ''}
               />
+              {fieldErrors.password_confirmation && <p className="text-red-500 text-sm mt-1">{fieldErrors.password_confirmation}</p>}
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

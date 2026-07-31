@@ -36,6 +36,7 @@ export default function RendezVousPage() {
   const [searchPatient, setSearchPatient] = useState('');
   const [patientSearchResults, setPatientSearchResults] = useState([]);
   const [showPatientDropdown, setShowPatientDropdown] = useState(false);
+  const [rdvErrors, setRdvErrors] = useState({});
 
   const [formData, setFormData] = useState({
     id_patient: '',
@@ -92,6 +93,7 @@ export default function RendezVousPage() {
     setFormData({ id_patient: '', id_utilisateur: '', date_rdv: '', heure_rdv: '09:00', motif: '', notes: '', statut: 'planifié' });
     setSearchPatient('');
     setPatientSearchResults([]);
+    setRdvErrors({});
     setEditingRdv(null);
   };
 
@@ -111,10 +113,18 @@ export default function RendezVousPage() {
   };
 
   const handleSave = async () => {
-    if (!formData.id_patient || !formData.id_utilisateur || !formData.date_rdv || !formData.heure_rdv || !formData.motif) {
+    const newErrors = {};
+    if (!formData.id_patient) newErrors.id_patient = 'Le patient est obligatoire';
+    if (!formData.id_utilisateur) newErrors.id_utilisateur = 'Le médecin est obligatoire';
+    if (!formData.date_rdv) newErrors.date_rdv = 'La date est obligatoire';
+    if (!formData.heure_rdv) newErrors.heure_rdv = "L'heure est obligatoire";
+    if (!formData.motif?.trim()) newErrors.motif = 'Le motif est obligatoire';
+    if (Object.keys(newErrors).length > 0) {
+      setRdvErrors(newErrors);
       toast.error('Veuillez remplir tous les champs obligatoires');
       return;
     }
+    setRdvErrors({});
     try {
       const payload = {
         ...formData,
@@ -338,9 +348,10 @@ export default function RendezVousPage() {
                 <Input
                   placeholder="Rechercher un patient..."
                   value={searchPatient}
-                  onChange={(e) => { setSearchPatient(e.target.value); setFormData({ ...formData, id_patient: '' }); setShowPatientDropdown(true); }}
+                  onChange={(e) => { setSearchPatient(e.target.value); setFormData({ ...formData, id_patient: '' }); setShowPatientDropdown(true); if (rdvErrors.id_patient) setRdvErrors({ ...rdvErrors, id_patient: undefined }); }}
                   onFocus={() => setShowPatientDropdown(true)}
                   onBlur={() => setTimeout(() => setShowPatientDropdown(false), 200)}
+                  className={rdvErrors.id_patient ? 'border-red-500' : ''}
                 />
                 {showPatientDropdown && searchPatient.length >= 2 && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
@@ -354,6 +365,7 @@ export default function RendezVousPage() {
                               setFormData({ ...formData, id_patient: p.id });
                               setSearchPatient(p.nom_complet || `${p.prenom} ${p.nom}`);
                               setShowPatientDropdown(false);
+                              if (rdvErrors.id_patient) setRdvErrors({ ...rdvErrors, id_patient: undefined });
                             }}
                           >
                             <span className="font-medium">{p.nom_complet || `${p.prenom} ${p.nom}`}</span>
@@ -385,14 +397,15 @@ export default function RendezVousPage() {
                   </div>
                 )}
               </div>
+              {rdvErrors.id_patient && <p className="text-red-500 text-sm mt-1">{rdvErrors.id_patient}</p>}
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Médecin <span className="text-red-500">*</span></label>
               <select
                 value={formData.id_utilisateur}
-                onChange={(e) => setFormData({ ...formData, id_utilisateur: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                onChange={(e) => { setFormData({ ...formData, id_utilisateur: e.target.value }); if (rdvErrors.id_utilisateur) setRdvErrors({ ...rdvErrors, id_utilisateur: undefined }); }}
+                className={"w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" + (rdvErrors.id_utilisateur ? ' border-red-500' : ' border-gray-300')}
               >
                 <option value="">Sélectionner un médecin</option>
                 {utilisateurs.map((u) => (
@@ -401,16 +414,19 @@ export default function RendezVousPage() {
                   </option>
                 ))}
               </select>
+              {rdvErrors.id_utilisateur && <p className="text-red-500 text-sm mt-1">{rdvErrors.id_utilisateur}</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Date <span className="text-red-500">*</span></label>
-                <Input type="date" value={formData.date_rdv} onChange={(e) => setFormData({ ...formData, date_rdv: e.target.value })} />
+                <Input type="date" value={formData.date_rdv} onChange={(e) => { setFormData({ ...formData, date_rdv: e.target.value }); if (rdvErrors.date_rdv) setRdvErrors({ ...rdvErrors, date_rdv: undefined }); }} className={rdvErrors.date_rdv ? 'border-red-500' : ''} />
+                {rdvErrors.date_rdv && <p className="text-red-500 text-sm mt-1">{rdvErrors.date_rdv}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Heure <span className="text-red-500">*</span></label>
-                <Input type="time" value={formData.heure_rdv} onChange={(e) => setFormData({ ...formData, heure_rdv: e.target.value })} />
+                <Input type="time" value={formData.heure_rdv} onChange={(e) => { setFormData({ ...formData, heure_rdv: e.target.value }); if (rdvErrors.heure_rdv) setRdvErrors({ ...rdvErrors, heure_rdv: undefined }); }} className={rdvErrors.heure_rdv ? 'border-red-500' : ''} />
+                {rdvErrors.heure_rdv && <p className="text-red-500 text-sm mt-1">{rdvErrors.heure_rdv}</p>}
               </div>
             </div>
 
@@ -418,10 +434,11 @@ export default function RendezVousPage() {
               <label className="block text-sm font-medium text-gray-700 mb-1">Motif <span className="text-red-500">*</span></label>
               <textarea
                 value={formData.motif}
-                onChange={(e) => setFormData({ ...formData, motif: e.target.value })}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[60px]"
+                onChange={(e) => { setFormData({ ...formData, motif: e.target.value }); if (rdvErrors.motif) setRdvErrors({ ...rdvErrors, motif: undefined }); }}
+                className={"w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[60px]" + (rdvErrors.motif ? ' border-red-500' : ' border-gray-300')}
                 placeholder="Motif du rendez-vous"
               />
+              {rdvErrors.motif && <p className="text-red-500 text-sm mt-1">{rdvErrors.motif}</p>}
             </div>
 
             <div>

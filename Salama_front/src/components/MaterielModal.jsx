@@ -197,13 +197,14 @@ export default function MaterielModal({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="nom">Nom du matériel *</Label>
+                <Label htmlFor="nom">Nom du matériel <span className="text-red-500">*</span></Label>
                 <Input
                   id="nom"
                   placeholder="Ex: Glucomètre, Boite à pansement"
                   value={formData.nom}
                   onChange={e => handleChange('nom', e.target.value)}
                   disabled={loading}
+                  className={errors.nom ? 'border-red-500' : ''}
                 />
                 {errors.nom && <p className="text-red-500 text-xs mt-1">{errors.nom}</p>}
               </div>
@@ -217,6 +218,7 @@ export default function MaterielModal({
                   value={formData.quantite}
                   onChange={e => handleChange('quantite', parseInt(e.target.value) || 0)}
                   disabled={loading}
+                  className={errors.quantite ? 'border-red-500' : ''}
                 />
                 {errors.quantite && <p className="text-red-500 text-xs mt-1">{errors.quantite}</p>}
               </div>
@@ -293,13 +295,14 @@ export default function MaterielModal({
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="md:col-span-2">
-                      <Label htmlFor={`composant_${index}_nom`}>Nom du composant *</Label>
+                      <Label htmlFor={`composant_${index}_nom`}>Nom du composant <span className="text-red-500">*</span></Label>
                       <Input
                         id={`composant_${index}_nom`}
                         placeholder="Ex: Pince de Kocher avec griffe"
                         value={composant.nom_composant}
                         onChange={e => handleComposantChange(index, 'nom_composant', e.target.value)}
                         disabled={loading}
+                        className={errors[`composant_${index}_nom`] ? 'border-red-500' : ''}
                       />
                       {errors[`composant_${index}_nom`] && (
                         <p className="text-red-500 text-xs mt-1">{errors[`composant_${index}_nom`]}</p>

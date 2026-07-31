@@ -199,7 +199,7 @@ export default function WaitingQueuePage() {
 
       <Card className="bg-slate-50 border border-slate-200 mb-6">
         <CardContent className="p-4 flex flex-col sm:flex-row items-center gap-4">
-          <div className="text-sm font-semibold text-slate-700 whitespace-nowrap">Ajout rapide (Visiteur) :</div>
+          <div className="text-sm font-semibold text-slate-700 whitespace-nowrap">Ajout rapide (Visiteur) : <span className="text-red-500">*</span></div>
           <form onSubmit={handleAddVisitor} className="flex-1 flex flex-col sm:flex-row gap-3 w-full">
             <input 
               type="text" 

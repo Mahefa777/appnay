@@ -503,7 +503,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         value={formData.nom || ''}
                         onChange={(e) => handleInputChange('nom', e.target.value)}
                         placeholder="Ex: Dupont"
-                        className="mt-1"
+                        className={"mt-1" + (errors.nom ? ' border-red-500' : '')}
                         disabled={loading}
                       />
                       {errors.nom && (
@@ -520,7 +520,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         value={formData.prenom || ''}
                         onChange={(e) => handleInputChange('prenom', e.target.value)}
                         placeholder="Ex: Jean"
-                        className="mt-1"
+                        className={"mt-1" + (errors.prenom ? ' border-red-500' : '')}
                         disabled={loading}
                       />
                       {errors.prenom && (
@@ -537,7 +537,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         value={formData.telephone || ''}
                         onChange={(e) => handleInputChange('telephone', e.target.value)}
                         placeholder="Ex: 034 12 345 67"
-                        className="mt-1"
+                        className={"mt-1" + (errors.telephone ? ' border-red-500' : '')}
                         disabled={loading}
                       />
                       {errors.telephone && (
@@ -556,7 +556,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         value={formData.age || ''}
                         onChange={(e) => handleInputChange('age', e.target.value)}
                         placeholder="Ex: 35"
-                        className="mt-1"
+                        className={"mt-1" + (errors.age ? ' border-red-500' : '')}
                         disabled={loading}
                       />
                       {errors.age && (
@@ -569,7 +569,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         Sexe <span className="text-red-500">*</span>
                       </Label>
                       <Select value={formData.sexe || ''} onValueChange={(value) => handleInputChange('sexe', value)}>
-                        <SelectTrigger className="mt-1">
+                        <SelectTrigger className={"mt-1" + (errors.sexe ? ' border-red-500' : '')}>
                           <SelectValue placeholder="Sélectionner" />
                         </SelectTrigger>
                         <SelectContent>
@@ -823,7 +823,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                       onValueChange={(value) => handleInputChange('motif', value)}
                       disabled={loading}
                     >
-                      <SelectTrigger className="mt-1">
+                      <SelectTrigger className={"mt-1" + (errors.motif ? ' border-red-500' : '')}>
                         <SelectValue placeholder="Sélectionner un motif" />
                       </SelectTrigger>
                       <SelectContent>
@@ -849,7 +849,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         value={formData.autre_motif}
                         onChange={(e) => handleInputChange('autre_motif', e.target.value)}
                         placeholder="Veuillez décrire le motif de consultation..."
-                        className="mt-1"
+                        className={"mt-1" + (errors.autre_motif ? ' border-red-500' : '')}
                         disabled={loading}
                       />
                       {errors.autre_motif && (
@@ -860,7 +860,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
 
                   {/* Statut du patient */}
                   <div>
-                    <Label htmlFor="statut">Statut du patient *</Label>
+                    <Label htmlFor="statut">Statut du patient <span className="text-red-500">*</span></Label>
                     <select
                       id="statut"
                       value={formData.statut}
@@ -950,7 +950,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                       value={formData.montant}
                       onChange={(e) => handleInputChange('montant', e.target.value)}
                       placeholder="Ex: 25000"
-                      className="mt-1"
+                      className={"mt-1" + (errors.montant ? ' border-red-500' : '')}
                       disabled={loading}
                     />
                     {errors.montant && (

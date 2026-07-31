@@ -104,7 +104,7 @@ export default function SignesVitauxHistory({ traitementId, readOnly = false }) 
           
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <div className="col-span-2 md:col-span-3 lg:col-span-1">
-              <Label className="text-xs">Date et Heure</Label>
+              <Label className="text-xs">Date et Heure <span className="text-red-500">*</span></Label>
               <Input 
                 type="datetime-local" 
                 value={formData.measured_at} 

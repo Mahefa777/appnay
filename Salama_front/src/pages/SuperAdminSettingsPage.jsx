@@ -23,6 +23,7 @@ export default function SuperAdminSettingsPage() {
   const [loading, setLoading]           = useState(!settings);
   const [saving, setSaving]             = useState(false);
   const [saved, setSaved]               = useState(false);
+  const [formErrors, setFormErrors]     = useState({});
   const [logoMode, setLogoMode]         = useState('url');
   const [logoFile, setLogoFile]         = useState(null);
   const [logoPreview, setLogoPreview]   = useState(settings?.logo_url || null);
@@ -49,6 +50,7 @@ export default function SuperAdminSettingsPage() {
     setForm(prev => ({ ...prev, [field]: value }));
     setSaved(false);
     if (field === 'logo_url') setLogoPreview(value || null);
+    if (formErrors[field]) setFormErrors(prev => ({ ...prev, [field]: undefined }));
   };
 
   const handleFileChange = (e) => {
@@ -88,6 +90,14 @@ export default function SuperAdminSettingsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const newErrors = {};
+    if (!form.nom_centre?.trim()) newErrors.nom_centre = 'Le nom du centre est obligatoire';
+    if (Object.keys(newErrors).length > 0) {
+      setFormErrors(newErrors);
+      toast.error('Veuillez remplir les champs obligatoires');
+      return;
+    }
+    setFormErrors({});
     // Récupérer l'URL uploadée si un fichier est en attente
     let finalLogoUrl = form.logo_url;
     if (logoFile) {
@@ -161,15 +171,16 @@ export default function SuperAdminSettingsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="md:col-span-2">
                   <Label>
-                    Nom du centre médical
+                    Nom du centre médical <span className="text-red-500">*</span>
                     <span className="ml-2 text-xs text-teal-600 font-normal">(visible dans la barre latérale)</span>
                   </Label>
                   <Input
                     value={form.nom_centre}
                     onChange={(e) => handleChange('nom_centre', e.target.value)}
                     placeholder="Centre Médical Salama"
-                    required
+                    className={formErrors.nom_centre ? 'border-red-500' : ''}
                   />
+                  {formErrors.nom_centre && <p className="text-red-500 text-sm mt-1">{formErrors.nom_centre}</p>}
                 </div>
                 <div className="md:col-span-2">
                   <Label>Adresse</Label>

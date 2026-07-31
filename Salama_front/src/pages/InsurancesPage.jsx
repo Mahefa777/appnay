@@ -26,6 +26,7 @@ export default function InsurancesPage() {
   const [modalMode, setModalMode] = useState(null);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(initialForm);
+  const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [stats, setStats] = useState(null);
@@ -59,7 +60,7 @@ export default function InsurancesPage() {
   useEffect(() => { setPage(1); }, [debouncedSearch]);
 
   const openCreate = () => {
-    setSelected(null); setForm(initialForm); setModalMode('create');
+    setSelected(null); setForm(initialForm); setFormErrors({}); setModalMode('create');
   };
 
   const openEdit = (item) => {
@@ -68,13 +69,26 @@ export default function InsurancesPage() {
       name: item.name, contact_email: item.contact_email || '', contact_phone: item.contact_phone || '',
       address: item.address || '', coverage_percentage: item.coverage_percentage, is_active: item.is_active,
     });
+    setFormErrors({});
     setModalMode('edit');
   };
 
-  const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+  const handleChange = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (formErrors[field]) setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const newErrors = {};
+    if (!form.name?.trim()) newErrors.name = 'Le nom est obligatoire';
+    if (form.coverage_percentage === '' || form.coverage_percentage === null || form.coverage_percentage === undefined) newErrors.coverage_percentage = 'La couverture est obligatoire';
+    if (Object.keys(newErrors).length > 0) {
+      setFormErrors(newErrors);
+      toast.error('Veuillez remplir les champs obligatoires');
+      return;
+    }
+    setFormErrors({});
     setSubmitting(true);
     try {
       let res;
@@ -101,7 +115,7 @@ export default function InsurancesPage() {
     } catch { toast.error('Erreur de suppression'); }
   };
 
-  const closeModal = () => { setModalMode(null); setSelected(null); setForm(initialForm); };
+  const closeModal = () => { setModalMode(null); setSelected(null); setForm(initialForm); setFormErrors({}); };
 
   const exportData = useMemo(() => insurances.map(i => ({
     Nom: i.name,
@@ -227,11 +241,19 @@ export default function InsurancesPage() {
         <form onSubmit={handleSubmit}>
           <ModalBody>
             <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2"><Label>Nom</Label><Input value={form.name} onChange={(e) => handleChange('name', e.target.value)} required /></div>
+              <div className="col-span-2">
+                <Label>Nom <span className="text-red-500">*</span></Label>
+                <Input value={form.name} onChange={(e) => handleChange('name', e.target.value)} className={formErrors.name ? 'border-red-500' : ''} />
+                {formErrors.name && <p className="text-red-500 text-sm mt-1">{formErrors.name}</p>}
+              </div>
               <div><Label>Email</Label><Input type="email" value={form.contact_email} onChange={(e) => handleChange('contact_email', e.target.value)} /></div>
               <div><Label>Téléphone</Label><Input value={form.contact_phone} onChange={(e) => handleChange('contact_phone', e.target.value)} /></div>
               <div className="col-span-2"><Label>Adresse</Label><Input value={form.address} onChange={(e) => handleChange('address', e.target.value)} /></div>
-              <div><Label>Couverture (%)</Label><Input type="number" min="0" max="100" value={form.coverage_percentage} onChange={(e) => handleChange('coverage_percentage', e.target.value)} required /></div>
+              <div>
+                <Label>Couverture (%) <span className="text-red-500">*</span></Label>
+                <Input type="number" min="0" max="100" value={form.coverage_percentage} onChange={(e) => handleChange('coverage_percentage', e.target.value)} className={formErrors.coverage_percentage ? 'border-red-500' : ''} />
+                {formErrors.coverage_percentage && <p className="text-red-500 text-sm mt-1">{formErrors.coverage_percentage}</p>}
+              </div>
               <div className="flex items-end">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={form.is_active} onChange={(e) => handleChange('is_active', e.target.checked)} className="rounded border-gray-300 text-teal-600 focus:ring-teal-500" />

@@ -35,6 +35,7 @@ export default function PaymentsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(initialForm);
+  const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
@@ -74,10 +75,25 @@ export default function PaymentsPage() {
   useEffect(() => { fetchPayments(); }, [fetchPayments]);
   useEffect(() => { if (showModal) fetchInvoices(); }, [showModal, fetchInvoices]);
 
-  const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+  const handleChange = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (formErrors[field]) setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const newErrors = {};
+    if (!form.invoice_id) newErrors.invoice_id = 'La facture est obligatoire';
+    if (!form.patient_id?.toString().trim()) newErrors.patient_id = 'Le patient est obligatoire';
+    if (!form.amount?.toString().trim()) newErrors.amount = 'Le montant est obligatoire';
+    if (!form.payment_date) newErrors.payment_date = 'La date de paiement est obligatoire';
+    if (!form.payment_method) newErrors.payment_method = 'La méthode est obligatoire';
+    if (Object.keys(newErrors).length > 0) {
+      setFormErrors(newErrors);
+      toast.error('Veuillez remplir les champs obligatoires');
+      return;
+    }
+    setFormErrors({});
     setSubmitting(true);
     try {
       const res = await apiService.createPayment(form);
@@ -107,6 +123,7 @@ export default function PaymentsPage() {
 
   const openCreate = () => {
     setForm(initialForm);
+    setFormErrors({});
     setShowModal(true);
   };
 
@@ -215,33 +232,38 @@ export default function PaymentsPage() {
           <ModalBody>
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
-                <Label>Facture</Label>
-                <select value={form.invoice_id} onChange={(e) => handleChange('invoice_id', e.target.value)} required
-                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <Label>Facture <span className="text-red-500">*</span></Label>
+                <select value={form.invoice_id} onChange={(e) => handleChange('invoice_id', e.target.value)}
+                  className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (formErrors.invoice_id ? ' border-red-500' : ' border-gray-300')}>
                   <option value="">Sélectionner une facture</option>
                   {invoices.map((inv) => (
                     <option key={inv.id} value={inv.id}>{inv.invoice_number} — {inv.patient?.nom_complet || 'N/A'} ({inv.total_amount?.toLocaleString('fr-FR')} {devise})</option>
                   ))}
                 </select>
+                {formErrors.invoice_id && <p className="text-red-500 text-sm mt-1">{formErrors.invoice_id}</p>}
               </div>
               <div>
-                <Label>Patient ID</Label>
-                <Input type="number" value={form.patient_id} onChange={(e) => handleChange('patient_id', e.target.value)} required />
+                <Label>Patient ID <span className="text-red-500">*</span></Label>
+                <Input type="number" value={form.patient_id} onChange={(e) => handleChange('patient_id', e.target.value)} className={formErrors.patient_id ? 'border-red-500' : ''} />
+                {formErrors.patient_id && <p className="text-red-500 text-sm mt-1">{formErrors.patient_id}</p>}
               </div>
               <div>
-                <Label>Montant</Label>
-                <Input type="number" step="0.01" min="0.01" value={form.amount} onChange={(e) => handleChange('amount', e.target.value)} required />
+                <Label>Montant <span className="text-red-500">*</span></Label>
+                <Input type="number" step="0.01" min="0.01" value={form.amount} onChange={(e) => handleChange('amount', e.target.value)} className={formErrors.amount ? 'border-red-500' : ''} />
+                {formErrors.amount && <p className="text-red-500 text-sm mt-1">{formErrors.amount}</p>}
               </div>
               <div>
-                <Label>Date de paiement</Label>
-                <Input type="datetime-local" value={form.payment_date} onChange={(e) => handleChange('payment_date', e.target.value)} required />
+                <Label>Date de paiement <span className="text-red-500">*</span></Label>
+                <Input type="datetime-local" value={form.payment_date} onChange={(e) => handleChange('payment_date', e.target.value)} className={formErrors.payment_date ? 'border-red-500' : ''} />
+                {formErrors.payment_date && <p className="text-red-500 text-sm mt-1">{formErrors.payment_date}</p>}
               </div>
               <div>
-                <Label>Méthode</Label>
+                <Label>Méthode <span className="text-red-500">*</span></Label>
                 <select value={form.payment_method} onChange={(e) => handleChange('payment_method', e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (formErrors.payment_method ? ' border-red-500' : ' border-gray-300')}>
                   {Object.entries(METHOD_LABELS).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
                 </select>
+                {formErrors.payment_method && <p className="text-red-500 text-sm mt-1">{formErrors.payment_method}</p>}
               </div>
               <div>
                 <Label>Référence transaction</Label>

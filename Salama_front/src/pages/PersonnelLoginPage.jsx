@@ -15,10 +15,19 @@ export default function PersonnelLoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    const newErrors = {};
+    if (!nomComplet.trim()) newErrors.nomComplet = 'Le nom complet est obligatoire';
+    if (!password) newErrors.password = 'Le mot de passe est obligatoire';
+    if (Object.keys(newErrors).length > 0) {
+      setFieldErrors(newErrors);
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
       const res = await login(etablissement.id, nomComplet, password);
@@ -54,25 +63,27 @@ export default function PersonnelLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <Label>Nom complet</Label>
+            <Label>Nom complet <span className="text-red-500">*</span></Label>
             <Input
               value={nomComplet}
-              onChange={e => { setNomComplet(e.target.value); setError(''); }}
+              onChange={e => { setNomComplet(e.target.value); setError(''); if (fieldErrors.nomComplet) setFieldErrors(prev => ({ ...prev, nomComplet: undefined })); }}
               placeholder="Prénom NOM (ex: Jean RAKOTO)"
-              className="mt-1"
+              className={"mt-1" + (fieldErrors.nomComplet ? ' border-red-500' : '')}
               disabled={loading}
             />
+            {fieldErrors.nomComplet && <p className="text-red-500 text-sm mt-1">{fieldErrors.nomComplet}</p>}
           </div>
           <div>
-            <Label>Mot de passe</Label>
+            <Label>Mot de passe <span className="text-red-500">*</span></Label>
             <Input
               type="password"
               value={password}
-              onChange={e => { setPassword(e.target.value); setError(''); }}
+              onChange={e => { setPassword(e.target.value); setError(''); if (fieldErrors.password) setFieldErrors(prev => ({ ...prev, password: undefined })); }}
               placeholder="••••••••"
-              className="mt-1"
+              className={"mt-1" + (fieldErrors.password ? ' border-red-500' : '')}
               disabled={loading}
             />
+            {fieldErrors.password && <p className="text-red-500 text-sm mt-1">{fieldErrors.password}</p>}
           </div>
           <Button type="submit" loading={loading}
             className="w-full bg-teal-600 hover:bg-teal-700 text-white">

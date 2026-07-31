@@ -25,6 +25,7 @@ export default function SettingsPage() {
   const [loading, setLoading]       = useState(!settings);
   const [saving, setSaving]         = useState(false);
   const [saved, setSaved]           = useState(false);
+  const [formErrors, setFormErrors] = useState({});
 
   // Logo
   const [logoMode, setLogoMode]     = useState('url');   // 'url' | 'file'
@@ -54,6 +55,7 @@ export default function SettingsPage() {
     setForm(prev => ({ ...prev, [field]: value }));
     setSaved(false);
     if (field === 'logo_url') setLogoPreview(value || null);
+    if (formErrors[field]) setFormErrors(prev => ({ ...prev, [field]: undefined }));
   };
 
   // ── Sélection d'un fichier local ────────────────────────────────────
@@ -118,6 +120,15 @@ export default function SettingsPage() {
   // ── Sauvegarde globale ──────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const newErrors = {};
+    if (!form.nom_centre?.trim()) newErrors.nom_centre = 'Le nom du centre est obligatoire';
+    if (Object.keys(newErrors).length > 0) {
+      setFormErrors(newErrors);
+      toast.error('Veuillez remplir les champs obligatoires');
+      return;
+    }
+    setFormErrors({});
 
     // Si un fichier est en attente d'upload, l'uploader ET récupérer l'URL
     let finalLogoUrl = form.logo_url;
@@ -194,15 +205,16 @@ export default function SettingsPage() {
               {/* Nom du centre */}
               <div className="md:col-span-2">
                 <Label>
-                  Nom du centre médical
+                  Nom du centre médical <span className="text-red-500">*</span>
                   <span className="ml-2 text-xs text-teal-600 font-normal">(visible dans la barre latérale)</span>
                 </Label>
                 <Input
                   value={form.nom_centre}
                   onChange={(e) => handleChange('nom_centre', e.target.value)}
                   placeholder="Centre Médical Salama"
-                  required
+                  className={formErrors.nom_centre ? 'border-red-500' : ''}
                 />
+                {formErrors.nom_centre && <p className="text-red-500 text-sm mt-1">{formErrors.nom_centre}</p>}
               </div>
 
               <div className="md:col-span-2">

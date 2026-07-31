@@ -36,6 +36,7 @@ export default function MedicinesPage() {
   const [movementsOpen, setMovementsOpen] = useState(false);
   const [movementsLoading, setMovementsLoading] = useState(false);
   const [movementsMedicine, setMovementsMedicine] = useState(null);
+  const [formErrors, setFormErrors] = useState({});
 
   const [formData, setFormData] = useState({
     nom: '',
@@ -95,6 +96,7 @@ export default function MedicinesPage() {
 
   const handleAdd = () => {
     setEditingMedicine(null);
+    setFormErrors({});
     setFormData({
       nom: '',
       prix: '',
@@ -120,6 +122,7 @@ export default function MedicinesPage() {
 
   const handleEdit = (medicine) => {
     setEditingMedicine(medicine);
+    setFormErrors({});
     setFormData({
       nom: medicine.nom || '',
       prix: medicine.prix || '',
@@ -137,10 +140,17 @@ export default function MedicinesPage() {
   };
 
   const handleSave = async () => {
-    if (!formData.nom || !formData.prix || !formData.quantite || !formData.seuil_alerte) {
+    const newErrors = {};
+    if (!formData.nom?.trim()) newErrors.nom = 'Le nom est obligatoire';
+    if (!formData.prix?.toString().trim()) newErrors.prix = 'Le prix est obligatoire';
+    if (!formData.quantite?.toString().trim()) newErrors.quantite = 'La quantité est obligatoire';
+    if (!formData.seuil_alerte?.toString().trim()) newErrors.seuil_alerte = "Le seuil d'alerte est obligatoire";
+    if (Object.keys(newErrors).length > 0) {
+      setFormErrors(newErrors);
       toast.error('Les champs obligatoires doivent être remplis');
       return;
     }
+    setFormErrors({});
 
     try {
       const payload = {
@@ -578,43 +588,51 @@ export default function MedicinesPage() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
-                <label className="text-sm font-medium">Nom *</label>
+                <label className="text-sm font-medium">Nom <span className="text-red-500">*</span></label>
                 <Input
                   value={formData.nom}
-                  onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, nom: e.target.value }); if (formErrors.nom) setFormErrors({ ...formErrors, nom: undefined }); }}
                   placeholder="Nom du médicament"
+                  className={formErrors.nom ? 'border-red-500' : ''}
                 />
+                {formErrors.nom && <p className="text-red-500 text-sm mt-1">{formErrors.nom}</p>}
               </div>
               <div>
-                <label className="text-sm font-medium">Prix ({devise}) *</label>
+                <label className="text-sm font-medium">Prix ({devise}) <span className="text-red-500">*</span></label>
                 <Input
                   type="number"
                   min="0"
                   step="0.01"
                   value={formData.prix}
-                  onChange={(e) => setFormData({ ...formData, prix: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, prix: e.target.value }); if (formErrors.prix) setFormErrors({ ...formErrors, prix: undefined }); }}
                   placeholder="0.00"
+                  className={formErrors.prix ? 'border-red-500' : ''}
                 />
+                {formErrors.prix && <p className="text-red-500 text-sm mt-1">{formErrors.prix}</p>}
               </div>
               <div>
-                <label className="text-sm font-medium">Quantité *</label>
+                <label className="text-sm font-medium">Quantité <span className="text-red-500">*</span></label>
                 <Input
                   type="number"
                   min="0"
                   value={formData.quantite}
-                  onChange={(e) => setFormData({ ...formData, quantite: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, quantite: e.target.value }); if (formErrors.quantite) setFormErrors({ ...formErrors, quantite: undefined }); }}
                   placeholder="0"
+                  className={formErrors.quantite ? 'border-red-500' : ''}
                 />
+                {formErrors.quantite && <p className="text-red-500 text-sm mt-1">{formErrors.quantite}</p>}
               </div>
               <div>
-                <label className="text-sm font-medium">Seuil d'alerte *</label>
+                <label className="text-sm font-medium">Seuil d'alerte <span className="text-red-500">*</span></label>
                 <Input
                   type="number"
                   min="0"
                   value={formData.seuil_alerte}
-                  onChange={(e) => setFormData({ ...formData, seuil_alerte: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, seuil_alerte: e.target.value }); if (formErrors.seuil_alerte) setFormErrors({ ...formErrors, seuil_alerte: undefined }); }}
                   placeholder="10"
+                  className={formErrors.seuil_alerte ? 'border-red-500' : ''}
                 />
+                {formErrors.seuil_alerte && <p className="text-red-500 text-sm mt-1">{formErrors.seuil_alerte}</p>}
               </div>
               <div>
                 <label className="text-sm font-medium">Date expiration</label>
@@ -801,7 +819,7 @@ export default function MedicinesPage() {
             {adjustForm.unites === 'boite' && (
               <div className="space-y-3 pl-3 border-l-2 border-blue-200">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Plaquettes par boîte</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Plaquettes par boîte <span className="text-red-500">*</span></label>
                   <Input
                     type="number"
                     min="1"
@@ -811,7 +829,7 @@ export default function MedicinesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Comprimés par plaquette</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Comprimés par plaquette <span className="text-red-500">*</span></label>
                   <Input
                     type="number"
                     min="1"
@@ -826,7 +844,7 @@ export default function MedicinesPage() {
             {adjustForm.unites === 'plaquette' && (
               <div className="pl-3 border-l-2 border-green-200">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Comprimés par plaquette</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Comprimés par plaquette <span className="text-red-500">*</span></label>
                   <Input
                     type="number"
                     min="1"
@@ -839,7 +857,7 @@ export default function MedicinesPage() {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Quantité</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Quantité <span className="text-red-500">*</span></label>
               <Input
                 type="number"
                 min="1"

@@ -30,6 +30,7 @@ export default function SuperAdminDashboardPage() {
   const [modalMode, setModalMode]         = useState(null); // 'create' | 'edit'
   const [selectedEtab, setSelectedEtab]   = useState(null);
   const [etabForm, setEtabForm]           = useState(initialEtabForm);
+  const [etabErrors, setEtabErrors]       = useState({});
   const [submitting, setSubmitting]       = useState(false);
   const [confirmToggle, setConfirmToggle] = useState(null);
   const [confirmReset, setConfirmReset]   = useState(null);
@@ -59,20 +60,35 @@ export default function SuperAdminDashboardPage() {
   useEffect(() => { loadEtablissements(); }, [loadEtablissements]);
 
   // ── Création / Édition établissement ───────────────────────────────────
-  const openCreate = () => { setSelectedEtab(null); setEtabForm(initialEtabForm); setModalMode('create'); };
+  const openCreate = () => { setSelectedEtab(null); setEtabForm(initialEtabForm); setEtabErrors({}); setModalMode('create'); };
   const openEdit = (e) => {
     setSelectedEtab(e);
     setEtabForm({ nom: e.nom, email: e.email || '', telephone: e.telephone || '', adresse: e.adresse || '', ville: e.ville || '', password: '', password_confirmation: '' });
+    setEtabErrors({});
     setModalMode('edit');
   };
-  const closeModal = () => { setModalMode(null); setSelectedEtab(null); setEtabForm(initialEtabForm); };
-  const handleFormChange = (field, value) => setEtabForm(prev => ({ ...prev, [field]: value }));
+  const closeModal = () => { setModalMode(null); setSelectedEtab(null); setEtabForm(initialEtabForm); setEtabErrors({}); };
+  const handleFormChange = (field, value) => {
+    setEtabForm(prev => ({ ...prev, [field]: value }));
+    if (etabErrors[field]) setEtabErrors(prev => ({ ...prev, [field]: undefined }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (modalMode === 'create' && etabForm.password !== etabForm.password_confirmation) {
-      toast.error('Les mots de passe ne correspondent pas'); return;
+    const newErrors = {};
+    if (!etabForm.nom?.trim()) newErrors.nom = "Le nom de l'établissement est obligatoire";
+    if (modalMode === 'create') {
+      if (!etabForm.password) newErrors.password = 'Le mot de passe est obligatoire';
+      else if (etabForm.password.length < 6) newErrors.password = 'Le mot de passe doit contenir au moins 6 caractères';
+      if (!etabForm.password_confirmation) newErrors.password_confirmation = 'La confirmation du mot de passe est obligatoire';
+      if (etabForm.password !== etabForm.password_confirmation) newErrors.password_confirmation = 'Les mots de passe ne correspondent pas';
     }
+    if (Object.keys(newErrors).length > 0) {
+      setEtabErrors(newErrors);
+      toast.error('Veuillez remplir les champs obligatoires');
+      return;
+    }
+    setEtabErrors({});
     setSubmitting(true);
     try {
       let res;
@@ -293,7 +309,8 @@ export default function SuperAdminDashboardPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <Label>Nom de l'établissement <span className="text-red-500">*</span></Label>
-                <Input value={etabForm.nom} onChange={e => handleFormChange('nom', e.target.value)} required placeholder="Centre Médical Salama" />
+                <Input value={etabForm.nom} onChange={e => handleFormChange('nom', e.target.value)} placeholder="Centre Médical Salama" className={etabErrors.nom ? 'border-red-500' : ''} />
+                {etabErrors.nom && <p className="text-red-500 text-sm mt-1">{etabErrors.nom}</p>}
               </div>
               <div>
                 <Label>Email</Label>
@@ -314,15 +331,17 @@ export default function SuperAdminDashboardPage() {
               <div className="relative">
                 <Label>Mot de passe <span className="text-red-500">*</span></Label>
                 <div className="relative">
-                  <Input type={showPwd ? 'text' : 'password'} value={etabForm.password} onChange={e => handleFormChange('password', e.target.value)} required minLength={6} placeholder="Min. 6 caractères" />
+                  <Input type={showPwd ? 'text' : 'password'} value={etabForm.password} onChange={e => handleFormChange('password', e.target.value)} placeholder="Min. 6 caractères" className={etabErrors.password ? 'border-red-500' : ''} />
                   <button type="button" onClick={() => setShowPwd(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
                     {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                {etabErrors.password && <p className="text-red-500 text-sm mt-1">{etabErrors.password}</p>}
               </div>
               <div>
                 <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-                <Input type="password" value={etabForm.password_confirmation} onChange={e => handleFormChange('password_confirmation', e.target.value)} required placeholder="Répéter le mot de passe" />
+                <Input type="password" value={etabForm.password_confirmation} onChange={e => handleFormChange('password_confirmation', e.target.value)} placeholder="Répéter le mot de passe" className={etabErrors.password_confirmation ? 'border-red-500' : ''} />
+                {etabErrors.password_confirmation && <p className="text-red-500 text-sm mt-1">{etabErrors.password_confirmation}</p>}
               </div>
             </div>
           </ModalBody>
@@ -342,7 +361,8 @@ export default function SuperAdminDashboardPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <Label>Nom de l'établissement <span className="text-red-500">*</span></Label>
-                <Input value={etabForm.nom} onChange={e => handleFormChange('nom', e.target.value)} required />
+                <Input value={etabForm.nom} onChange={e => handleFormChange('nom', e.target.value)} className={etabErrors.nom ? 'border-red-500' : ''} />
+                {etabErrors.nom && <p className="text-red-500 text-sm mt-1">{etabErrors.nom}</p>}
               </div>
               <div>
                 <Label>Email</Label>
@@ -389,11 +409,11 @@ export default function SuperAdminDashboardPage() {
           </p>
           <div className="space-y-4">
             <div>
-              <Label>Nouveau mot de passe</Label>
+              <Label>Nouveau mot de passe <span className="text-red-500">*</span></Label>
               <Input type="password" value={resetPwd} onChange={e => setResetPwd(e.target.value)} placeholder="Min. 6 caractères" minLength={6} />
             </div>
             <div>
-              <Label>Confirmer le mot de passe</Label>
+              <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
               <Input type="password" value={resetPwdConfirm} onChange={e => setResetPwdConfirm(e.target.value)} />
             </div>
           </div>

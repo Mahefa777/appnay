@@ -304,14 +304,14 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
           <div className="space-y-4">
             <div>
               <Label htmlFor="nom_et_prenom" className="text-sm font-medium text-gray-700">
-                Nom et Prénom *
+                Nom et Prénom <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="nom_et_prenom"
                 value={formData.nom_et_prenom}
                 onChange={(e) => handleInputChange('nom_et_prenom', e.target.value)}
                 placeholder="Ex: MARIETTE F"
-                className="mt-1"
+                className={"mt-1" + (errors.nom_et_prenom ? ' border-red-500' : '')}
                 disabled={loading}
               />
               {errors.nom_et_prenom && (
