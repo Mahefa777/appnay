@@ -16,8 +16,6 @@ class AuthenticatePersonnel
             $token = $request->bearerToken();
         } elseif ($request->header('X-Personnel-Token')) {
             $token = $request->header('X-Personnel-Token');
-        } elseif ($request->input('personnel_token')) {
-            $token = $request->input('personnel_token');
         }
 
         if (!$token) {
@@ -26,6 +24,10 @@ class AuthenticatePersonnel
 
         $personnel = Personnel::where('api_token', $token)->where('is_active', true)->first();
         if ($personnel) {
+            if ($personnel->api_token_expires_at && $personnel->api_token_expires_at->isPast()) {
+                return response()->json(['success' => false, 'message' => 'Token expiré'], 401);
+            }
+
             auth()->setUser($personnel);
             $request->setUserResolver(function () use ($personnel) { return $personnel; });
             return $next($request);

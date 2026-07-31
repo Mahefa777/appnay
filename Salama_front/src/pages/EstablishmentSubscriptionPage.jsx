@@ -25,12 +25,12 @@ export default function EstablishmentSubscriptionPage() {
     if (!etabData) { setLoading(false); return; }
     const etab = JSON.parse(etabData);
 
-    api.subscriptions.getByEtablissement(etab.id)
+    api.subscriptions.getMine()
       .then(res => { if (res.data.success) setSubscription(res.data.data); })
       .catch(() => {})
       .finally(() => setLoading(false));
 
-    api.subscriptions.getPlans()
+    api.subscriptions.getAvailablePlans()
       .then(res => { if (res.data.success) setPlans(res.data.data || []); })
       .catch(() => {});
 
@@ -154,8 +154,6 @@ export default function EstablishmentSubscriptionPage() {
   }
 
   const plan = subscription.plan;
-  const enabledModules = plan?.enabled_modules || [];
-  const disabledModules = plan?.disabled_modules || [];
   const limitPatients = plan?.limits?.max_patients;
   const limitStaff = plan?.limits?.max_staff;
   const limitLocations = plan?.limits?.max_locations;
@@ -401,36 +399,6 @@ export default function EstablishmentSubscriptionPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Modules */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Modules disponibles</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[...(enabledModules || [])].sort((a, b) => a.sort_order - b.sort_order).map(mod => (
-              <div key={mod.module_key} className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-100">
-                <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
-                <div>
-                  <p className="font-medium text-sm text-gray-900">{mod.module_name}</p>
-                  <p className="text-xs text-gray-500">{mod.description}</p>
-                </div>
-              </div>
-            ))}
-            {[...(disabledModules || [])].sort((a, b) => a.sort_order - b.sort_order).map(mod => (
-              <div key={mod.module_key} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200 opacity-60">
-                <XCircle className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                <div>
-                  <p className="font-medium text-sm text-gray-700">{mod.module_name}</p>
-                  <p className="text-xs text-gray-400">{mod.description}</p>
-                  <p className="text-xs text-teal-600 font-medium mt-0.5">Premium</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

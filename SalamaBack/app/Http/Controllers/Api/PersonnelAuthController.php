@@ -12,11 +12,17 @@ class PersonnelAuthController extends Controller
 {
     public function register(Request $request)
     {
+        $existingCount = \App\Models\Personnel::where('etablissement_id', $request->etablissement_id)->count();
+
+        $allowedPostes = $existingCount === 0
+            ? ['admin', 'gerant', 'medecin', 'docteur', 'infirmiere', 'pharmacien']
+            : ['medecin', 'docteur', 'infirmiere', 'pharmacien'];
+
         $request->validate([
             'etablissement_id' => 'required|exists:etablissements,id',
             'nom'              => 'required|string|max:100',
             'prenom'           => 'required|string|max:100',
-            'poste'            => 'required|in:admin,gerant,medecin,docteur,infirmiere,pharmacien',
+            'poste'            => 'required|in:' . implode(',', $allowedPostes),
             'password'         => 'required|string|min:6|confirmed',
         ]);
 
@@ -117,6 +123,7 @@ class PersonnelAuthController extends Controller
 
             $token = bin2hex(random_bytes(40));
             $personnel->api_token = $token;
+            $personnel->api_token_expires_at = now()->addDays(30);
             $personnel->save();
 
             return response()->json([
@@ -158,6 +165,7 @@ class PersonnelAuthController extends Controller
         }
 
         $personnel->api_token = null;
+        $personnel->api_token_expires_at = null;
         $personnel->save();
 
         return response()->json(['success' => true, 'message' => 'Déconnecté']);

@@ -72,7 +72,7 @@ class ConsultationController extends Controller
             // Tri sur les colonnes existantes
             $sortBy = $request->get('sort_by', 'date');
             $sortOrder = $request->get('sort_order', 'desc');
-            if (in_array($sortBy, ['date', 'heure', 'created_at', 'nom', 'prenom'])) {
+            if (in_array($sortBy, ['date', 'heure', 'created_at', 'nom', 'prenom', 'statut'])) {
                 $query->orderBy($sortBy, $sortOrder);
             } else {
                 // Par défaut, trier par date décroissante

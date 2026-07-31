@@ -14,11 +14,14 @@ class Personnel extends Authenticatable
         'poste', 'password', 'is_active', 'api_token',
     ];
 
-    protected $hidden = ['password'];
+    protected $hidden = ['password', 'api_token'];
 
     protected $appends = ['nom_complet'];
 
-    protected $casts = ['is_active' => 'boolean'];
+    protected $casts = [
+        'is_active' => 'boolean',
+        'api_token_expires_at' => 'datetime',
+    ];
 
     public function getNomCompletAttribute(): string
     {

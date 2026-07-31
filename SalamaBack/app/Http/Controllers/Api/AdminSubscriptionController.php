@@ -315,6 +315,20 @@ class AdminSubscriptionController extends Controller
         ]);
     }
 
+    public function mySubscription(Request $request)
+    {
+        $etablissementId = $request->user()?->etablissement_id ?? auth()->user()?->etablissement_id;
+
+        if (!$etablissementId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Aucun établissement associé',
+            ], 403);
+        }
+
+        return $this->getEtablissementSubscription($etablissementId);
+    }
+
     // ===== MODULE DEFINITIONS =====
 
     public function getModuleDefinitions()

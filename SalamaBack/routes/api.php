@@ -415,10 +415,14 @@ Route::prefix('inventory')->group(function () {
 // ── Demandes d'upgrade d'abonnement (personnel de l'établissement) ──
 Route::post('subscription/upgrade-request', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'store']);
 Route::get('subscription/upgrade-requests/my', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'myRequests']);
+
+// ── Mon abonnement (personnel, limité à son propre établissement) ──
+Route::get('subscription/current', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'mySubscription']);
+Route::get('subscription/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'indexPlans']);
 });
 
 // ── Auth Établissement (public — pas besoin d'être connecté) ──
-Route::post('/etablissement/login',        [EtablissementAuthController::class, 'login']);
+Route::post('/etablissement/login',        [EtablissementAuthController::class, 'login'])->middleware('throttle:10,1');
 Route::get('/etablissement/verify-token',  [EtablissementAuthController::class, 'verifyToken']);
 
 // ── Créer un établissement (sécurisé par clé secrète) ──
@@ -426,17 +430,17 @@ Route::post('/etablissement/create', [EtablissementAuthController::class, 'creat
      ->middleware('throttle:5,1'); // max 5 créations par minute
 
 // ── Auth Personnel ──
-Route::post('/personnel/register', [PersonnelAuthController::class, 'register']);
-Route::post('/personnel/login',    [PersonnelAuthController::class, 'login']);
+Route::post('/personnel/register', [PersonnelAuthController::class, 'register'])->middleware('throttle:5,10');
+Route::post('/personnel/login',    [PersonnelAuthController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/personnel/logout',   [PersonnelAuthController::class, 'logout'])->middleware('personnel');
 Route::get('/personnel', [PersonnelAuthController::class, 'index'])->middleware('personnel');
 
 // Authentication
 Route::prefix('auth')->group(function () {
-    Route::post('/login', [App\Http\Controllers\Api\AuthController::class, 'login']);
-    Route::post('/register', [App\Http\Controllers\Api\AuthController::class, 'register']);
-    Route::post('/forgot-password', [App\Http\Controllers\Api\AuthController::class, 'forgotPassword']);
-    Route::post('/reset-password', [App\Http\Controllers\Api\AuthController::class, 'resetPassword']);
+    Route::post('/login', [App\Http\Controllers\Api\AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/register', [App\Http\Controllers\Api\AuthController::class, 'register'])->middleware('throttle:5,10');
+    Route::post('/forgot-password', [App\Http\Controllers\Api\AuthController::class, 'forgotPassword'])->middleware('throttle:5,60');
+    Route::post('/reset-password', [App\Http\Controllers\Api\AuthController::class, 'resetPassword'])->middleware('throttle:5,60');
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [App\Http\Controllers\Api\AuthController::class, 'logout']);
         Route::post('/refresh', [App\Http\Controllers\Api\AuthController::class, 'refresh']);
@@ -449,80 +453,86 @@ Route::prefix('auth')->group(function () {
 // ---- Routes Admin (protégées) ----
 Route::middleware('personnel')->group(function () {
 Route::prefix('admin')->group(function () {
-    // ── Stats globales Super Admin
-    Route::get('stats', [App\Http\Controllers\Api\EtablissementManagerController::class, 'globalStats']);
+    // ── Réservé au super administrateur ──
+    Route::middleware('personnel-role:superadmin')->group(function () {
+        // ── Stats globales Super Admin
+        Route::get('stats', [App\Http\Controllers\Api\EtablissementManagerController::class, 'globalStats']);
 
-    // ── Gestion des établissements (Super Admin)
-    Route::prefix('etablissements')->group(function () {
-        Route::get('/',                      [App\Http\Controllers\Api\EtablissementManagerController::class, 'index']);
-        Route::post('/',                     [App\Http\Controllers\Api\EtablissementManagerController::class, 'store']);
-        Route::get('/{id}',                  [App\Http\Controllers\Api\EtablissementManagerController::class, 'show']);
-        Route::put('/{id}',                  [App\Http\Controllers\Api\EtablissementManagerController::class, 'update']);
-        Route::put('/{id}/toggle-active',    [App\Http\Controllers\Api\EtablissementManagerController::class, 'toggleActive']);
-        Route::put('/{id}/reset-password',   [App\Http\Controllers\Api\EtablissementManagerController::class, 'resetPassword']);
+        // ── Gestion des établissements (Super Admin)
+        Route::prefix('etablissements')->group(function () {
+            Route::get('/',                      [App\Http\Controllers\Api\EtablissementManagerController::class, 'index']);
+            Route::post('/',                     [App\Http\Controllers\Api\EtablissementManagerController::class, 'store']);
+            Route::get('/{id}',                  [App\Http\Controllers\Api\EtablissementManagerController::class, 'show']);
+            Route::put('/{id}',                  [App\Http\Controllers\Api\EtablissementManagerController::class, 'update']);
+            Route::put('/{id}/toggle-active',    [App\Http\Controllers\Api\EtablissementManagerController::class, 'toggleActive']);
+            Route::put('/{id}/reset-password',   [App\Http\Controllers\Api\EtablissementManagerController::class, 'resetPassword']);
+        });
+
+        // ── Gestion des abonnements (Super Admin) ──
+        Route::prefix('subscriptions')->group(function () {
+            // Stats
+            Route::get('/stats', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'stats']);
+
+            // Plans management
+            Route::get('/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'indexPlans']);
+            Route::get('/plans/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'showPlan']);
+            Route::post('/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'storePlan']);
+            Route::put('/plans/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'updatePlan']);
+            Route::put('/plans/{planId}/modules/{moduleId}/toggle', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'togglePlanModule']);
+
+            // Subscriptions
+            Route::get('/', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'index']);
+            Route::get('/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'show']);
+            Route::post('/assign', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'assignPlan']);
+            Route::put('/{id}/change-plan', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'changePlan']);
+            Route::post('/{id}/cancel', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'cancelSubscription']);
+            Route::post('/{id}/renew', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'renewSubscription']);
+
+            // Modules definitions
+            Route::get('/modules/definitions', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'getModuleDefinitions']);
+
+            // Establishment subscription
+            Route::get('/by-etablissement/{etablissementId}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'getEtablissementSubscription']);
+        });
+
+        // ── Demandes d'upgrade d'abonnement (Super Admin) ──
+        Route::prefix('subscription-upgrade-requests')->group(function () {
+            Route::get('/', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'index']);
+            Route::get('/{id}', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'show']);
+            Route::post('/{id}/respond', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'respond']);
+        });
     });
 
-    // Gestion du personnel de l'établissement (filtré par etablissement_id)
-    Route::get('utilisateurs',                      [App\Http\Controllers\Api\PersonnelManagerController::class, 'index']);
-    Route::post('utilisateurs',                     [App\Http\Controllers\Api\PersonnelManagerController::class, 'store']);
-    Route::get('utilisateurs/{id}',                 [App\Http\Controllers\Api\PersonnelManagerController::class, 'show']);
-    Route::put('utilisateurs/{id}',                 [App\Http\Controllers\Api\PersonnelManagerController::class, 'update']);
-    Route::delete('utilisateurs/{id}',              [App\Http\Controllers\Api\PersonnelManagerController::class, 'destroy']);
-    Route::put('utilisateurs/{id}/actif',           [App\Http\Controllers\Api\PersonnelManagerController::class, 'toggleActif']);
-    Route::put('utilisateurs/{id}/reset-password',  [App\Http\Controllers\Api\PersonnelManagerController::class, 'resetPassword']);
+    // ── Gestion de l'établissement (Admin / Gérant de l'établissement) ──
+    Route::middleware('personnel-role:admin,gerant')->group(function () {
+        // Gestion du personnel de l'établissement (filtré par etablissement_id)
+        Route::get('utilisateurs',                      [App\Http\Controllers\Api\PersonnelManagerController::class, 'index']);
+        Route::post('utilisateurs',                     [App\Http\Controllers\Api\PersonnelManagerController::class, 'store']);
+        Route::get('utilisateurs/{id}',                 [App\Http\Controllers\Api\PersonnelManagerController::class, 'show']);
+        Route::put('utilisateurs/{id}',                 [App\Http\Controllers\Api\PersonnelManagerController::class, 'update']);
+        Route::delete('utilisateurs/{id}',              [App\Http\Controllers\Api\PersonnelManagerController::class, 'destroy']);
+        Route::put('utilisateurs/{id}/actif',           [App\Http\Controllers\Api\PersonnelManagerController::class, 'toggleActif']);
+        Route::put('utilisateurs/{id}/reset-password',  [App\Http\Controllers\Api\PersonnelManagerController::class, 'resetPassword']);
 
 
-    // Paramètres du centre
-    Route::prefix('parametres')->group(function () {
-        Route::get('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'index']);
-        Route::put('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'update']);
-        Route::get('/centre-info', [App\Http\Controllers\Api\ParametresCentreController::class, 'getCentreInfo']);
-        Route::post('/upload-logo', [App\Http\Controllers\Api\ParametresCentreController::class, 'uploadLogo']);
-    });
+        // Paramètres du centre
+        Route::prefix('parametres')->group(function () {
+            Route::get('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'index']);
+            Route::put('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'update']);
+            Route::get('/centre-info', [App\Http\Controllers\Api\ParametresCentreController::class, 'getCentreInfo']);
+            Route::post('/upload-logo', [App\Http\Controllers\Api\ParametresCentreController::class, 'uploadLogo']);
+        });
 
 
-    // Transactions financières (admin uniquement)
-    Route::prefix('transactions')->group(function () {
-        Route::get('/', [App\Http\Controllers\Api\AdminTransactionController::class, 'index']);
-        Route::get('/stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'stats']);
-        Route::get('/invoice-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'invoiceStats']);
-        Route::get('/payment-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'paymentStats']);
-        Route::get('/combined-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'combinedStats']);
-        Route::get('/invoices/{id}', [App\Http\Controllers\Api\AdminTransactionController::class, 'invoiceDetail']);
-    });
-
-    // ── Gestion des abonnements (Super Admin) ──
-    Route::prefix('subscriptions')->group(function () {
-        // Stats
-        Route::get('/stats', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'stats']);
-
-        // Plans management
-        Route::get('/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'indexPlans']);
-        Route::get('/plans/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'showPlan']);
-        Route::post('/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'storePlan']);
-        Route::put('/plans/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'updatePlan']);
-        Route::put('/plans/{planId}/modules/{moduleId}/toggle', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'togglePlanModule']);
-
-        // Subscriptions
-        Route::get('/', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'index']);
-        Route::get('/{id}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'show']);
-        Route::post('/assign', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'assignPlan']);
-        Route::put('/{id}/change-plan', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'changePlan']);
-        Route::post('/{id}/cancel', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'cancelSubscription']);
-        Route::post('/{id}/renew', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'renewSubscription']);
-
-        // Modules definitions
-        Route::get('/modules/definitions', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'getModuleDefinitions']);
-
-        // Establishment subscription
-        Route::get('/by-etablissement/{etablissementId}', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'getEtablissementSubscription']);
-    });
-
-    // ── Demandes d'upgrade d'abonnement (Super Admin) ──
-    Route::prefix('subscription-upgrade-requests')->group(function () {
-        Route::get('/', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'index']);
-        Route::get('/{id}', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'show']);
-        Route::post('/{id}/respond', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'respond']);
+        // Transactions financières (admin uniquement)
+        Route::prefix('transactions')->group(function () {
+            Route::get('/', [App\Http\Controllers\Api\AdminTransactionController::class, 'index']);
+            Route::get('/stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'stats']);
+            Route::get('/invoice-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'invoiceStats']);
+            Route::get('/payment-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'paymentStats']);
+            Route::get('/combined-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'combinedStats']);
+            Route::get('/invoices/{id}', [App\Http\Controllers\Api\AdminTransactionController::class, 'invoiceDetail']);
+        });
     });
 });
 

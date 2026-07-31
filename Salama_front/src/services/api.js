@@ -239,6 +239,10 @@ export const apiService = {
     
     // By establishment
     getByEtablissement: (etablissementId) => api.get(`/admin/subscriptions/by-etablissement/${etablissementId}`),
+
+    // Mon abonnement (personnel, limité à son propre établissement)
+    getMine: () => api.get('/subscription/current'),
+    getAvailablePlans: () => api.get('/subscription/plans'),
   },
 
   // Demandes d'upgrade d'abonnement

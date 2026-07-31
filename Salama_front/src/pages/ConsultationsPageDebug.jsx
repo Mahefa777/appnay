@@ -32,7 +32,7 @@ import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { useSimpleConsultationsDebug } from '../hooks/useSimpleConsultationsDebug.js';
 import { useDebounce } from '../hooks/useDebounce.js';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
-import { getStatusLabel, getStatusColor, getTypeConsultationLabel, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_TYPE_OPTIONS, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
+import { getStatusLabel, getStatusColor, getPaymentStatusLabel, getPaymentStatusColor, CONSULTATION_STATUS_OPTIONS, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
 
 const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   const { personnel } = usePersonnel();
@@ -387,10 +387,10 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
                     
                     <TableHead 
                       className="cursor-pointer hover:bg-gray-100"
-                      onClick={() => handleSort('motif')}
+                      onClick={() => handleSort('statut')}
                     >
-                      Motif
-                      {sortBy === 'motif' && (
+                      Statut du patient
+                      {sortBy === 'statut' && (
                         <span className="ml-1">
                           {sortOrder === 'asc' ? '↑' : '↓'}
                         </span>
@@ -442,9 +442,9 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
                       </TableCell>
                       
                       <TableCell>
-                        <div className="max-w-xs truncate">
-                          {getTypeConsultationLabel(consultation.type_consultation)}
-                        </div>
+                        <Badge className={getStatusColor(consultation.statut)}>
+                          {getStatusLabel(consultation.statut)}
+                        </Badge>
                       </TableCell>
                       
                       <TableCell>

@@ -22,6 +22,21 @@ class PersonnelManagerController extends Controller
         return $p?->etablissement_id ? (int) $p->etablissement_id : null;
     }
 
+    /** Vrai si l'utilisateur connecté peut gérer les comptes admin */
+    private function canManageAdmin(Request $request): bool
+    {
+        $user = auth()->user() ?? $request->user();
+        if ($user instanceof \App\Models\User) {
+            return true;
+        }
+        return $user instanceof \App\Models\Personnel && $user->poste === 'admin';
+    }
+
+    private function isAdminAccount(Request $request, \App\Models\Personnel $personnel): bool
+    {
+        return $personnel->poste === 'admin' && !$this->canManageAdmin($request);
+    }
+
     // ── Liste paginée ─────────────────────────────────────────────────────
     public function index(Request $request): JsonResponse
     {
@@ -67,6 +82,13 @@ class PersonnelManagerController extends Controller
     public function store(Request $request): JsonResponse
     {
         $etabId = $this->getEtabId($request);
+
+        if ($request->input('poste') === 'admin' && !$this->canManageAdmin($request)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Seul un administrateur peut créer un compte administrateur',
+            ], 403);
+        }
 
         $validator = Validator::make($request->all(), [
             'nom'      => 'required|string|max:100',
@@ -129,6 +151,13 @@ class PersonnelManagerController extends Controller
             $personnel = Personnel::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                                   ->findOrFail($id);
 
+            if ($this->isAdminAccount($request, $personnel)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Accès réservé à un administrateur',
+                ], 403);
+            }
+
             $validator = Validator::make($request->all(), [
                 'nom'      => 'sometimes|string|max:100',
                 'prenom'   => 'sometimes|string|max:100',
@@ -144,6 +173,13 @@ class PersonnelManagerController extends Controller
                     'message' => 'Erreur de validation',
                     'errors'  => $validator->errors(),
                 ], 422);
+            }
+
+            if ($request->input('poste') === 'admin' && !$this->canManageAdmin($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Seul un administrateur peut attribuer le rôle administrateur',
+                ], 403);
             }
 
             $data = $request->only(['nom', 'prenom', 'email', 'poste', 'is_active', 'actif']);
@@ -174,6 +210,13 @@ class PersonnelManagerController extends Controller
             $personnel = Personnel::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                                   ->findOrFail($id);
 
+            if ($this->isAdminAccount($request, $personnel)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Accès réservé à un administrateur',
+                ], 403);
+            }
+
             // Empêcher l'auto-suppression
             if ($personnel->id === ($request->user()?->id)) {
                 return response()->json([
@@ -203,6 +246,13 @@ class PersonnelManagerController extends Controller
             $personnel = Personnel::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                                   ->findOrFail($id);
 
+            if ($this->isAdminAccount($request, $personnel)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Accès réservé à un administrateur',
+                ], 403);
+            }
+
             if ($personnel->id === ($request->user()?->id)) {
                 return response()->json([
                     'success' => false,
@@ -231,6 +281,13 @@ class PersonnelManagerController extends Controller
             $personnel = Personnel::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                                   ->findOrFail($id);
 
+            if ($this->isAdminAccount($request, $personnel)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Accès réservé à un administrateur',
+                ], 403);
+            }
+
             $validator = Validator::make($request->all(), [
                 'mot_de_passe'              => 'required|string|min:6|confirmed',
                 'mot_de_passe_confirmation' => 'required',
@@ -244,7 +301,11 @@ class PersonnelManagerController extends Controller
                 ], 422);
             }
 
-            $personnel->update(['password' => bcrypt($request->mot_de_passe)]);
+            $personnel->update([
+                'password' => bcrypt($request->mot_de_passe),
+                'api_token' => null,
+                'api_token_expires_at' => null,
+            ]);
 
             return response()->json(['success' => true, 'message' => 'Mot de passe réinitialisé avec succès']);
         } catch (\Exception $e) {
