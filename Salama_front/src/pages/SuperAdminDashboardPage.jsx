@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import apiService from '../services/apiService.js';
+import authService from '../services/authService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
@@ -10,13 +11,43 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { toast } from 'sonner';
 import {
   Building2, Users, Settings, ArrowLeft, Hash, Activity,
-  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard
+  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard, LogOut
 } from 'lucide-react';
 
 const initialEtabForm = {
   nom: '', email: '', telephone: '', adresse: '', ville: '',
   password: '', password_confirmation: '',
 };
+
+// Composant modal de confirmation
+function ConfirmActionModal({ action, onConfirm, onCancel }) {
+  if (!action) return null;
+
+  const messages = {
+    disable:    `Désactiver "${action.etablissementNom}" ? L'établissement sera déconnecté immédiatement.`,
+    reset:      `Réinitialiser le mot de passe de "${action.etablissementNom}" ? L'établissement devra se reconnecter.`,
+    abonnement: `Modifier l'abonnement de "${action.etablissementNom}" ? L'établissement sera déconnecté pour appliquer les changements.`,
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+      <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
+        <h3 className="text-lg font-semibold text-gray-900 mb-3">Confirmation requise</h3>
+        <p className="text-gray-600 mb-6">{messages[action.type]}</p>
+        <div className="flex justify-end gap-3">
+          <button onClick={onCancel}
+            className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
+            Annuler
+          </button>
+          <button onClick={onConfirm}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
+            Confirmer
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function SuperAdminDashboardPage() {
   const [stats, setStats]           = useState(null);
@@ -25,7 +56,11 @@ export default function SuperAdminDashboardPage() {
   const [loadingEtab, setLoadingEtab]       = useState(true);
   const [search, setSearch]                 = useState('');
   const navigate = useNavigate();
+  const [showLogin, setShowLogin]           = useState(false);
+  const [loginForm, setLoginForm]           = useState({ email: '', password: '' });
+  const [loginLoading, setLoginLoading]     = useState(false);
 
+const [isLoggedIn, setIsLoggedIn] = useState(false);
   // Modals
   const [modalMode, setModalMode]         = useState(null); // 'create' | 'edit'
   const [selectedEtab, setSelectedEtab]   = useState(null);
@@ -34,19 +69,24 @@ export default function SuperAdminDashboardPage() {
   const [submitting, setSubmitting]       = useState(false);
   const [confirmToggle, setConfirmToggle] = useState(null);
   const [confirmReset, setConfirmReset]   = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
   const [resetPwd, setResetPwd]           = useState('');
   const [resetPwdConfirm, setResetPwdConfirm] = useState('');
   const [showPwd, setShowPwd]             = useState(false);
+  const [showResetPwd, setShowResetPwd] = useState(false);
+  const [showResetPwdConfirm, setShowResetPwdConfirm] = useState(false);
 
   // ── Chargement ─────────────────────────────────────────────────────────
   const loadStats = useCallback(async () => {
+    if (!isLoggedIn) return;
     try {
       const res = await apiService.get('/admin/stats');
       if (res.success) setStats(res.data);
     } catch {} finally { setLoadingStats(false); }
-  }, []);
+  }, [isLoggedIn]);
 
   const loadEtablissements = useCallback(async () => {
+    if (!isLoggedIn) return;
     setLoadingEtab(true);
     try {
       const res = await apiService.getEtablissements(search ? { search } : {});
@@ -54,10 +94,64 @@ export default function SuperAdminDashboardPage() {
       else toast.error(res.message || 'Erreur de chargement');
     } catch { toast.error('Erreur de chargement des établissements'); }
     finally { setLoadingEtab(false); }
-  }, [search]);
+  }, [search, isLoggedIn]);
 
-  useEffect(() => { loadStats(); }, [loadStats]);
-  useEffect(() => { loadEtablissements(); }, [loadEtablissements]);
+  useEffect(() => {
+    const token = authService.getToken()
+               || localStorage.getItem('jwt_token')
+               || localStorage.getItem('super_admin_token')
+               || sessionStorage.getItem('super_admin_token');
+
+    if (token) {
+      setIsLoggedIn(true);
+      // ✅ Stocker dans toutes les clés pour compatibilité
+      localStorage.setItem('jwt_token', token);
+    } else {
+      setIsLoggedIn(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStats();
+    loadEtablissements();
+  }, [loadStats, loadEtablissements]);
+
+  useEffect(() => {
+      if (!authService.getToken()) {
+          navigate('/tritor52/login'); // ✅ redirige vers la page de login
+      }
+  }, [navigate]);
+
+  // ── Login Super Admin ─────────────────────────────────────────────────
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginLoading(true);
+    try {
+      const result = await authService.login(loginForm);
+      if (result.success) {
+        setIsLoggedIn(true);  // ← déjà présent
+        setShowLogin(false);
+        toast.success('Connexion réussie');
+        // ✅ Ajouter ce reload pour forcer le rechargement des données
+        loadStats();
+        loadEtablissements();
+      } else {
+        toast.error(result.message || 'Erreur de connexion');
+      }
+    } catch (error) {
+      toast.error('Erreur de connexion');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await authService.logout();
+    setIsLoggedIn(false);
+    setStats(null);
+    setEtablissements([]);
+    toast.success('Déconnexion réussie');
+  };
 
   // ── Création / Édition établissement ───────────────────────────────────
   const openCreate = () => { setSelectedEtab(null); setEtabForm(initialEtabForm); setEtabErrors({}); setModalMode('create'); };
@@ -108,11 +202,25 @@ export default function SuperAdminDashboardPage() {
 
   // ── Toggle actif ───────────────────────────────────────────────────────
   const handleToggle = async (id) => {
-    try {
-      const res = await apiService.toggleEtablissementActive(id);
-      if (res.success) { toast.success(res.message); setConfirmToggle(null); loadEtablissements(); loadStats(); }
-      else toast.error(res.message || 'Erreur');
-    } catch { toast.error('Erreur'); }
+    // ✅ Montrer modal de confirmation au lieu d'agir directement
+    const etablissement = etablissements.find(e => e.id === id);
+    if (!etablissement) return;
+
+    setConfirmAction({
+      type: 'disable',
+      etablissementId: etablissement.id,
+      etablissementNom: etablissement.nom,
+      callback: async () => {
+        const res = await apiService.toggleEtablissementActive(etablissement.id);
+        if (res.success) {
+          toast.success(res.message);
+          setConfirmAction(null);
+          setConfirmToggle(null);
+          await loadEtablissements();
+          await loadStats();
+        }
+      }
+    });
   };
 
   // ── Reset mot de passe ─────────────────────────────────────────────────
@@ -124,7 +232,14 @@ export default function SuperAdminDashboardPage() {
       const res = await apiService.resetEtablissementPassword(confirmReset.id, {
         password: resetPwd, password_confirmation: resetPwdConfirm,
       });
-      if (res.success) { toast.success(res.message); setConfirmReset(null); setResetPwd(''); setResetPwdConfirm(''); }
+      if (res.success) {
+        toast.success('Mot de passe réinitialisé');
+        setConfirmReset(null);
+        setResetPwd('');
+        setResetPwdConfirm('');
+        // ✅ Recharger la liste immédiatement sans actualiser la page
+        await loadEtablissements();
+      }
       else toast.error(res.message || 'Erreur');
     } catch { toast.error('Erreur de réinitialisation'); }
     finally { setSubmitting(false); }
@@ -144,9 +259,20 @@ export default function SuperAdminDashboardPage() {
             <h1 className="text-3xl font-bold text-gray-900">Tableau de bord</h1>
             <p className="text-gray-500 mt-1">Gestion centralisée du système médical Salama</p>
           </div>
-          <Link to="/dashboard" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors">
-            <ArrowLeft className="h-4 w-4" /> Retour à l'application
-          </Link>
+          <div className="flex items-center gap-3">
+            {isLoggedIn ? (
+              <Button onClick={handleLogout} variant="outline" className="flex items-center gap-2">
+                <LogOut className="h-4 w-4" /> Déconnexion
+              </Button>
+            ) : (
+              <Button onClick={() => setShowLogin(true)} className="bg-teal-600 hover:bg-teal-700 text-white">
+                Connexion Super Admin
+              </Button>
+            )}
+            <Link to="/dashboard" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors">
+              <ArrowLeft className="h-4 w-4" /> Retour à l'application
+            </Link>
+          </div>
         </div>
 
         {/* Statistiques globales */}
@@ -250,10 +376,10 @@ export default function SuperAdminDashboardPage() {
                           <button onClick={() => openEdit(etab)} className="p-2 rounded-md text-gray-500 hover:text-teal-600 hover:bg-teal-50 transition-colors" title="Modifier">
                             <Pencil className="h-4 w-4" />
                           </button>
-                          <button onClick={() => { setConfirmReset(etab); setResetPwd(''); setResetPwdConfirm(''); }} className="p-2 rounded-md text-gray-500 hover:text-amber-600 hover:bg-amber-50 transition-colors" title="Réinitialiser mot de passe">
+                          <button onClick={async () => { await loadEtablissements(); setConfirmReset(etab); setResetPwd(''); setResetPwdConfirm(''); }} className="p-2 rounded-md text-gray-500 hover:text-amber-600 hover:bg-amber-50 transition-colors" title="Réinitialiser mot de passe">
                             <KeyRound className="h-4 w-4" />
                           </button>
-                          <button onClick={() => setConfirmToggle(etab)} className="p-2 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title={etab.is_active ? 'Désactiver' : 'Activer'}>
+                          <button onClick={() => handleToggle(etab.id)} className="p-2 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title={etab.is_active ? 'Désactiver' : 'Activer'}>
                             <Power className="h-4 w-4" />
                           </button>
                         </div>
@@ -402,7 +528,7 @@ export default function SuperAdminDashboardPage() {
       />
 
       {/* ── Modal reset mot de passe ── */}
-      <Modal isOpen={!!confirmReset} onClose={() => { setConfirmReset(null); setResetPwd(''); setResetPwdConfirm(''); }} title="Réinitialiser le mot de passe" size="sm">
+      <Modal isOpen={!!confirmReset} onClose={() => { setConfirmReset(null); setResetPwd(''); setResetPwdConfirm(''); setSearch(''); loadEtablissements(); }} title="Réinitialiser le mot de passe" size="sm">
         <ModalBody>
           <p className="text-sm text-gray-500 mb-4">
             Nouveau mot de passe pour l'établissement <strong>{confirmReset?.nom}</strong>
@@ -410,11 +536,41 @@ export default function SuperAdminDashboardPage() {
           <div className="space-y-4">
             <div>
               <Label>Nouveau mot de passe <span className="text-red-500">*</span></Label>
-              <Input type="password" value={resetPwd} onChange={e => setResetPwd(e.target.value)} placeholder="Min. 6 caractères" minLength={6} />
+              <div className="relative">
+                <Input 
+                  type={showResetPwd ? 'text' : 'password'} 
+                  value={resetPwd} 
+                  onChange={e => setResetPwd(e.target.value)} 
+                  placeholder="Min. 6 caractères" 
+                  minLength={6} 
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPwd(!showResetPwd)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showResetPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <div>
               <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-              <Input type="password" value={resetPwdConfirm} onChange={e => setResetPwdConfirm(e.target.value)} />
+              <div className="relative">
+                <Input 
+                  type={showResetPwdConfirm ? 'text' : 'password'} 
+                  value={resetPwdConfirm} 
+                  onChange={e => setResetPwdConfirm(e.target.value)} 
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPwdConfirm(!showResetPwdConfirm)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showResetPwdConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           </div>
         </ModalBody>
@@ -425,6 +581,37 @@ export default function SuperAdminDashboardPage() {
           </div>
         </ModalFooter>
       </Modal>
+
+      {/* ── Modal Login Super Admin ── */}
+      <Modal isOpen={showLogin} onClose={() => setShowLogin(false)} title="Connexion Super Admin" size="sm">
+        <form onSubmit={handleLogin}>
+          <ModalBody>
+            <div className="space-y-4">
+              <div>
+                <Label>Email</Label>
+                <Input type="email" value={loginForm.email} onChange={e => setLoginForm(prev => ({ ...prev, email: e.target.value }))} required placeholder="admin@salama.mg" />
+              </div>
+              <div>
+                <Label>Mot de passe</Label>
+                <Input type="password" value={loginForm.password} onChange={e => setLoginForm(prev => ({ ...prev, password: e.target.value }))} required placeholder="••••••••" />
+              </div>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <div className="flex justify-end gap-3">
+              <Button type="button" variant="outline" onClick={() => setShowLogin(false)}>Annuler</Button>
+              <Button type="submit" loading={loginLoading} className="bg-teal-600 hover:bg-teal-700 text-white">Se connecter</Button>
+            </div>
+          </ModalFooter>
+        </form>
+      </Modal>
+
+      {/* ── Modal Confirmation Action ── */}
+      <ConfirmActionModal
+        action={confirmAction}
+        onConfirm={() => confirmAction?.callback?.()}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

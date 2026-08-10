@@ -46,7 +46,7 @@ class ModuleAccess extends Model
 
             // Modules PREMIUM only (locked in Standard)
             'waiting_queue' => ['name' => 'File d\'attente', 'description' => 'Gestion de la file d\'attente patients', 'core' => false],
-            'pharmacy' => ['name' => 'Pharmacie', 'description' => 'Gestion pharmacie, stocks et délivrance', 'core' => false],
+            'pharmacy' => ['name' => 'Pharmacie', 'description' => 'Gestion pharmacie, stocks et délivrance', 'core' => true],
             'medical_documents' => ['name' => 'Documents médicaux', 'description' => 'Gestion documents, images, résultats', 'core' => false],
             'multi_location' => ['name' => 'Multi-sites', 'description' => 'Gestion de plusieurs sites/établissements', 'core' => false],
 

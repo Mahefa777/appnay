@@ -256,6 +256,14 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
       return;
     }
 
+    // Vérifier la limite de patients avant de créer une nouvelle consultation avec un nouveau patient
+    if (!editingConsultation && !formData.patient_id && window.checkSubscriptionLimit) {
+      const canCreatePatient = window.checkSubscriptionLimit('patients');
+      if (!canCreatePatient) {
+        return; // L'alerte est déjà affichée par la fonction
+      }
+    }
+
     setLoading(true);
 
     try {

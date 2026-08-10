@@ -114,20 +114,16 @@ export const AuthProvider = ({ children }) => {
 
   // Effet pour charger l'utilisateur au démarrage
   useEffect(() => {
-    const loadUser = async () => {
+    const loadUser = () => {
       const token = authService.getToken();
-      
-      if (!token) {
-        dispatch({ type: AUTH_ACTIONS.LOAD_USER_FAILURE, payload: null });
-        return;
-      }
+      const user = authService.getUser();
 
-      dispatch({ type: AUTH_ACTIONS.LOAD_USER_START });
-
-      try {
-        const user = await authService.getCurrentUser();
-        dispatch({ type: AUTH_ACTIONS.LOAD_USER_SUCCESS, payload: user });
-      } catch (error) {
+      if (token && user) {
+        dispatch({
+          type: AUTH_ACTIONS.LOAD_USER_SUCCESS,
+          payload: user,
+        });
+      } else {
         dispatch({ type: AUTH_ACTIONS.LOAD_USER_FAILURE, payload: null });
       }
     };

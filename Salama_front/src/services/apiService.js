@@ -17,6 +17,15 @@ class ApiService {
 
   // Gestion de la réponse générique
   handleResponse(response) {
+    // Gérer les réponses 403 transformées par l'intercepteur
+    if (response.status === 403) {
+      return {
+        success: false,
+        message: response.data?.message || 'Accès refusé',
+        status: 403
+      };
+    }
+    
     const data = response.data;
     // Pour les endpoints qui retournent success directement (comme etablissement login)
     if (data.success !== undefined) {
@@ -787,13 +796,68 @@ class ApiService {
   }
 
   async verifyEtablissementToken(token) {
+    // Vérifier si une déconnexion forcée est déjà en cours pour éviter les requêtes multiples
+    if (localStorage.getItem('forced_logout_in_progress')) {
+      return { success: false, code: 'FORCED_LOGOUT' };
+    }
+
     try {
       const response = await apiClient.get('/etablissement/verify-token', {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { 'X-Etablissement-Token': token },
+        // Accepter les 403 comme des réponses normales pour éviter les logs d'erreur
+        validateStatus: (status) => status < 500
       });
+      
+      // Vérifier si la réponse indique une erreur (success: false)
+      const data = response.data;
+      if (data.success === false) {
+        // Si c'est un FORCED_LOGOUT, déclencher l'événement directement sans lancer d'erreur
+        if (data.code === 'FORCED_LOGOUT') {
+          localStorage.setItem('forced_logout_in_progress', 'true');
+          const forcedLogoutEvent = new CustomEvent('forcedLogout', {
+            detail: {
+              reason: data.message || 'Votre établissement a été modifié par un administrateur'
+            }
+          });
+          window.dispatchEvent(forcedLogoutEvent);
+          // Retourner une réponse sans erreur pour éviter l'affichage dans la console
+          return { success: false, code: 'FORCED_LOGOUT' };
+        }
+        
+        // Pour les autres erreurs, lancer une erreur normale
+        const error = new Error(data.message || 'Erreur de vérification du token');
+        error.response = {
+          status: response.status || 403,
+          data: data
+        };
+        throw error;
+      }
+      
       return this.handleResponse(response);
     } catch (error) {
+      // Si c'est une erreur 403 avec code FORCED_LOGOUT, déclencher l'événement directement
+      if (error.response?.status === 403 && error.response?.data?.code === 'FORCED_LOGOUT') {
+        localStorage.setItem('forced_logout_in_progress', 'true');
+        const forcedLogoutEvent = new CustomEvent('forcedLogout', {
+          detail: {
+            reason: error.response.data.message || 'Votre établissement a été modifié par un administrateur'
+          }
+        });
+        window.dispatchEvent(forcedLogoutEvent);
+        // Retourner une réponse sans erreur pour éviter l'affichage dans la console
+        return { success: false, code: 'FORCED_LOGOUT' };
+      }
+      
       return this.handleError(error);
+    }
+  }
+
+  async getModulesAutorises() {
+    try {
+      const response = await apiClient.get('/etablissement/modules');
+      return this.handleResponse(response);
+    } catch (error) {
+      return { success: false, modules: [], plan: 'Standard' };
     }
   }
 
@@ -841,14 +905,14 @@ class ApiService {
     } catch (error) { return this.handleError(error); }
   }
 
-
-
   async registerPersonnel(data) {
     try {
-      const response = await apiClient.post('/personnel/register', data);
-      return this.handleResponse(response);
+        console.log('Données envoyées:', data); // 
+        const response = await apiClient.post('/personnel/register', data);
+        return this.handleResponse(response);
     } catch (error) {
-      return this.handleError(error);
+        console.log('Erreur détaillée:', error.response?.data); // 
+        return this.handleError(error);
     }
   }
 
@@ -1305,6 +1369,17 @@ class ApiService {
         data: payload.data || payload,
         message: payload.message,
       };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= GLOBAL SEARCH =============
+
+  async globalSearch(params = {}) {
+    try {
+      const response = await apiClient.get('/search', { params });
+      return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);
     }

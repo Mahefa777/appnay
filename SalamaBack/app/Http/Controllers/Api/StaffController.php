@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Staff;
+use App\Models\Personnel;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -11,51 +11,30 @@ class StaffController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Staff::query();
+        $query = Personnel::query();
 
         // Filtrage par statut
         if ($request->has('status')) {
-            $query->where('status', $request->get('status'));
+            $query->where('is_active', $request->get('status') === 'active');
         }
 
         // Filtrage par rôle
         if ($request->has('role')) {
-            $query->where('role', $request->get('role'));
-        }
-
-        // Filtrage par spécialisation
-        if ($request->has('specialization')) {
-            $query->where('specialization', 'LIKE', '%' . $request->get('specialization') . '%');
-        }
-
-        // Filtrage par département
-        if ($request->has('department')) {
-            $query->where('department', 'LIKE', '%' . $request->get('department') . '%');
-        }
-
-        // Filtrage par date d'embauche
-        if ($request->has('hire_date_from')) {
-            $query->whereDate('hire_date', '>=', $request->get('hire_date_from'));
-        }
-        if ($request->has('hire_date_to')) {
-            $query->whereDate('hire_date', '<=', $request->get('hire_date_to'));
+            $query->where('poste', $request->get('role'));
         }
 
         // Recherche
         if ($request->has('search')) {
             $search = $request->get('search');
             $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'LIKE', "%{$search}%")
-                  ->orWhere('last_name', 'LIKE', "%{$search}%")
-                  ->orWhere('email', 'LIKE', "%{$search}%")
-                  ->orWhere('phone', 'LIKE', "%{$search}%")
-                  ->orWhere('specialization', 'LIKE', "%{$search}%")
-                  ->orWhere('department', 'LIKE', "%{$search}%");
+                $q->where('nom', 'LIKE', "%{$search}%")
+                  ->orWhere('prenom', 'LIKE', "%{$search}%")
+                  ->orWhere('email', 'LIKE', "%{$search}%");
             });
         }
 
         // Tri
-        $sortBy = $request->get('sort_by', 'last_name');
+        $sortBy = $request->get('sort_by', 'nom');
         $sortOrder = $request->get('sort_order', 'asc');
         $query->orderBy($sortBy, $sortOrder);
 
@@ -73,21 +52,22 @@ class StaffController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
-            'email' => 'required|email|unique:staff,email',
-            'phone' => 'nullable|string|max:20',
-            'role' => 'required|in:doctor,nurse,receptionist,admin,technician,pharmacist',
-            'specialization' => 'nullable|string|max:255',
-            'license_number' => 'nullable|string|max:50|unique:staff,license_number',
-            'hire_date' => 'required|date',
-            'salary' => 'nullable|numeric|min:0',
-            'address' => 'nullable|string',
-            'status' => 'sometimes|in:active,inactive,on_leave',
-            'working_hours' => 'nullable|array'
+            'nom' => 'required|string|max:255',
+            'prenom' => 'required|string|max:255',
+            'email' => 'nullable|email|unique:personnel,email',
+            'poste' => 'required|in:medecin,docteur,infirmiere,pharmacien,admin,gerant',
+            'password' => 'required|string|min:6',
         ]);
 
-        $staff = Staff::create($validated);
+        $staff = Personnel::create([
+            'nom' => strtoupper($validated['nom']),
+            'prenom' => ucfirst(strtolower($validated['prenom'])),
+            'email' => $validated['email'],
+            'poste' => $validated['poste'],
+            'password' => bcrypt($validated['password']),
+            'is_active' => true,
+            'actif' => true,
+        ]);
 
         return response()->json([
             'success' => true,
@@ -98,7 +78,7 @@ class StaffController extends Controller
 
     public function show($id): JsonResponse
     {
-        $staff = Staff::findOrFail($id);
+        $staff = Personnel::findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -108,22 +88,25 @@ class StaffController extends Controller
 
     public function update(Request $request, $id): JsonResponse
     {
-        $staff = Staff::findOrFail($id);
+        $staff = Personnel::findOrFail($id);
 
         $validated = $request->validate([
-            'first_name' => 'sometimes|string|max:255',
-            'last_name' => 'sometimes|string|max:255',
-            'email' => 'sometimes|email|unique:staff,email,' . $id,
-            'phone' => 'nullable|string|max:20',
-            'role' => 'sometimes|in:doctor,nurse,receptionist,admin,technician,pharmacist',
-            'specialization' => 'nullable|string|max:255',
-            'license_number' => 'nullable|string|max:50|unique:staff,license_number,' . $id,
-            'hire_date' => 'sometimes|date',
-            'salary' => 'nullable|numeric|min:0',
-            'address' => 'nullable|string',
-            'status' => 'sometimes|in:active,inactive,on_leave',
-            'working_hours' => 'nullable|array'
+            'nom' => 'sometimes|string|max:255',
+            'prenom' => 'sometimes|string|max:255',
+            'email' => 'sometimes|nullable|email|unique:personnel,email,' . $id,
+            'poste' => 'sometimes|in:medecin,docteur,infirmiere,pharmacien,admin,gerant',
+            'is_active' => 'sometimes|boolean',
         ]);
+
+        if (isset($validated['nom'])) {
+            $validated['nom'] = strtoupper($validated['nom']);
+        }
+        if (isset($validated['prenom'])) {
+            $validated['prenom'] = ucfirst(strtolower($validated['prenom']));
+        }
+        if (isset($validated['is_active'])) {
+            $validated['actif'] = $validated['is_active'];
+        }
 
         $staff->update($validated);
 
@@ -137,7 +120,7 @@ class StaffController extends Controller
     public function search(Request $request): JsonResponse
     {
         $query = $request->get('q');
-        
+
         if (!$query || strlen($query) < 2) {
             return response()->json([
                 'success' => true,
@@ -147,30 +130,31 @@ class StaffController extends Controller
 
         // Normalize query for better search with accents
         $normalizedQuery = mb_strtolower($query, 'UTF-8');
-        
-        $staff = Staff::where('status', 'active')
+
+        $staff = Personnel::where('is_active', true)
             ->where(function($q) use ($normalizedQuery, $query) {
                 // Search with both normalized and original query for better results
-                $q->whereRaw('LOWER(first_name) LIKE ?', ['%' . $normalizedQuery . '%'])
-                  ->orWhereRaw('LOWER(last_name) LIKE ?', ['%' . $normalizedQuery . '%'])
-                  ->orWhereRaw('LOWER(CONCAT(first_name, " ", last_name)) LIKE ?', ['%' . $normalizedQuery . '%'])
+                $q->whereRaw('LOWER(nom) LIKE ?', ['%' . $normalizedQuery . '%'])
+                  ->orWhereRaw('LOWER(prenom) LIKE ?', ['%' . $normalizedQuery . '%'])
+                  ->orWhereRaw('LOWER(CONCAT(prenom, " ", nom)) LIKE ?', ['%' . $normalizedQuery . '%'])
                   ->orWhereRaw('LOWER(email) LIKE ?', ['%' . $normalizedQuery . '%'])
-                  ->orWhereRaw('LOWER(role) LIKE ?', ['%' . $normalizedQuery . '%'])
-                  ->orWhereRaw('LOWER(specialization) LIKE ?', ['%' . $normalizedQuery . '%'])
+                  ->orWhereRaw('LOWER(poste) LIKE ?', ['%' . $normalizedQuery . '%'])
                   // Also try with original query for exact matches
-                  ->orWhere('first_name', 'LIKE', '%' . $query . '%')
-                  ->orWhere('last_name', 'LIKE', '%' . $query . '%')
-                  ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", ['%' . $query . '%'])
+                  ->orWhere('nom', 'LIKE', '%' . $query . '%')
+                  ->orWhere('prenom', 'LIKE', '%' . $query . '%')
+                  ->orWhereRaw("CONCAT(prenom, ' ', nom) LIKE ?", ['%' . $query . '%'])
                   ->orWhere('email', 'LIKE', '%' . $query . '%')
-                  ->orWhere('role', 'LIKE', '%' . $query . '%')
-                  ->orWhere('specialization', 'LIKE', '%' . $query . '%');
+                  ->orWhere('poste', 'LIKE', '%' . $query . '%');
             })
             ->limit(10)
-            ->get(['id', 'first_name', 'last_name', 'email', 'role', 'specialization']);
+            ->get(['id', 'nom', 'prenom', 'email', 'poste']);
 
         // Add full_name field for display
         $staffWithFullName = $staff->map(function($person) {
-            $person->name = $person->first_name . ' ' . $person->last_name;
+            $person->name = $person->prenom . ' ' . $person->nom;
+            $person->first_name = $person->prenom;
+            $person->last_name = $person->nom;
+            $person->role = $person->poste;
             return $person;
         });
 
@@ -182,7 +166,7 @@ class StaffController extends Controller
 
     public function destroy($id): JsonResponse
     {
-        $staff = Staff::findOrFail($id);
+        $staff = Personnel::findOrFail($id);
         $staff->delete();
 
         return response()->json([

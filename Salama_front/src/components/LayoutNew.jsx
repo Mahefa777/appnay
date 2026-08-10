@@ -32,8 +32,10 @@ import {
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import NotificationDropdown from './NotificationDropdown.jsx';
+import GlobalSearchInput from './GlobalSearchInput.jsx';
 // import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions.jsx';
+import { useAbonnement } from '../contexts/AbonnementContext.jsx';
 import { toast } from 'sonner';
 
 const navigation = [
@@ -49,12 +51,13 @@ const navigation = [
     icon: Users,
     permission: 'patients.view',
   },
-  // {
-  //   name: 'File d\'attente',
-  //   href: '/waiting-queue',
-  //   icon: Clock,
-  //   permission: 'patients.view',
-  // },
+  {
+    name: 'File d\'attente',
+    href: '/waiting-queue',
+    icon: Clock,
+    permission: null,
+    module: 'waiting_queue',
+  },
   {
     name: 'Consultations',
     href: '/consultations',
@@ -71,38 +74,51 @@ const navigation = [
     name: 'Analyses',
     href: '/analyses',
     icon: Microscope,
-    permission: 'analyses.view',
+    permission: null,
+    module: 'laboratory',
   },
   {
     name: 'Traitements',
     href: '/traitements',
     icon: Pill,
-    permission: 'traitements.view',
+    permission: null,
+    module: 'treatments',
   },
-  // {
-  //   name: 'Pharmacies',
-  //   href: '/pharmacies',
-  //   icon: Building2,
-  //   permission: 'medicaments.view',
-  // },
+  {
+    name: 'Pharmacies',
+    href: '/pharmacies',
+    icon: Building2,
+    permission: null,
+    module: 'pharmacy',
+  },
   {
     name: 'Médicaments',
     href: '/medicaments',
     icon: Package,
-    permission: 'medicaments.view',
+    permission: null,
+    module: 'pharmacy',
   },
   {
     name: 'Matériel',
     href: '/materiel',
-    icon: Package,
+    icon: Activity,
     permission: null,
+    module: 'equipment',
   },
-  // {
-  //   name: 'Rendez-vous',
-  //   href: '/rdv',
-  //   icon: Calendar,
-  //   permission: 'rdv.view',
-  // },
+  {
+    name: 'Documents médicaux',
+    href: '/medical-documents',
+    icon: FileText,
+    permission: null,
+    module: 'medical_documents',
+  },
+  {
+    name: 'Multi-sites',
+    href: '/multi-location',
+    icon: Building2,
+    permission: null,
+    module: 'multi_location',
+  },
   {
     name: 'Registre CPN/Echo/PF',
     href: '/registre-cpn-echo-pf',
@@ -119,26 +135,16 @@ const navigation = [
     name: 'Dashboard Finances',
     href: '/transactions/dashboard',
     icon: BarChart3,
-    permission: 'admin',
+    permission: null,
+    module: 'financial_dashboard',
   },
   {
     name: 'Mouvements',
     href: '/transactions',
     icon: CreditCard,
-    permission: 'admin',
+    permission: null,
+    module: 'billing',
   },
-  // { tsy ilaina mhts
-  //   name: 'Paiements',
-  //   href: '/payments',
-  //   icon: DollarSign,
-  //   permission: 'admin',
-  // },
-  // {²
-  //   name: 'Assurances',
-  //   href: '/assurances',
-  //   icon: Shield,
-  //   permission: 'admin',
-  // },
   {
     name: 'Utilisateurs',
     href: '/users',
@@ -164,8 +170,12 @@ export default function LayoutNew() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const { personnel, logout } = usePersonnel();
   const { etablissement } = useEtablissement();
-  // ✅ Nom et logo depuis SettingsContext — mis à jour en temps réel
+  // Nom et logo depuis SettingsContext (parametres_centre)
   const { nomCentre, logoUrl } = useSettings();
+  const { isModuleAutorise } = useAbonnement();
+  
+  // Ajouter timestamp pour éviter le cache du navigateur
+  const logoWithTimestamp = logoUrl ? `${logoUrl}?t=${Date.now()}` : null;
   const { 
     canAccessConsultations, 
     canAccessPatients, 
@@ -191,6 +201,10 @@ export default function LayoutNew() {
   };
 
   const filteredNavigation = navigation.filter(item => {
+    // Vérifier l'accès par module (pour les modules premium)
+    if (item.module && !isModuleAutorise(item.module)) return false;
+    
+    // Vérifier les permissions
     if (!item.permission) return true;
     if (item.permission === 'admin') return isAdmin();
     if (item.permission === 'consultations.view') return canAccessConsultations();
@@ -221,16 +235,17 @@ export default function LayoutNew() {
       `}>
         <div className="flex items-center justify-between h-16 px-6 flex-shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="flex items-center gap-2 min-w-0">
-            {logoUrl ? (
+            {logoWithTimestamp ? (
               <img
-                src={logoUrl}
+                key={logoWithTimestamp}
+                src={logoWithTimestamp}
                 alt="Logo"
-                className="h-8 w-auto object-contain flex-shrink-0"
+                className="h-10 w-auto max-w-10 object-contain flex-shrink-0"
                 onError={(e) => { e.target.style.display = 'none'; }}
               />
             ) : (
-              <div className="h-8 w-8 rounded-full bg-teal-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
-                {(nomCentre || 'C').charAt(0).toUpperCase()}
+              <div className="h-10 w-10 rounded-full bg-teal-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
+                {(nomCentre || etablissement?.nom || 'C').charAt(0).toUpperCase()}
               </div>
             )}
             <span className="text-lg font-semibold truncate" style={{ color: 'var(--foreground)' }}>
@@ -310,14 +325,7 @@ export default function LayoutNew() {
               </button>
               
               <div className="ml-4 flex-1 md:ml-0 md:max-w-md">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <Input
-                    type="text"
-                    placeholder="Rechercher..."
-                    className="pl-10 pr-4"
-                  />
-                </div>
+                <GlobalSearchInput />
               </div>
             </div>
 

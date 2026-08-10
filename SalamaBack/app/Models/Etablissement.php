@@ -34,6 +34,18 @@ class Etablissement extends Authenticatable
         return $this->belongsTo(Subscription::class, 'current_subscription_id');
     }
 
+    public function subscriptionPlan()
+    {
+        return $this->hasOneThrough(
+            SubscriptionPlan::class,
+            Subscription::class,
+            'id',
+            'id',
+            'current_subscription_id',
+            'subscription_plan_id'
+        );
+    }
+
     public function subscriptions()
     {
         return $this->hasMany(Subscription::class, 'etablissement_id');

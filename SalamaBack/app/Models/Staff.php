@@ -20,7 +20,8 @@ class Staff extends Model
         'salary',
         'address',
         'status',
-        'working_hours'
+        'working_hours',
+        'etablissement_id'
     ];
 
     protected $casts = [

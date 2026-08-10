@@ -12,7 +12,45 @@ const apiClient = axios.create({
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   },
+  // Accepter les codes 403 comme des réponses normales pour éviter les logs d'erreur
+  validateStatus: function (status) {
+    return status < 500; // Accepter les codes 2xx, 3xx, 4xx comme succès
+  },
 });
+
+// Intercepteur de requête pour marquer les requêtes verify-token
+apiClient.interceptors.request.use(
+  (config) => {
+    if (config.url?.includes('/verify-token')) {
+      config.silent = true;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Intercepteur pour transformer les erreurs 403 en réponses normales avant le logging
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // Pour toutes les erreurs 403 sur verify-token, les transformer en réponses normales
+    if (error.config?.silent && error.response?.status === 403) {
+      // Déclencher l'événement FORCED_LOGOUT si nécessaire
+      if (error.response?.data?.code === 'FORCED_LOGOUT') {
+        const forcedLogoutEvent = new CustomEvent('forcedLogout', {
+          detail: {
+            reason: error.response.data.message || 'Votre établissement a été modifié par un administrateur'
+          }
+        });
+        window.dispatchEvent(forcedLogoutEvent);
+      }
+      // Retourner comme une réponse normale pour éviter le log dans la console
+      return Promise.resolve(error.response);
+    }
+    return Promise.reject(error);
+  }
+);
+
 
 // Service d'authentification
 class AuthService {
@@ -27,24 +65,60 @@ class AuthService {
     // Intercepteur de requête : ajouter le token personnel ou JWT + établissement
     apiClient.interceptors.request.use(
       (config) => {
-        // Priorité au personnel_token (utilisé par le middleware 'personnel' du backend)
-        let token = localStorage.getItem('personnel_token');
-        if (!token) {
-          token = this.getToken();
+        // Pour les routes d'établissement et d'abonnement, utiliser le token établissement
+        const isEtablissementRoute = config.url?.includes('/etablissement/');
+        const isSubscriptionRoute = config.url?.includes('/subscription/');
+        
+        let token;
+        if (isEtablissementRoute || isSubscriptionRoute) {
+          // Pour les routes établissement et abonnement, priorité au token établissement
+          token = localStorage.getItem('etablissement_token');
+        } else {
+          // Pour les autres routes, priorité au personnel_token
+          token = localStorage.getItem('personnel_token');
+          if (!token) {
+            token = this.getToken();
+          }
+          if (!token) {
+            token = localStorage.getItem('etablissement_token');
+          }
         }
+        
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
+        
         // Ajouter automatiquement l'ID de l'établissement depuis localStorage
+        let etabId = null;
+        
+        // Cas 1: Établissement connecté
         const etabData = localStorage.getItem('etablissement_data');
         if (etabData) {
           try {
             const etab = JSON.parse(etabData);
             if (etab?.id) {
-              config.headers['X-Etablissement-Id'] = etab.id;
+              etabId = etab.id;
             }
           } catch (e) {}
         }
+        
+        // Cas 2: Personnel connecté (utiliser etablissement_id du personnel)
+        if (!etabId) {
+          const personnelData = localStorage.getItem('personnel_data');
+          if (personnelData) {
+            try {
+              const personnel = JSON.parse(personnelData);
+              if (personnel?.etablissement_id) {
+                etabId = personnel.etablissement_id;
+              }
+            } catch (e) {}
+          }
+        }
+        
+        if (etabId) {
+          config.headers['X-Etablissement-Id'] = etabId;
+        }
+        
         return config;
       },
       (error) => {
@@ -56,12 +130,52 @@ class AuthService {
     apiClient.interceptors.response.use(
       (response) => response,
       (error) => {
-        if (error.response?.status === 401 && !error.config.url.includes('/auth/login')) {
+        // Pour toutes les erreurs 403 sur verify-token, les transformer en réponses normales
+        if (error.config?.silent && error.response?.status === 403) {
+          // Déclencher un événement personnalisé si c'est FORCED_LOGOUT
+          if (error.response?.data?.code === 'FORCED_LOGOUT') {
+            const forcedLogoutEvent = new CustomEvent('forcedLogout', {
+              detail: {
+                reason: error.response.data.message || 'Votre établissement a été modifié par un administrateur'
+              }
+            });
+            window.dispatchEvent(forcedLogoutEvent);
+          }
+          // Retourner comme une réponse normale pour éviter le log dans la console
+          return Promise.resolve(error.response);
+        }
+
+        // Pour les autres erreurs FORCED_LOGOUT, les transformer en réponses normales
+        if (error.response?.status === 403 && error.response?.data?.code === 'FORCED_LOGOUT') {
+          // Déclencher un événement personnalisé pour afficher la modale de déconnexion forcée
+          const forcedLogoutEvent = new CustomEvent('forcedLogout', {
+            detail: {
+              reason: error.response.data.message || 'Votre établissement a été modifié par un administrateur'
+            }
+          });
+          window.dispatchEvent(forcedLogoutEvent);
+          // Retourner comme une réponse normale pour éviter le log dans la console
+          return Promise.resolve(error.response);
+        }
+
+        // Ne pas déconnecter automatiquement pour les routes d'établissement
+        const isEtablissementRoute = error.config?.url?.includes('/etablissement/');
+        if (error.response?.status === 401 && !error.config.url.includes('/auth/login') && !isEtablissementRoute) {
           this.clearAuth();
           localStorage.removeItem('personnel_token');
           localStorage.removeItem('personnel_data');
           dispatchRedirectToLogin();
         }
+
+        // Gérer les erreurs de limites dépassées
+        if (error.response?.status === 403 && error.response?.data?.code === 'LIMIT_EXCEEDED') {
+          // Déclencher un événement personnalisé pour afficher la modale
+          const limitAlertEvent = new CustomEvent('limitExceeded', {
+            detail: error.response.data
+          });
+          window.dispatchEvent(limitAlertEvent);
+        }
+
         return Promise.reject(error);
       }
     );

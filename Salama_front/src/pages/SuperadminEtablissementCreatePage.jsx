@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { toast } from 'sonner';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function SuperadminEtablissementCreatePage({ enabled = false }) {
   const [form, setForm] = useState({
@@ -22,6 +23,8 @@ export default function SuperadminEtablissementCreatePage({ enabled = false }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -105,14 +108,24 @@ export default function SuperadminEtablissementCreatePage({ enabled = false }) {
         <form onSubmit={handleSubmit} className="grid gap-6">
           <div>
             <Label>Clé secrète <span className="text-red-500">*</span></Label>
-            <Input
-              type="password"
-              placeholder="Clé secrète superadmin"
-              value={form.secret_key}
-              onChange={(e) => handleChange('secret_key', e.target.value)}
-              disabled={loading}
-              className={fieldErrors.secret_key ? 'border-red-500' : ''}
-            />
+            <div className="relative">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Clé secrète superadmin"
+                value={form.secret_key}
+                onChange={(e) => handleChange('secret_key', e.target.value)}
+                disabled={loading}
+                className={fieldErrors.secret_key ? 'border-red-500 pr-10' : 'pr-10'}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                disabled={loading}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {fieldErrors.secret_key && <p className="text-red-500 text-sm mt-1">{fieldErrors.secret_key}</p>}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -143,26 +156,46 @@ export default function SuperadminEtablissementCreatePage({ enabled = false }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <Label>Mot de passe <span className="text-red-500">*</span></Label>
-              <Input
-                type="password"
-                placeholder="••••••••"
-                value={form.password}
-                onChange={(e) => handleChange('password', e.target.value)}
-                disabled={loading}
-                className={fieldErrors.password ? 'border-red-500' : ''}
-              />
+              <div className="relative">
+                <Input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={form.password}
+                  onChange={(e) => handleChange('password', e.target.value)}
+                  disabled={loading}
+                  className={fieldErrors.password ? 'border-red-500 pr-10' : 'pr-10'}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  disabled={loading}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {fieldErrors.password && <p className="text-red-500 text-sm mt-1">{fieldErrors.password}</p>}
             </div>
             <div>
               <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-              <Input
-                type="password"
-                placeholder="••••••••"
-                value={form.password_confirmation}
-                onChange={(e) => handleChange('password_confirmation', e.target.value)}
-                disabled={loading}
-                className={fieldErrors.password_confirmation ? 'border-red-500' : ''}
-              />
+              <div className="relative">
+                <Input
+                  type={showPasswordConfirm ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={form.password_confirmation}
+                  onChange={(e) => handleChange('password_confirmation', e.target.value)}
+                  disabled={loading}
+                  className={fieldErrors.password_confirmation ? 'border-red-500 pr-10' : 'pr-10'}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPasswordConfirm(!showPasswordConfirm)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  disabled={loading}
+                >
+                  {showPasswordConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {fieldErrors.password_confirmation && <p className="text-red-500 text-sm mt-1">{fieldErrors.password_confirmation}</p>}
             </div>
           </div>

@@ -324,77 +324,36 @@ class PatientController extends Controller
      */
     public function search(Request $request): JsonResponse
     {
-        $query = Patient::withCount(['consultations']);
+        try {
+            $q = trim($request->get('q', ''));
+            
+            if (strlen($q) < 2) {
+                return response()->json(['success' => true, 'data' => []]);
+            }
 
-        // Advanced search
-        if ($request->filled('q')) {
-            $search = $request->q;
-            $query->where(function ($q) use ($search) {
-                    $q->where('nom', 'like', "%{$search}%")
-                      ->orWhere('prenom', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('address', 'like', "%{$search}%");
-            });
-        }
+            $patients = Patient::where(function($query) use ($q) {
+                $query->where('nom',    'LIKE', "%{$q}%")
+                      ->orWhere('prenom', 'LIKE', "%{$q}%")
+                      ->orWhere('phone',  'LIKE', "%{$q}%");
+            })->limit(10)->get();
 
-        // Filter by blood type
-        if ($request->filled('blood_type')) {
-            $query->where('blood_type', $request->blood_type);
+            return response()->json([
+                'success' => true,
+                'data'    => $patients->map(fn($p) => [
+                    'id'          => $p->id,
+                    'nom'         => $p->nom         ?? '',
+                    'prenom'      => $p->prenom       ?? '',
+                    'phone'       => $p->phone        ?? '',
+                    'age'         => $p->age          ?? '',
+                    'sexe'        => $p->sexe         ?? '',
+                    'adresse'     => $p->adresse      ?? '',
+                    'profession'  => $p->profession   ?? '',
+                    'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
+                ])
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => true, 'data' => []]);
         }
-
-        // Filter by age range with date_of_birth
-        if ($request->filled('age_min')) {
-            $query->where('date_of_birth', '<=', now()->subYears($request->age_min));
-        }
-        if ($request->filled('age_max')) {
-            $query->where('date_of_birth', '>=', now()->subYears($request->age_max));
-        }
-
-        // Filter by registration date
-        if ($request->filled('date_debut')) {
-            $query->whereDate('created_at', '>=', $request->date_debut);
-        }
-        if ($request->filled('date_fin')) {
-            $query->whereDate('created_at', '<=', $request->date_fin);
-        }
-
-        // Filter by active status
-        if ($request->filled('actif')) {
-            $query->where('actif', $request->boolean('actif'));
-        }
-
-        // Filter by consultation count
-        if ($request->filled('consultations_min')) {
-            $query->whereHas('consultations', function ($q) use ($request) {
-                $q->havingRaw('COUNT(*) >= ?', [$request->consultations_min]);
-            });
-        }
-
-        // Sort options
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
-        
-        if (in_array($sortBy, ['name', 'created_at', 'date_of_birth'])) {
-            $query->orderBy($sortBy, $sortOrder);
-        }
-
-        $patients = $query->paginate($request->get('per_page', 20));
-
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'patients' => $patients->items(),
-                'pagination' => [
-                    'current_page' => $patients->currentPage(),
-                    'last_page' => $patients->lastPage(),
-                    'per_page' => $patients->perPage(),
-                    'total' => $patients->total(),
-                    'from' => $patients->firstItem(),
-                    'to' => $patients->lastItem()
-                ]
-            ]
-        ]);
     }
 
     /**

@@ -11,18 +11,34 @@ class CheckLimits
 {
     public function handle(Request $request, Closure $next, string $limitType)
     {
+        $etablissement = null;
         $user = Auth::user();
 
-        if (!$user) {
-            return $next($request);
+        // Cas 1: Utilisateur authentifié (Personnel ou User)
+        if ($user) {
+            // Les superadmins contournent les limites
+            if ($user instanceof User) {
+                return $next($request);
+            }
+
+            $etablissement = $user->etablissement ?? null;
         }
 
-        // Les superadmins contournent les limites
-        if ($user instanceof User) {
-            return $next($request);
-        }
+        // Cas 2: Authentification par établissement (X-Etablissement-Id ou X-Etablissement-Token)
+        if (!$etablissement) {
+            $etablissementId = $request->header('X-Etablissement-Id');
+            $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
 
-        $etablissement = $user->etablissement ?? null;
+            if ($etablissementId) {
+                $etablissement = \App\Models\Etablissement::where('id', $etablissementId)
+                    ->where('is_active', true)
+                    ->first();
+            } elseif ($token) {
+                $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
+                    ->where('is_active', true)
+                    ->first();
+            }
+        }
 
         if (!$etablissement || !$etablissement->activeSubscription) {
             return $next($request);

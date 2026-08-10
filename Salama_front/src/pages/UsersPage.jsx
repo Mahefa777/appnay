@@ -7,7 +7,7 @@ import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Mo
 import { Badge } from '../components/ui/Badge.jsx';
 import { Card, CardContent, CardHeader } from '../components/ui/Card.jsx';
 import { toast } from 'sonner';
-import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, Users, Eye, EyeOff } from 'lucide-react';
 
 const POSTES = [
   { value: 'admin',      label: 'Administrateur' },
@@ -47,6 +47,8 @@ export default function UsersPage() {
 
   const [modalMode, setModalMode]       = useState(null); // 'create' | 'edit'
   const [selectedUser, setSelectedUser] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
   const [form, setForm]                 = useState(initialForm);
   const [formErrors, setFormErrors]     = useState({});
   const [submitting, setSubmitting]     = useState(false);
@@ -56,6 +58,8 @@ export default function UsersPage() {
   const [confirmReset, setConfirmReset]   = useState(null);
   const [resetPwd, setResetPwd]           = useState('');
   const [resetPwdConfirm, setResetPwdConfirm] = useState('');
+  const [showResetPwd, setShowResetPwd] = useState(false);
+  const [showResetPwdConfirm, setShowResetPwdConfirm] = useState(false);
 
   // ── Chargement ─────────────────────────────────────────────────────────
   const fetchPersonnels = useCallback(async () => {
@@ -383,12 +387,42 @@ export default function UsersPage() {
               </div>
               <div>
                 <Label>Mot de passe <span className="text-red-500">*</span></Label>
-                <Input type="password" value={form.password} onChange={e => handleChange('password', e.target.value)} placeholder="Min. 6 caractères" className={formErrors.password ? 'border-red-500' : ''} />
+                <div className="relative">
+                  <Input 
+                    type={showPassword ? 'text' : 'password'} 
+                    value={form.password} 
+                    onChange={e => handleChange('password', e.target.value)} 
+                    placeholder="Min. 6 caractères" 
+                    className={formErrors.password ? 'border-red-500 pr-10' : 'pr-10'} 
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {formErrors.password && <p className="text-red-500 text-sm mt-1">{formErrors.password}</p>}
               </div>
               <div>
                 <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-                <Input type="password" value={form.password_confirmation} onChange={e => handleChange('password_confirmation', e.target.value)} placeholder="Répéter le mot de passe" className={formErrors.password_confirmation ? 'border-red-500' : ''} />
+                <div className="relative">
+                  <Input 
+                    type={showPasswordConfirm ? 'text' : 'password'} 
+                    value={form.password_confirmation} 
+                    onChange={e => handleChange('password_confirmation', e.target.value)} 
+                    placeholder="Répéter le mot de passe" 
+                    className={formErrors.password_confirmation ? 'border-red-500 pr-10' : 'pr-10'} 
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswordConfirm(!showPasswordConfirm)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showPasswordConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {formErrors.password_confirmation && <p className="text-red-500 text-sm mt-1">{formErrors.password_confirmation}</p>}
               </div>
               <div>
@@ -509,11 +543,41 @@ export default function UsersPage() {
           <div className="space-y-4">
             <div>
               <Label>Nouveau mot de passe <span className="text-red-500">*</span></Label>
-              <Input type="password" value={resetPwd} onChange={e => setResetPwd(e.target.value)} placeholder="Min. 6 caractères" minLength={6} />
+              <div className="relative">
+                <Input 
+                  type={showResetPwd ? 'text' : 'password'} 
+                  value={resetPwd} 
+                  onChange={e => setResetPwd(e.target.value)} 
+                  placeholder="Min. 6 caractères" 
+                  minLength={6} 
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPwd(!showResetPwd)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showResetPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <div>
               <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-              <Input type="password" value={resetPwdConfirm} onChange={e => setResetPwdConfirm(e.target.value)} />
+              <div className="relative">
+                <Input 
+                  type={showResetPwdConfirm ? 'text' : 'password'} 
+                  value={resetPwdConfirm} 
+                  onChange={e => setResetPwdConfirm(e.target.value)} 
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPwdConfirm(!showResetPwdConfirm)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showResetPwdConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           </div>
         </ModalBody>

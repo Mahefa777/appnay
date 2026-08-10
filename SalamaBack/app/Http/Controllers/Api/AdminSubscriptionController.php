@@ -317,16 +317,34 @@ class AdminSubscriptionController extends Controller
 
     public function mySubscription(Request $request)
     {
-        $etablissementId = $request->user()?->etablissement_id ?? auth()->user()?->etablissement_id;
+        // Récupérer l'établissement via le token ou l'ID
+        $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
+        $etablissementId = $request->header('X-Etablissement-Id');
+        
+        $etablissement = null;
+        
+        // Essayer d'abord par ID (envoyé par le frontend)
+        if ($etablissementId) {
+            $etablissement = \App\Models\Etablissement::where('id', $etablissementId)
+                ->where('is_active', true)
+                ->first();
+        }
+        
+        // Si pas trouvé par ID, essayer par token
+        if (!$etablissement && $token) {
+            $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
+                ->where('is_active', true)
+                ->first();
+        }
 
-        if (!$etablissementId) {
+        if (!$etablissement) {
             return response()->json([
                 'success' => false,
-                'message' => 'Aucun établissement associé',
+                'message' => 'Établissement non trouvé ou token invalide',
             ], 403);
         }
 
-        return $this->getEtablissementSubscription($etablissementId);
+        return $this->getEtablissementSubscription($etablissement->id);
     }
 
     // ===== MODULE DEFINITIONS =====

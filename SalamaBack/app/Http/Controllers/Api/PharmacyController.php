@@ -59,8 +59,14 @@ class PharmacyController extends Controller
         try {
             $validated = $request->validate(Pharmacy::validationRules());
 
+            // Encoder heures_ouverture en JSON si c'est un tableau
             if (isset($validated['heures_ouverture']) && is_array($validated['heures_ouverture'])) {
                 $validated['heures_ouverture'] = json_encode($validated['heures_ouverture']);
+            }
+
+            // S'assurer que actif est un booléen
+            if (isset($validated['actif'])) {
+                $validated['actif'] = filter_var($validated['actif'], FILTER_VALIDATE_BOOLEAN);
             }
 
             $pharmacy = Pharmacy::create($validated);
@@ -188,8 +194,9 @@ class PharmacyController extends Controller
     public function getPharmaciens(): JsonResponse
     {
         try {
-            $pharmaciens = Staff::where('role', 'pharmacien')
-                ->where('status', 'actif')
+            // Récupérer les pharmaciens filtrés par établissement (via le scope global)
+            $pharmaciens = Staff::whereIn('role', ['pharmacien', 'pharmacist'])
+                ->whereIn('status', ['actif', 'active'])
                 ->select('id', 'first_name', 'last_name', 'email', 'phone', 'role', 'status', 'specialization')
                 ->orderBy('last_name')
                 ->get()

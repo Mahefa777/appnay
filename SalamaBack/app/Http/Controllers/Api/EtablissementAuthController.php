@@ -53,7 +53,10 @@ class EtablissementAuthController extends Controller
                     'id'    => $etablissement->id,
                     'nom'   => $etablissement->nom,
                     'email' => $etablissement->email,
+                    'adresse' => $etablissement->adresse,
+                    'telephone' => $etablissement->telephone,
                     'ville' => $etablissement->ville,
+                    'logo' => $etablissement->logo,
                 ],
                 'subscription' => $subscription ? [
                     'id' => $subscription->id,
@@ -86,12 +89,50 @@ class EtablissementAuthController extends Controller
             return response()->json(['success' => false, 'message' => 'Token manquant'], 401);
         }
 
+        // Essayer de trouver l'établissement par le token
         $etablissement = Etablissement::where('token_permanent', $token)
-            ->where('is_active', true)
             ->first();
 
+        // Si l'établissement n'est pas trouvé par le token, essayer par l'ID du header
         if (!$etablissement) {
+            $etablissementId = $request->header('X-Etablissement-Id');
+            if ($etablissementId) {
+                $etablissement = Etablissement::where('id', $etablissementId)->first();
+                // Si l'établissement est trouvé mais que le token ne correspond pas, c'est une révocation
+                if ($etablissement && $etablissement->token_permanent !== $token) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Votre établissement a été modifié par un administrateur. Veuillez vous reconnecter.',
+                        'code' => 'FORCED_LOGOUT'
+                    ], 403);
+                }
+            }
+        }
+
+        // Si toujours pas trouvé, vérifier si c'est parce que le token a été révoqué
+        if (!$etablissement) {
+            // Vérifier si l'établissement existe avec un autre token (token révoqué)
+            $etablissementId = $request->header('X-Etablissement-Id');
+            if ($etablissementId) {
+                $etablissement = Etablissement::where('id', $etablissementId)->first();
+                if ($etablissement) {
+                    // L'établissement existe mais le token ne correspond plus = révocation
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Votre établissement a été modifié par un administrateur. Veuillez vous reconnecter.',
+                        'code' => 'FORCED_LOGOUT'
+                    ], 403);
+                }
+            }
             return response()->json(['success' => false, 'message' => 'Token invalide'], 401);
+        }
+
+        if (!$etablissement->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Votre établissement a été désactivé par un administrateur.',
+                'code' => 'FORCED_LOGOUT'
+            ], 403);
         }
 
         $subscription = $etablissement->activeSubscription;
@@ -102,7 +143,10 @@ class EtablissementAuthController extends Controller
                 'id'    => $etablissement->id,
                 'nom'   => $etablissement->nom,
                 'email' => $etablissement->email,
+                'adresse' => $etablissement->adresse,
+                'telephone' => $etablissement->telephone,
                 'ville' => $etablissement->ville,
+                'logo' => $etablissement->logo,
             ],
             'subscription' => $subscription ? [
                 'id' => $subscription->id,

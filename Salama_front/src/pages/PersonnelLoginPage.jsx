@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { toast } from 'sonner';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function PersonnelLoginPage() {
   const { login } = usePersonnel();
@@ -13,6 +14,7 @@ export default function PersonnelLoginPage() {
   const navigate = useNavigate();
   const [nomComplet, setNomComplet] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -75,14 +77,24 @@ export default function PersonnelLoginPage() {
           </div>
           <div>
             <Label>Mot de passe <span className="text-red-500">*</span></Label>
-            <Input
-              type="password"
-              value={password}
-              onChange={e => { setPassword(e.target.value); setError(''); if (fieldErrors.password) setFieldErrors(prev => ({ ...prev, password: undefined })); }}
-              placeholder="••••••••"
-              className={"mt-1" + (fieldErrors.password ? ' border-red-500' : '')}
-              disabled={loading}
-            />
+            <div className="relative mt-1">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={e => { setPassword(e.target.value); setError(''); if (fieldErrors.password) setFieldErrors(prev => ({ ...prev, password: undefined })); }}
+                placeholder="••••••••"
+                className={fieldErrors.password ? 'border-red-500 pr-10' : 'pr-10'}
+                disabled={loading}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                disabled={loading}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {fieldErrors.password && <p className="text-red-500 text-sm mt-1">{fieldErrors.password}</p>}
           </div>
           <Button type="submit" loading={loading}

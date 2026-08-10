@@ -4,13 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MaterielComposant extends Model
 {
-    use \App\Traits\BelongsToEtablissement;
-
-    use HasFactory, SoftDeletes;
+    use HasFactory;
 
     protected $table = 'materiel_composant';
 
@@ -26,7 +23,6 @@ class MaterielComposant extends Model
         'quantite' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
-        'deleted_at' => 'datetime',
     ];
 
     /**

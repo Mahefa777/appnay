@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
-import { mockPharmacies, mockPharmaciens } from '../mocks/pharmacyData.js';
 import api from '../services/api.js';
 
 export default function PharmacyPage() {
@@ -62,9 +61,8 @@ export default function PharmacyPage() {
       }
     } catch (error) {
       console.error('Error fetching pharmacies:', error);
-      console.log('Using mock data for pharmacies');
-      setPharmacies(mockPharmacies);
-      toast.info('Mode démo : utilisation des données mock');
+      toast.error('Erreur de connexion au serveur');
+      setPharmacies([]);
     } finally {
       setLoading(false);
     }
@@ -78,8 +76,8 @@ export default function PharmacyPage() {
       }
     } catch (error) {
       console.error('Error fetching pharmaciens:', error);
-      console.log('Using mock data for pharmaciens');
-      setPharmaciens(mockPharmaciens);
+      toast.error('Erreur de connexion au serveur');
+      setPharmaciens([]);
     }
   };
 

@@ -8,7 +8,7 @@ import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Mo
 import { Badge } from '../components/ui/Badge.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { toast } from 'sonner';
-import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, ArrowLeft, UserCog } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, ArrowLeft, UserCog, Eye, EyeOff } from 'lucide-react';
 
 const ROLES = [
   { value: 'admin', label: 'Administrateur' },
@@ -49,12 +49,16 @@ export default function SuperAdminUsersPage() {
   const [form, setForm] = useState(initialFormState);
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
 
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [confirmToggle, setConfirmToggle] = useState(null);
   const [confirmReset, setConfirmReset] = useState(null);
   const [resetPassword, setResetPassword] = useState('');
   const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [showResetPasswordConfirm, setShowResetPasswordConfirm] = useState(false);
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -396,12 +400,40 @@ export default function SuperAdminUsersPage() {
                 </div>
                 <div>
                   <Label>Mot de passe <span className="text-red-500">*</span></Label>
-                  <Input type="password" value={form.mot_de_passe} onChange={(e) => handleChange('mot_de_passe', e.target.value)} className={formErrors.mot_de_passe ? 'border-red-500' : ''} />
+                  <div className="relative">
+                    <Input 
+                      type={showPassword ? 'text' : 'password'} 
+                      value={form.mot_de_passe} 
+                      onChange={(e) => handleChange('mot_de_passe', e.target.value)} 
+                      className={formErrors.mot_de_passe ? 'border-red-500 pr-10' : 'pr-10'} 
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   {formErrors.mot_de_passe && <p className="text-red-500 text-sm mt-1">{formErrors.mot_de_passe}</p>}
                 </div>
                 <div>
                   <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-                  <Input type="password" value={form.mot_de_passe_confirmation} onChange={(e) => handleChange('mot_de_passe_confirmation', e.target.value)} className={formErrors.mot_de_passe_confirmation ? 'border-red-500' : ''} />
+                  <div className="relative">
+                    <Input 
+                      type={showPasswordConfirm ? 'text' : 'password'} 
+                      value={form.mot_de_passe_confirmation} 
+                      onChange={(e) => handleChange('mot_de_passe_confirmation', e.target.value)} 
+                      className={formErrors.mot_de_passe_confirmation ? 'border-red-500 pr-10' : 'pr-10'} 
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswordConfirm(!showPasswordConfirm)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showPasswordConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   {formErrors.mot_de_passe_confirmation && <p className="text-red-500 text-sm mt-1">{formErrors.mot_de_passe_confirmation}</p>}
                 </div>
                 <div>
@@ -508,11 +540,40 @@ export default function SuperAdminUsersPage() {
             <div className="space-y-4">
               <div>
                 <Label>Nouveau mot de passe <span className="text-red-500">*</span></Label>
-                <Input type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} minLength={8} />
+                <div className="relative">
+                  <Input 
+                    type={showResetPassword ? 'text' : 'password'} 
+                    value={resetPassword} 
+                    onChange={(e) => setResetPassword(e.target.value)} 
+                    minLength={8} 
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword(!showResetPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showResetPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               <div>
                 <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-                <Input type="password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} />
+                <div className="relative">
+                  <Input 
+                    type={showResetPasswordConfirm ? 'text' : 'password'} 
+                    value={resetPasswordConfirm} 
+                    onChange={(e) => setResetPasswordConfirm(e.target.value)} 
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPasswordConfirm(!showResetPasswordConfirm)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showResetPasswordConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
             </div>
           </ModalBody>

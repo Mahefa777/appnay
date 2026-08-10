@@ -12,12 +12,90 @@ use App\Http\Controllers\Api\PersonnelAuthController;
 
 // API routes for medical center management
 
+// ── Routes accessibles avec token établissement ──────────────
+// Medicines
+Route::get('/medicines/statistiques',  [MedicineController::class, 'statistiques']);
+Route::get('/medicines/categories',    [MedicineController::class, 'categories']);
+Route::get('/medicines',               [MedicineController::class, 'index']);
+Route::post('/medicines',              [MedicineController::class, 'store']);
+Route::get('/medicines/{id}',          [MedicineController::class, 'show']);
+Route::put('/medicines/{id}',          [MedicineController::class, 'update']);
+Route::delete('/medicines/{id}',       [MedicineController::class, 'destroy']);
+
+// ── Matériel ──────────────────────────────────────────────────
+Route::get('/materiel/statistiques',  [MaterielController::class, 'statistiques']);
+Route::get('/materiel/categories',    [MaterielController::class, 'categories']);
+Route::get('/materiel',               [MaterielController::class, 'index']);
+Route::post('/materiel',              [MaterielController::class, 'store']);
+Route::get('/materiel/{id}',          [MaterielController::class, 'show']);
+Route::put('/materiel/{id}',          [MaterielController::class, 'update']);
+Route::delete('/materiel/{id}',       [MaterielController::class, 'destroy']);
+
+// Consultations
+Route::get('/consultations/statistiques', [App\Http\Controllers\Api\ConsultationController::class, 'statistiques']);
+Route::get('/consultations',              [App\Http\Controllers\Api\ConsultationController::class, 'index']);
+Route::post('/consultations',             [App\Http\Controllers\Api\ConsultationController::class, 'store']);
+Route::get('/consultations/{id}',         [App\Http\Controllers\Api\ConsultationController::class, 'show']);
+Route::put('/consultations/{id}',         [App\Http\Controllers\Api\ConsultationController::class, 'update']);
+Route::delete('/consultations/{id}',      [App\Http\Controllers\Api\ConsultationController::class, 'destroy']);
+
+// Patients
+Route::get('/patients/search', [App\Http\Controllers\Api\PatientController::class, 'search']);
+Route::get('/patients',     [App\Http\Controllers\Api\PatientController::class, 'index']);
+Route::post('/patients',    [App\Http\Controllers\Api\PatientController::class, 'store']);
+Route::get('/patients/{id}',[App\Http\Controllers\Api\PatientController::class, 'show']);
+Route::put('/patients/{id}',[App\Http\Controllers\Api\PatientController::class, 'update']);
+Route::delete('/patients/{id}',[App\Http\Controllers\Api\PatientController::class, 'destroy']);
+
+// Traitements
+Route::get('/traitements/statistiques', [TraitementController::class, 'statistiques']);
+Route::get('/traitements',              [TraitementController::class, 'index']);
+Route::post('/traitements',             [TraitementController::class, 'store']);
+Route::get('/traitements/{id}',         [TraitementController::class, 'show']);
+Route::put('/traitements/{id}',         [TraitementController::class, 'update']);
+Route::delete('/traitements/{id}',      [TraitementController::class, 'destroy']);
+
+// Registre PF
+Route::get('/registre-pf/statistiques', [App\Http\Controllers\Api\RegistrePfController::class, 'statistiques']);
+Route::get('/registre-pf/alertes',      [App\Http\Controllers\Api\RegistrePfController::class, 'alertes']);
+Route::get('/registre-pf',              [App\Http\Controllers\Api\RegistrePfController::class, 'index']);
+Route::post('/registre-pf',             [App\Http\Controllers\Api\RegistrePfController::class, 'store']);
+Route::get('/registre-pf/{id}',         [App\Http\Controllers\Api\RegistrePfController::class, 'show']);
+Route::put('/registre-pf/{id}',         [App\Http\Controllers\Api\RegistrePfController::class, 'update']);
+Route::delete('/registre-pf/{id}',      [App\Http\Controllers\Api\RegistrePfController::class, 'destroy']);
+
+// Registre CPN/Echo
+Route::get('/registre-cpn-echo/statistiques', [RegistreCpnEchoController::class, 'statistiques']);
+Route::get('/registre-cpn-echo/alertes',      [RegistreCpnEchoController::class, 'alertes']);
+Route::get('/registre-cpn-echo',              [RegistreCpnEchoController::class, 'index']);
+Route::post('/registre-cpn-echo',             [RegistreCpnEchoController::class, 'store']);
+Route::get('/registre-cpn-echo/{id}',         [RegistreCpnEchoController::class, 'show']);
+Route::put('/registre-cpn-echo/{id}',         [RegistreCpnEchoController::class, 'update']);
+Route::delete('/registre-cpn-echo/{id}',      [RegistreCpnEchoController::class, 'destroy']);
+
+// Dashboard
+Route::get('/dashboard/stats',         [App\Http\Controllers\Api\DashboardController::class, 'stats']);
+Route::get('/dashboard/monthly-stats', [App\Http\Controllers\Api\DashboardController::class, 'monthlyStats']);
+
+// Notifications
+Route::get('/notifications',           [App\Http\Controllers\Api\NotificationController::class, 'index']);
+Route::put('/notifications/{id}/read', [App\Http\Controllers\Api\NotificationController::class, 'markAsRead']);
+Route::put('/notifications/read-all',  [App\Http\Controllers\Api\NotificationController::class, 'markAllAsRead']);
+
+// Paramètres (accessible par établissement et personnel)
+Route::get('/admin/parametres',        [App\Http\Controllers\Api\ParametresCentreController::class, 'index']);
+Route::put('/admin/parametres',        [App\Http\Controllers\Api\ParametresCentreController::class, 'update']);
+
+// Recherche globale
+Route::get('/search',                  [App\Http\Controllers\Api\GlobalSearchController::class, 'search']);
+Route::get('/search/global',           [App\Http\Controllers\Api\GlobalSearchController::class, 'search']);
+
 // ── Routes protégées par authentification personnel ──
 Route::middleware('personnel')->group(function () {
 
-// Patients
+
+// Patients (routes supplémentaires)
 Route::prefix('patients')->group(function () {
-    Route::get('/', [App\Http\Controllers\Api\PatientController::class, 'index']);
     Route::post('/', [App\Http\Controllers\Api\PatientController::class, 'store'])->middleware('limits:patients');
     // Routes statiques AVANT /{id}
     Route::get('/search', [App\Http\Controllers\Api\PatientController::class, 'search']);
@@ -25,9 +103,6 @@ Route::prefix('patients')->group(function () {
     Route::get('/export', [App\Http\Controllers\Api\PatientController::class, 'export']);
     Route::get('/statistics', [App\Http\Controllers\Api\PatientController::class, 'statistics']);
     Route::put('/{id}/toggle-urgence', [App\Http\Controllers\Api\PatientController::class, 'toggleUrgence']);
-    Route::get('/{id}', [App\Http\Controllers\Api\PatientController::class, 'show']);
-    Route::put('/{id}', [App\Http\Controllers\Api\PatientController::class, 'update']);
-    Route::delete('/{id}', [App\Http\Controllers\Api\PatientController::class, 'destroy']);
     Route::get('/{id}/appointments', [App\Http\Controllers\Api\PatientController::class, 'upcomingAppointments']);
     Route::get('/{id}/medical-summary', [App\Http\Controllers\Api\PatientController::class, 'medicalSummary']);
     Route::get('/{id}/dossier-medical', [App\Http\Controllers\Api\PatientController::class, 'dossierMedical']);
@@ -60,8 +135,7 @@ Route::prefix('rdv')->group(function () {
     Route::delete('/{id}', [App\Http\Controllers\Api\RdvController::class, 'destroy']);
 });
 
-// Notifications globales (agrégation des alertes)
-Route::get('/notifications', [App\Http\Controllers\Api\NotificationController::class, 'index']);
+// Notifications globales (déplacées hors du groupe personnel)
 
 // Utilisateurs (liste simple pour les dropdowns RDV - utilise Personnel)
 Route::get('/utilisateurs/liste', function () {
@@ -121,54 +195,22 @@ Route::prefix('invoices')->group(function () {
     Route::get('/patient/{patientId}', [App\Http\Controllers\Api\InvoiceController::class, 'getByPatient']);
 });
 
-// Consultations
+// Consultations (routes supplémentaires)
 Route::prefix('consultations')->group(function () {
-    Route::get('/', [App\Http\Controllers\Api\ConsultationController::class, 'index']);
-    Route::post('/', [App\Http\Controllers\Api\ConsultationController::class, 'store']);
-    Route::get('/{id}', [App\Http\Controllers\Api\ConsultationController::class, 'show']);
-    Route::put('/{id}', [App\Http\Controllers\Api\ConsultationController::class, 'update']);
-    Route::delete('/{id}', [App\Http\Controllers\Api\ConsultationController::class, 'destroy']);
     Route::get('/patient/{patientId}', [App\Http\Controllers\Api\ConsultationController::class, 'getByPatient']);
     Route::get('/doctor/{doctorId}', [App\Http\Controllers\Api\ConsultationController::class, 'getByDoctor']);
     Route::get('/by-date', [App\Http\Controllers\Api\ConsultationController::class, 'getByDateRange']);
 });
 
-// Registre PF (Planification Familiale)
+// Registre PF (routes supplémentaires)
 Route::prefix('registre-pf')->group(function () {
-    Route::get('/', [App\Http\Controllers\Api\RegistrePfController::class, 'index']);
     Route::post('/', [App\Http\Controllers\Api\RegistrePfController::class, 'store']);
-    // Routes statiques AVANT /{id}
-    Route::get('/statistiques', [App\Http\Controllers\Api\RegistrePfController::class, 'statistiques']);
-    Route::get('/alertes', [App\Http\Controllers\Api\RegistrePfController::class, 'alertes']);
     Route::get('/export', [App\Http\Controllers\Api\RegistrePfController::class, 'export']);
-    Route::get('/{id}', [App\Http\Controllers\Api\RegistrePfController::class, 'show']);
-    Route::put('/{id}', [App\Http\Controllers\Api\RegistrePfController::class, 'update']);
-    Route::delete('/{id}', [App\Http\Controllers\Api\RegistrePfController::class, 'destroy']);
 });
 
-// Registre CPN/Echo (unifié)
-Route::prefix('registre-cpn-echo')->group(function () {
-    Route::get('/', [RegistreCpnEchoController::class, 'index']);
-    Route::post('/', [RegistreCpnEchoController::class, 'store']);
-    // Routes statiques AVANT /{id}
-    Route::get('/statistiques', [RegistreCpnEchoController::class, 'statistiques']);
-    Route::get('/alertes', [RegistreCpnEchoController::class, 'alertes']);
-    Route::get('/{id}', [RegistreCpnEchoController::class, 'show']);
-    Route::put('/{id}', [RegistreCpnEchoController::class, 'update']);
-    Route::delete('/{id}', [RegistreCpnEchoController::class, 'destroy']);
-});
+// Registre CPN/Echo (routes supplémentaires - aucune pour le moment)
 
-// Matériel (équipements médicaux)
-Route::prefix('materiel')->group(function () {
-    Route::get('/', [MaterielController::class, 'index']);
-    Route::post('/', [MaterielController::class, 'store']);
-    // Routes statiques AVANT /{id}
-    Route::get('/categories', [MaterielController::class, 'categories']);
-    Route::get('/statistiques', [MaterielController::class, 'statistiques']);
-    Route::get('/{id}', [MaterielController::class, 'show']);
-    Route::put('/{id}', [MaterielController::class, 'update']);
-    Route::delete('/{id}', [MaterielController::class, 'destroy']);
-});
+// Matériel (routes supplémentaires - aucune pour le moment)
 
 // Analyses Registre
 Route::prefix('analyses-registre')->group(function () {
@@ -181,14 +223,8 @@ Route::prefix('analyses-registre')->group(function () {
     Route::delete('/{id}', [AnalyseRegistreController::class, 'destroy']);
 });
 
-// Traitements
+// Traitements (routes supplémentaires)
 Route::put('/traitements/{id}/fait', [\App\Http\Controllers\Api\TraitementController::class, 'markAsFait']);
-Route::get('/traitements/statistiques', [TraitementController::class, 'statistiques']);
-Route::get('/traitements',              [TraitementController::class, 'index']);
-Route::post('/traitements',             [TraitementController::class, 'store']);
-Route::get('/traitements/{id}',         [TraitementController::class, 'show']);
-Route::put('/traitements/{id}',         [TraitementController::class, 'update']);
-Route::delete('/traitements/{id}',      [TraitementController::class, 'destroy']);
 Route::get('/traitements/{id}/signes-vitaux', [TraitementController::class, 'getSignesVitauxHistory']);
 Route::post('/traitements/{id}/signes-vitaux', [TraitementController::class, 'addSignesVitaux']);
 
@@ -298,12 +334,8 @@ Route::get('/registre-pf-export-simple', function() {
     }
 });
 
-// Dashboard statistics
-Route::prefix('dashboard')->group(function () {
-    Route::get('/stats', [App\Http\Controllers\Api\DashboardController::class, 'stats']);
-    Route::get('/monthly-stats', [App\Http\Controllers\Api\DashboardController::class, 'monthlyStats']);
-    Route::post('/clear-cache', [App\Http\Controllers\Api\DashboardController::class, 'clearCache']);
-});
+// Dashboard (routes supplémentaires)
+Route::post('/dashboard/clear-cache', [App\Http\Controllers\Api\DashboardController::class, 'clearCache']);
 
 // Statistiques globales
 Route::prefix('stats')->group(function () {
@@ -361,18 +393,11 @@ Route::prefix('vaccinations')->group(function () {
 
 // Medicines & Pharmacies (Premium - Module Pharmacy)
 Route::middleware('module:pharmacy')->group(function () {
-// Medicines
-Route::get('/medicines/statistiques', [MedicineController::class, 'statistiques']);
+// Routes supplémentaires medicines (spécifiques module)
 Route::post('/medicines/validate', [MedicineController::class, 'validateFields']);
-Route::get('/medicines/categories', [MedicineController::class, 'categories']);
 Route::get('/medicines/stock-alerts', [MedicineController::class, 'stockAlerts']);
-Route::get('/medicines',              [MedicineController::class, 'index']);
-Route::post('/medicines',             [MedicineController::class, 'store']);
-Route::get('/medicines/{id}',         [MedicineController::class, 'show']);
-Route::put('/medicines/{id}',         [MedicineController::class, 'update']);
 Route::put('/medicines/{id}/stock',        [MedicineController::class, 'updateStock']);
 Route::get('/medicines/{id}/movements',   [MedicineController::class, 'stockMovements']);
-Route::delete('/medicines/{id}',          [MedicineController::class, 'destroy']);
 
 // Pharmacies
 Route::prefix('pharmacies')->group(function () {
@@ -417,20 +442,77 @@ Route::post('subscription/upgrade-request', [App\Http\Controllers\Api\Subscripti
 Route::get('subscription/upgrade-requests/my', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'myRequests']);
 
 // ── Mon abonnement (personnel, limité à son propre établissement) ──
-Route::get('subscription/current', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'mySubscription']);
 Route::get('subscription/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'indexPlans']);
 });
 
 // ── Auth Établissement (public — pas besoin d'être connecté) ──
-Route::post('/etablissement/login',        [EtablissementAuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/etablissement/login',        [EtablissementAuthController::class, 'login']);
 Route::get('/etablissement/verify-token',  [EtablissementAuthController::class, 'verifyToken']);
+Route::get('/subscription/current', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'mySubscription']);
+Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request) {
+    $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
+    
+    $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
+        ->where('is_active', true)
+        ->with(['subscriptionPlan', 'subscriptionPlan.moduleAccesses'])
+        ->first();
+
+    if (!$etablissement) {
+        return response()->json(['modules' => []]);
+    }
+
+    // Tous les modules disponibles
+    $allModules = [
+        // CORE modules
+        'patients', 'consultations', 'appointments', 'staff',
+        'statistics', 'billing', 'settings',
+        // MEDICAL modules
+        'registre_pf', 'registre_cpn', 'laboratory', 'treatments', 'equipment', 'financial_dashboard',
+        // PREMIUM modules
+        'waiting_queue', 'pharmacy', 'medical_documents', 'multi_location',
+    ];
+
+    // Modules standard (sans les 4 modules premium)
+    $standardModules = [
+        'patients', 'consultations', 'appointments', 'staff',
+        'statistics', 'billing', 'settings',
+        'registre_pf', 'registre_cpn', 'laboratory', 'treatments', 'equipment', 'financial_dashboard',
+    ];
+
+    // Si le plan est premium, retourner TOUS les modules
+    if ($etablissement->subscriptionPlan && $etablissement->subscriptionPlan->name === 'premium') {
+        $modulesAutorises = $allModules;
+    }
+    // Sinon, essayer d'utiliser moduleAccesses
+    elseif ($etablissement->subscriptionPlan && $etablissement->subscriptionPlan->moduleAccesses) {
+        $modulesAutorises = $etablissement->subscriptionPlan->moduleAccesses
+            ->where('is_enabled', true)
+            ->pluck('module_key')
+            ->toArray();
+        
+        // Si moduleAccesses est vide, utiliser les modules standard par défaut
+        if (empty($modulesAutorises)) {
+            $modulesAutorises = $standardModules;
+        }
+    }
+    // Par défaut, utiliser les modules standard
+    else {
+        $modulesAutorises = $standardModules;
+    }
+
+    return response()->json([
+        'success' => true,
+        'modules' => $modulesAutorises,
+        'plan'    => $etablissement->subscriptionPlan?->display_name ?? 'Standard',
+    ]);
+});
 
 // ── Créer un établissement (sécurisé par clé secrète) ──
 Route::post('/etablissement/create', [EtablissementAuthController::class, 'create'])
      ->middleware('throttle:5,1'); // max 5 créations par minute
 
 // ── Auth Personnel ──
-Route::post('/personnel/register', [PersonnelAuthController::class, 'register'])->middleware('throttle:5,10');
+Route::post('/personnel/register', [PersonnelAuthController::class, 'register'])->middleware('throttle:5,10', 'limits:staff');
 Route::post('/personnel/login',    [PersonnelAuthController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/personnel/logout',   [PersonnelAuthController::class, 'logout'])->middleware('personnel');
 Route::get('/personnel', [PersonnelAuthController::class, 'index'])->middleware('personnel');
@@ -507,7 +589,7 @@ Route::prefix('admin')->group(function () {
     Route::middleware('personnel-role:admin,gerant')->group(function () {
         // Gestion du personnel de l'établissement (filtré par etablissement_id)
         Route::get('utilisateurs',                      [App\Http\Controllers\Api\PersonnelManagerController::class, 'index']);
-        Route::post('utilisateurs',                     [App\Http\Controllers\Api\PersonnelManagerController::class, 'store']);
+        Route::post('utilisateurs',                     [App\Http\Controllers\Api\PersonnelManagerController::class, 'store'])->middleware('limits:staff');
         Route::get('utilisateurs/{id}',                 [App\Http\Controllers\Api\PersonnelManagerController::class, 'show']);
         Route::put('utilisateurs/{id}',                 [App\Http\Controllers\Api\PersonnelManagerController::class, 'update']);
         Route::delete('utilisateurs/{id}',              [App\Http\Controllers\Api\PersonnelManagerController::class, 'destroy']);
@@ -515,12 +597,10 @@ Route::prefix('admin')->group(function () {
         Route::put('utilisateurs/{id}/reset-password',  [App\Http\Controllers\Api\PersonnelManagerController::class, 'resetPassword']);
 
 
-        // Paramètres du centre
+        // Paramètres du centre (routes supplémentaires)
         Route::prefix('parametres')->group(function () {
-            Route::get('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'index']);
-            Route::put('/', [App\Http\Controllers\Api\ParametresCentreController::class, 'update']);
             Route::get('/centre-info', [App\Http\Controllers\Api\ParametresCentreController::class, 'getCentreInfo']);
-            Route::post('/upload-logo', [App\Http\Controllers\Api\ParametresCentreController::class, 'uploadLogo']);
+            Route::post('/upload-logo', [App\Http\Controllers\Api\ParametresCentreController::class, 'uploadLogo'])->middleware('limits:storage');
         });
 
 

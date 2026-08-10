@@ -1,11 +1,18 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { EtablissementProvider, useEtablissement } from './contexts/EtablissementContext.jsx';
 import { PersonnelProvider, usePersonnel } from './contexts/PersonnelContext.jsx';
 import { PatientTransferProvider } from './contexts/PatientTransferContext.jsx';
 import { AuthProvider, useAuth } from './contexts/AuthContext.jsx';
 import { SettingsProvider } from './contexts/SettingsContext.jsx';
+import { AbonnementProvider } from './contexts/AbonnementContext.jsx';
+import { LimitAlertProvider } from './contexts/LimitAlertContext.jsx';
+import { ForcedLogoutProvider } from './contexts/ForcedLogoutContext.jsx';
 import { Toaster } from 'sonner';
+import ModuleGuard from './components/ModuleGuard.jsx';
+import LimitAlertHandler from './components/LimitAlertHandler.jsx';
+import ForcedLogoutHandler from './components/ForcedLogoutHandler.jsx';
+import LimitChecker from './components/LimitChecker.jsx';
 
 import LayoutNew from './components/LayoutNew';
 
@@ -34,6 +41,12 @@ import WaitingQueuePage from './pages/WaitingQueuePage';
 // Module pharmacie
 import PharmacyPage from './pages/PharmacyPage';
 import MedicinesPage from './pages/MedicinesPage';
+
+// Module documents médicaux
+import MedicalDocumentsPage from './pages/MedicalDocumentsPage';
+
+// Module multi-sites
+import MultiLocationPage from './pages/MultiLocationPage';
 
 // Module rendez-vous
 import RdvPage from './pages/RendezVousPage';
@@ -130,7 +143,7 @@ function SuperAdminGuard() {
     );
   }
 
-  if (!isAuthenticated || user?.role !== 'superadmin') {
+  if (!isAuthenticated || (user?.role !== 'superadmin' && user?.role !== 'admin')) {
     return <Navigate to="/tritor52/login" replace />;
   }
 
@@ -144,6 +157,7 @@ function SuperAdminGuard() {
 function AppRouter() {
   const etablissementCtx = useEtablissement();
   const personnelCtx = usePersonnel();
+  const location = useLocation();
 
   if (!etablissementCtx || !personnelCtx) {
     return <div className="min-h-screen flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
@@ -153,6 +167,16 @@ function AppRouter() {
   const { isAuthenticated: personnelAuth, personnel } = personnelCtx;
   const navigate = useNavigate();
   const [secretRouteEnabled, setSecretRouteEnabled] = useState(false);
+  
+  // Vérifier si l'utilisateur vient de la connexion établissement via localStorage
+  const fromEtablissementLogin = localStorage.getItem('from_etablissement_login') === 'true';
+  
+  // Nettoyer le flag après l'avoir lu
+  useEffect(() => {
+    if (fromEtablissementLogin) {
+      localStorage.removeItem('from_etablissement_login');
+    }
+  }, [fromEtablissementLogin]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -219,7 +243,10 @@ function AppRouter() {
         <Route
           path="/login"
           element={
-            etablissementAuth ? (
+            fromEtablissementLogin ? (
+              // Si vient de la connexion établissement, toujours afficher la page login personnel
+              <PersonnelLoginPage />
+            ) : etablissementAuth ? (
               personnelAuth ? (
                 <Navigate to="/dashboard" replace />
               ) : (
@@ -247,131 +274,177 @@ function AppRouter() {
           }
         />
 
-        {/* Protection établissement */}
-        <Route element={<EtablissementGuard />}>
+        {/* Protection personnel uniquement - l'établissement doit être connecté via le login personnel */}
+        <Route element={<PersonnelGuard />}>
 
-          {/* Protection personnel */}
-          <Route element={<PersonnelGuard />}>
+          {/* Layout principal */}
+          <Route element={<LayoutNew />}>
 
-            {/* Layout principal */}
-            <Route element={<LayoutNew />}>
+            <Route
+              path="/dashboard"
+              element={<DashboardPageWorking />}
+            />
 
-              <Route
-                path="/dashboard"
-                element={<DashboardPageWorking />}
-              />
+            <Route
+              path="/patients"
+              element={<PatientsPage />}
+            />
 
-              <Route
-                path="/patients"
-                element={<PatientsPage />}
-              />
+            <Route
+              path="/waiting-queue"
+              element={<WaitingQueuePage />}
+            />
 
-              <Route
-                path="/waiting-queue"
-                element={<WaitingQueuePage />}
-              />
+            <Route
+              path="/consultations"
+              element={<ConsultationsPageDebug />}
+            />
 
-              <Route
-                path="/consultations"
-                element={<ConsultationsPageDebug />}
-              />
+            <Route
+              path="/consultations/:id"
+              element={<ConsultationsPageDebug />}
+            />
 
-              <Route
-                path="/consultations/:id"
-                element={<ConsultationsPageDebug />}
-              />
+            <Route
+              path="/registre-pf"
+              element={<RegistrePfPage />}
+            />
 
-              <Route
-                path="/registre-pf"
-                element={<RegistrePfPage />}
-              />
+            <Route
+              path="/analyses"
+              element={
+                <ModuleGuard module="laboratory">
+                  <AnalysesRegistrePage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/analyses"
-                element={<AnalysesRegistrePage />}
-              />
+            <Route
+              path="/traitements"
+              element={
+                <ModuleGuard module="treatments">
+                  <TraitementsPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/traitements"
-                element={<TraitementsPage />}
-              />
+            <Route
+              path="/pharmacies"
+              element={
+                <ModuleGuard module="pharmacy">
+                  <PharmacyPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/pharmacies"
-                element={<PharmacyPage />}
-              />
+            <Route
+              path="/medicaments"
+              element={
+                <ModuleGuard module="pharmacy">
+                  <MedicinesPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/medicaments"
-                element={<MedicinesPage />}
-              />
+            <Route
+              path="/materiel"
+              element={<MaterielPage />}
+            />
 
-              <Route
-                path="/materiel"
-                element={<MaterielPage />}
-              />
+            <Route
+              path="/rdv"
+              element={<RdvPage />}
+            />
 
-              <Route
-                path="/rdv"
-                element={<RdvPage />}
-              />
+            <Route
+              path="/echo-cpn"
+              element={<EchoCpnPage />}
+            />
 
-              <Route
-                path="/echo-cpn"
-                element={<EchoCpnPage />}
-              />
+            <Route
+              path="/registre-cpn-echo-pf"
+              element={<RegistreCpnEchoPfPage />}
+            />
 
-              <Route
-                path="/registre-cpn-echo-pf"
-                element={<RegistreCpnEchoPfPage />}
-              />
+            <Route
+              path="/statistics"
+              element={<StatisticsPage />}
+            />
 
-              <Route
-                path="/statistics"
-                element={<StatisticsPage />}
-              />
+            <Route
+              path="/users"
+              element={<UsersPage />}
+            />
 
-              <Route
-                path="/users"
-                element={<UsersPage />}
-              />
+            <Route
+              path="/settings"
+              element={<SettingsPage />}
+            />
 
-              <Route
-                path="/settings"
-                element={<SettingsPage />}
-              />
+            <Route
+              path="/transactions"
+              element={
+                <ModuleGuard module="billing">
+                  <TransactionsPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/transactions"
-                element={<TransactionsPage />}
-              />
+            <Route
+              path="/transactions/dashboard"
+              element={
+                <ModuleGuard module="billing">
+                  <FinancialDashboardPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/transactions/dashboard"
-                element={<FinancialDashboardPage />}
-              />
+            <Route
+              path="/payments"
+              element={
+                <ModuleGuard module="billing">
+                  <PaymentsPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/payments"
-                element={<PaymentsPage />}
-              />
+            <Route
+              path="/assurances"
+              element={
+                <ModuleGuard module="billing">
+                  <InsurancesPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/assurances"
-                element={<InsurancesPage />}
-              />
+            <Route
+              path="/medical-documents"
+              element={
+                <ModuleGuard module="medical_documents">
+                  <MedicalDocumentsPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/mon-abonnement"
-                element={<EstablishmentSubscriptionPage />}
-              />
+            <Route
+              path="/multi-location"
+              element={
+                <ModuleGuard module="multi_location">
+                  <MultiLocationPage />
+                </ModuleGuard>
+              }
+            />
 
-              <Route
-                path="/"
-                element={<Navigate to="/dashboard" replace />}
-              />
+            <Route
+              path="/mon-abonnement"
+              element={<EstablishmentSubscriptionPage />}
+            />
 
-            </Route>
+            <Route
+              path="/"
+              element={<Navigate to="/dashboard" replace />}
+            />
+
           </Route>
         </Route>
 
@@ -390,12 +463,21 @@ export default function App() {
     <PatientTransferProvider>
       <EtablissementProvider>
       <PersonnelProvider>
+      <AbonnementProvider>
       <SettingsProvider>
+      <LimitAlertProvider>
+      <ForcedLogoutProvider>
         <BrowserRouter>
           <Toaster position="top-right" />
+          <LimitAlertHandler />
+          <ForcedLogoutHandler />
+          <LimitChecker />
           <AppRouter />
         </BrowserRouter>
+      </ForcedLogoutProvider>
+      </LimitAlertProvider>
       </SettingsProvider>
+      </AbonnementProvider>
       </PersonnelProvider>
     </EtablissementProvider>
     </PatientTransferProvider>

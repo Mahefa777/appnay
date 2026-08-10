@@ -201,6 +201,8 @@ export default function SubscriptionsManagementPage() {
         setShowEditModal(false);
         setEditingPlan(null);
         loadData();
+        // Déclencher un événement pour recharger les modules et limites côté établissement
+        window.dispatchEvent(new CustomEvent('abonnement:reload'));
       }
     } catch {
       toast.error('Erreur mise à jour du plan');
@@ -216,6 +218,8 @@ export default function SubscriptionsManagementPage() {
       if (res.data.success) {
         toast.success(res.data.message);
         loadData();
+        // Déclencher un événement pour recharger les modules côté établissement
+        window.dispatchEvent(new CustomEvent('abonnement:reload'));
       }
     } catch {
       toast.error('Erreur modification module');

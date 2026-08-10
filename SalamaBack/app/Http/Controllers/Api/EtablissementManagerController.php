@@ -14,6 +14,11 @@ use Illuminate\Support\Facades\Validator;
  */
 class EtablissementManagerController extends Controller
 {
+    // ── Méthode générique — révoquer token ─────────────────────────────────
+    private function revoquerToken(Etablissement $etablissement): void
+    {
+        $etablissement->update(['token_permanent' => null]);
+    }
     // ── Liste tous les établissements ─────────────────────────────────────
     public function index(Request $request): JsonResponse
     {
@@ -170,12 +175,17 @@ class EtablissementManagerController extends Controller
         try {
             $etablissement = Etablissement::findOrFail($id);
             $newState = !$etablissement->is_active;
-            $etablissement->update(['is_active' => $newState]);
+
+            $etablissement->update([
+                'is_active'       => $newState,
+                'token_permanent' => null, // ✅ forcer reconnexion
+            ]);
 
             return response()->json([
-                'success' => true,
-                'message' => $newState ? 'Établissement activé' : 'Établissement désactivé',
-                'data'    => ['is_active' => $newState],
+                'success'      => true,
+                'message'      => $newState ? 'Établissement activé' : 'Établissement désactivé',
+                'is_active'    => $newState,
+                'token_revoked'=> true, // ← signaler au frontend
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
@@ -188,25 +198,20 @@ class EtablissementManagerController extends Controller
         try {
             $etablissement = Etablissement::findOrFail($id);
 
-            $validator = Validator::make($request->all(), [
-                'password' => 'required|string|min:6|confirmed',
+            $request->validate([
+                'password' => 'required|string|min:6',
             ]);
 
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Mot de passe invalide (min 6 caractères)',
-                ], 422);
-            }
-
+            // ✅ Révoquer token établissement pour forcer reconnexion
             $etablissement->update([
                 'password'        => bcrypt($request->password),
-                'token_permanent' => null, // Invalider le token existant
+                'token_permanent' => null, // ← forcer reconnexion de l'établissement
             ]);
 
+            // ✅ NE PAS toucher au token super admin
             return response()->json([
                 'success' => true,
-                'message' => 'Mot de passe réinitialisé. L\'établissement doit se reconnecter.',
+                'message' => 'Mot de passe réinitialisé. L\'établissement devra se reconnecter.',
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);

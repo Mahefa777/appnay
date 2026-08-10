@@ -14,15 +14,16 @@ import {
 export default function SettingsPage() {
   const { settings, reload, updateSettings } = useSettings();
   const [form, setForm] = useState({
-    nom_centre:        settings?.nom_centre        || '',
-    adresse:           settings?.adresse           || '',
-    telephone:         settings?.telephone         || '',
-    email:             settings?.email             || '',
-    logo_url:          settings?.logo_url          || '',
-    devise:            settings?.devise            || 'Ar',
+    nom_centre:        settings?.nom_centre || '',
+    adresse:           settings?.adresse || '',
+    telephone:         settings?.telephone || '',
+    email:             settings?.email || '',
+    ville:             settings?.ville || '',
+    logo_url:          settings?.logo_url || '',
+    devise:            settings?.devise || 'Ar',
     medecin_directeur: settings?.medecin_directeur || '',
   });
-  const [loading, setLoading]       = useState(!settings);
+  const [loading, setLoading] = useState(!settings);
   const [saving, setSaving]         = useState(false);
   const [saved, setSaved]           = useState(false);
   const [formErrors, setFormErrors] = useState({});
@@ -37,16 +38,18 @@ export default function SettingsPage() {
   // Synchronisation premier chargement
   useEffect(() => {
     if (settings) {
-      setForm({
-        nom_centre:        settings.nom_centre        || '',
-        adresse:           settings.adresse           || '',
-        telephone:         settings.telephone         || '',
-        email:             settings.email             || '',
-        logo_url:          settings.logo_url          || '',
-        devise:            settings.devise            || 'Ar',
-        medecin_directeur: settings.medecin_directeur || '',
-      });
-      setLogoPreview(settings.logo_url || null);
+      setForm(prev => ({
+        ...prev,
+        nom_centre:        settings?.nom_centre || prev.nom_centre,
+        adresse:           settings?.adresse || prev.adresse,
+        telephone:         settings?.telephone || prev.telephone,
+        email:             settings?.email || prev.email,
+        ville:             settings?.ville || prev.ville,
+        logo_url:          settings?.logo_url || prev.logo_url,
+        devise:            settings?.devise || prev.devise,
+        medecin_directeur: settings?.medecin_directeur || prev.medecin_directeur,
+      }));
+      setLogoPreview(settings?.logo_url || null);
       setLoading(false);
     }
   }, [settings]);
@@ -89,8 +92,26 @@ export default function SettingsPage() {
     setUploadingLogo(true);
     try {
       const res = await apiService.uploadLogoParametres(logoFile);
+      console.log('Réponse upload logo:', res);
+      
       if (res.success) {
-        const url = res.logo_url;
+        // Gérer différents formats de réponse possibles
+        let url = res.logo_url || res.data?.logo_url || res.data?.url || res.url;
+        
+        if (!url) {
+          console.error('Réponse upload sans URL:', res);
+          toast.error('Erreur: URL du logo non retournée par le serveur');
+          return null;
+        }
+        
+        // Convertir en URL absolue si c'est une URL relative
+        if (url.startsWith('/')) {
+          const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+          url = apiBaseUrl + url;
+        }
+        
+        console.log('URL finale du logo:', url);
+        
         setForm(prev => ({ ...prev, logo_url: url }));
         setLogoPreview(url);
         setLogoFile(null);
@@ -102,7 +123,8 @@ export default function SettingsPage() {
         toast.error(res.message || 'Erreur d\'upload');
         return null;
       }
-    } catch {
+    } catch (error) {
+      console.error('Erreur upload logo:', error);
       toast.error('Erreur lors de l\'upload du logo');
       return null;
     } finally {
@@ -145,8 +167,29 @@ export default function SettingsPage() {
     setSaving(true);
     try {
       const res = await apiService.updateParametresCentre(payload);
+      
       if (res.success) {
-        updateSettings(payload);
+        // Utiliser les données fraîches depuis la base de données (réponse du backend)
+        const dbData = res.data;
+        
+        // Mise à jour temps réel dans SettingsContext avec les données de la base
+        updateSettings(dbData);
+        
+        // Mettre à jour le formulaire avec les données de la base
+        setForm({
+          nom_centre:        dbData?.nom_centre || '',
+          adresse:           dbData?.adresse || '',
+          telephone:         dbData?.telephone || '',
+          email:             dbData?.email || '',
+          ville:             dbData?.ville || '',
+          logo_url:          dbData?.logo_url || '',
+          devise:            dbData?.devise || 'Ar',
+          medecin_directeur: dbData?.medecin_directeur || '',
+        });
+        
+        // Mettre à jour l'aperçu du logo
+        setLogoPreview(dbData?.logo_url || null);
+        
         setSaved(true);
         toast.success('Paramètres mis à jour — visibles immédiatement sur toute l\'application');
         reload();
@@ -154,7 +197,8 @@ export default function SettingsPage() {
       } else {
         toast.error(res.message || 'Erreur de sauvegarde');
       }
-    } catch {
+    } catch (error) {
+      console.error('Erreur sauvegarde paramètres:', error);
       toast.error('Erreur de sauvegarde');
     } finally {
       setSaving(false);
@@ -242,6 +286,15 @@ export default function SettingsPage() {
                   value={form.email}
                   onChange={(e) => handleChange('email', e.target.value)}
                   placeholder="contact@centre.mg"
+                />
+              </div>
+
+              <div>
+                <Label>Ville</Label>
+                <Input
+                  value={form.ville}
+                  onChange={(e) => handleChange('ville', e.target.value)}
+                  placeholder="Antananarivo"
                 />
               </div>
 

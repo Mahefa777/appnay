@@ -61,7 +61,12 @@ export default function MedicinesPage() {
       try {
         const res = await apiService.getMedicineCategories();
         if (res.success) setCategories(res.data || []);
-      } catch (_) {}
+      } catch (err) {
+        // Silencieux pour les erreurs 403 (permissions)
+        if (err?.response?.status !== 403) {
+          console.error('Fetch categories error:', err);
+        }
+      }
     };
     fetchCategories();
   }, []);
@@ -88,8 +93,11 @@ export default function MedicinesPage() {
         }
         if (statsRes.success) setStats(statsRes.data);
       } catch (err) {
-        console.error('Fetch data error:', err);
-        toast.error('Erreur de connexion au serveur');
+        // Silencieux pour les erreurs 403 (permissions)
+        if (err?.response?.status !== 403) {
+          console.error('Fetch data error:', err);
+          toast.error('Erreur de connexion au serveur');
+        }
       } finally {
         setLoading(false);
       }

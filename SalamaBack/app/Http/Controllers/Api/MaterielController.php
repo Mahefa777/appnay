@@ -11,16 +11,42 @@ use Illuminate\Http\JsonResponse;
 class MaterielController extends Controller
 {
     /**
+     * Récupère l'établissement_id du personnel authentifié ou depuis le token d'établissement.
+     */
+    private function getEtablissementId(): ?int
+    {
+        // Essayer d'abord depuis l'utilisateur authentifié (personnel)
+        $personnel = auth()->user() ?? request()->user();
+        if ($personnel && isset($personnel->etablissement_id)) {
+            return (int) $personnel->etablissement_id;
+        }
+
+        // Sinon, essayer depuis le token d'établissement dans le header
+        $token = request()->header('X-Etablissement-Token') ?? request()->bearerToken();
+        if ($token) {
+            $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
+                ->where('is_active', true)
+                ->first();
+            if ($etablissement) {
+                return (int) $etablissement->id;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Afficher la liste des matériels
      */
     public function index(Request $request): JsonResponse
     {
         $query = Materiel::with('composants');
 
-        // ── Isolation par établissement ──
-        $personnel = auth()->user() ?? $request->user();
-        if ($personnel && !empty($personnel->etablissement_id)) {
-            $query->where('etablissement_id', $personnel->etablissement_id);
+        // Filtrer par établissement si la colonne existe
+        $etablissementId = $this->getEtablissementId();
+        $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiels', 'etablissement_id');
+        if ($hasEtablissementColumn && $etablissementId) {
+            $query->where('etablissement_id', $etablissementId);
         }
 
         // Recherche par nom
@@ -63,34 +89,49 @@ class MaterielController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate(Materiel::validationRules());
-
         try {
+            $validated = $request->validate([
+                'nom'         => 'required|string|max:150',
+                'quantite'    => 'nullable|integer|min:0|max:65535',
+                'categorie'   => 'nullable|string|max:100',
+                'observation' => 'nullable|string|max:255',
+                'est_ensemble'=> 'nullable|boolean',
+                'composants'  => 'nullable|array',
+            ]);
+
+            // Séparer composants du reste
+            $composants = $validated['composants'] ?? [];
+            unset($validated['composants']);
+
+            // Créer le matériel
             $materiel = Materiel::create($validated);
 
-            // Si c'est un ensemble avec des composants
-            if ($request->has('composants') && is_array($request->get('composants'))) {
-                foreach ($request->get('composants') as $composantData) {
-                    if (!empty($composantData['nom_composant'])) {
-                        $composantData['materiel_id'] = $materiel->id;
-                        MaterielComposant::create($composantData);
+            // Créer les composants si présents
+            if (!empty($composants)) {
+                foreach ($composants as $composant) {
+                    if (!empty($composant['nom_composant'])) {
+                        $composant['materiel_id'] = $materiel->id;
+                        MaterielComposant::create($composant);
                     }
                 }
             }
 
-            // Recharger avec les composants
-            $materiel->load('composants');
-
             return response()->json([
                 'success' => true,
-                'data' => $materiel,
+                'data'    => $materiel->load('composants'),
                 'message' => 'Matériel créé avec succès'
             ], 201);
 
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur de validation',
+                'errors'  => $e->errors()
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la création: ' . $e->getMessage()
+                'message' => $e->getMessage()
             ], 500);
         }
     }
@@ -182,11 +223,19 @@ class MaterielController extends Controller
     public function categories(): JsonResponse
     {
         try {
-            $categories = Materiel::select('categorie')
+            $query = Materiel::select('categorie')
                 ->whereNotNull('categorie')
                 ->distinct()
-                ->orderBy('categorie')
-                ->pluck('categorie');
+                ->orderBy('categorie');
+
+            // Filtrer par établissement si la colonne existe
+            $etablissementId = $this->getEtablissementId();
+            $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiels', 'etablissement_id');
+            if ($hasEtablissementColumn && $etablissementId) {
+                $query->where('etablissement_id', $etablissementId);
+            }
+
+            $categories = $query->pluck('categorie');
 
             return response()->json([
                 'success' => true,
@@ -207,11 +256,14 @@ class MaterielController extends Controller
     public function statistiques(Request $request): JsonResponse
     {
         try {
-            $personnel = auth()->user() ?? $request->user();
-            $etabId = $personnel?->etablissement_id;
-
             $base = Materiel::query();
-            if ($etabId) $base->where('etablissement_id', $etabId);
+
+            // Filtrer par établissement si la colonne existe
+            $etablissementId = $this->getEtablissementId();
+            $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiels', 'etablissement_id');
+            if ($hasEtablissementColumn && $etablissementId) {
+                $base->where('etablissement_id', $etablissementId);
+            }
 
             $total         = (clone $base)->count();
             $ensembles     = (clone $base)->where('est_ensemble', true)->count();

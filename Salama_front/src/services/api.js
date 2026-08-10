@@ -32,6 +32,9 @@ api.interceptors.request.use(
         if (etab?.id) {
           config.headers['X-Etablissement-Id'] = etab.id;
         }
+        if (etab?.token_permanent) {
+          config.headers['X-Etablissement-Token'] = etab.token_permanent;
+        }
       } catch (e) {}
     }
     return config;

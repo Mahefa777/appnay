@@ -1,14 +1,18 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { toast } from 'sonner';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function EtablissementLoginPage() {
   const { login } = useEtablissement();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -38,6 +42,13 @@ export default function EtablissementLoginPage() {
       const res = await login(email, password);
       if (res.success) {
         toast.success(`Bienvenue, ${res.etablissement.nom} !`);
+        // Stocker un flag localStorage pour indiquer que l'utilisateur vient de la connexion établissement
+        localStorage.setItem('from_etablissement_login', 'true');
+        // Nettoyer explicitement les données personnelles
+        localStorage.removeItem('personnel_token');
+        localStorage.removeItem('personnel_data');
+        // Rediriger vers la page de connexion personnel avec remplacement pour éviter le retour
+        window.location.href = '/login';
       } else {
         toast.error(res.message || 'Identifiants incorrects');
       }
@@ -65,8 +76,24 @@ export default function EtablissementLoginPage() {
           </div>
           <div>
             <Label>Mot de passe <span className="text-red-500">*</span></Label>
-            <Input type="password" value={password} onChange={e => { setPassword(e.target.value); if (fieldErrors.password) setFieldErrors(prev => ({ ...prev, password: undefined })); }}
-              placeholder="••••••••" className={"mt-1" + (fieldErrors.password ? ' border-red-500' : '')} disabled={loading} />
+            <div className="relative mt-1">
+              <Input 
+                type={showPassword ? 'text' : 'password'} 
+                value={password} 
+                onChange={e => { setPassword(e.target.value); if (fieldErrors.password) setFieldErrors(prev => ({ ...prev, password: undefined })); }}
+                placeholder="••••••••" 
+                className={fieldErrors.password ? 'border-red-500 pr-10' : 'pr-10'} 
+                disabled={loading} 
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                disabled={loading}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
             {fieldErrors.password && <p className="text-red-500 text-sm mt-1">{fieldErrors.password}</p>}
           </div>
           <Button type="submit" loading={loading} className="w-full bg-teal-600 hover:bg-teal-700 text-white">

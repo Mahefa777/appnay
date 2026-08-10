@@ -44,6 +44,7 @@ class Pharmacy extends Model
         'adresse',
         'heures_ouverture',
         'actif',
+        'etablissement_id',
     ];
 
     /**
@@ -138,7 +139,7 @@ class Pharmacy extends Model
     {
         return $this->medicines()
             ->where('is_active', true)
-            ->sum(\DB::raw('stock_quantity * price'));
+            ->sum(\Illuminate\Support\Facades\DB::raw('stock_quantity * price'));
     }
 
     /**
@@ -177,8 +178,9 @@ class Pharmacy extends Model
             'telephone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'adresse' => 'nullable|string|max:500',
-            'heures_ouverture' => 'nullable|json',
-            'actif' => 'boolean'
+            'heures_ouverture' => 'nullable|string',
+            'actif' => 'nullable|boolean',
+            'etablissement_id' => 'nullable|exists:etablissements,id'
         ];
     }
 

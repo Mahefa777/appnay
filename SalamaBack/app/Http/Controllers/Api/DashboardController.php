@@ -13,6 +13,8 @@ use App\Models\StockMovement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
@@ -22,14 +24,27 @@ class DashboardController extends Controller
     private const CACHE_KEY_PREFIX = 'dashboard_stats_';
 
     /**
-     * Récupère l'établissement_id du personnel authentifié.
+     * Récupère l'établissement_id du personnel authentifié ou depuis le token d'établissement.
      */
     private function getEtablissementId(): ?int
     {
+        // Essayer d'abord depuis l'utilisateur authentifié (personnel)
         $personnel = auth()->user() ?? request()->user();
         if ($personnel && isset($personnel->etablissement_id)) {
             return (int) $personnel->etablissement_id;
         }
+
+        // Sinon, essayer depuis le token d'établissement dans le header
+        $token = request()->header('X-Etablissement-Token') ?? request()->bearerToken();
+        if ($token) {
+            $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
+                ->where('is_active', true)
+                ->first();
+            if ($etablissement) {
+                return (int) $etablissement->id;
+            }
+        }
+
         return null;
     }
 
@@ -75,7 +90,7 @@ class DashboardController extends Controller
         $consultationStats  = $this->getConsultationStats($today, $etablissementId);
         $registrePfStats    = $this->getRegistrePfStats($today, $etablissementId);
         $revenueStats       = $this->getRevenueStats($etablissementId);
-        $pharmacyStockStats = $this->getPharmacyStockStats();
+        $pharmacyStockStats = $this->getPharmacyStockStats($etablissementId);
         $recentData         = $this->getRecentData($sevenDaysAgo, $today, $etablissementId);
 
         // Patients créés ce mois
@@ -151,15 +166,15 @@ class DashboardController extends Controller
      */
     private function getDoctorStats(?int $etablissementId): array
     {
-        $query = Doctor::selectRaw('
+        // Note: withoutGlobalScopes() car la table doctors n'a pas de colonne etablissement_id
+        $query = Doctor::withoutGlobalScopes()
+            ->selectRaw('
             COUNT(*) as doctors_count,
             COUNT(*) as doctors_actifs,
             SUM(CASE WHEN JSON_EXTRACT(availability, "$.days") LIKE ? THEN 1 ELSE 0 END) as doctors_disponibles_aujourdhui
         ', ['%' . Carbon::now()->format('l') . '%']);
 
-        if ($etablissementId) {
-            $query->where('etablissement_id', $etablissementId);
-        }
+        // Pas de filtrage par etablissement_id pour doctors (colonne inexistante)
 
         $stats = $query->first();
 
@@ -321,15 +336,15 @@ class DashboardController extends Controller
         });
 
         // RDV à venir filtrés par établissement
-        $appointmentQuery = Appointment::with(['patient:id,nom,prenom'])
+        // Note: withoutGlobalScopes() car la table appointments n'a pas de colonne etablissement_id
+        $appointmentQuery = Appointment::withoutGlobalScopes()
+            ->with(['patient:id,nom,prenom'])
             ->where('appointment_date', '>', $today)
             ->where('appointment_date', '<=', Carbon::now()->addDays(7))
             ->orderBy('appointment_date')
             ->take(5);
 
-        if ($etablissementId) {
-            $appointmentQuery->where('etablissement_id', $etablissementId);
-        }
+        // Pas de filtrage par etablissement_id pour appointments (colonne inexistante)
 
         $upcomingAppointments = $appointmentQuery->get()->map(function ($a) {
             return [
@@ -352,21 +367,60 @@ class DashboardController extends Controller
     }
 
     /**
-     * Stock pharmacie (global — les médicaments sont partagés ou sans établissement).
+     * Stock pharmacie filtré par établissement.
      */
-    private function getPharmacyStockStats(): array
+    private function getPharmacyStockStats(?int $etablissementId): array
     {
-        $totalMedicines = Medicine::count();
-        $stockBas = Medicine::whereRaw('(
+        // Vérifier si la table medicines a une colonne etablissement_id
+        $hasEtablissementColumn = Schema::hasColumn('medicines', 'etablissement_id');
+        
+        $query = Medicine::query();
+        
+        // Filtrer par établissement si la colonne existe et qu'un etablissementId est fourni
+        if ($hasEtablissementColumn && $etablissementId) {
+            $query->where('etablissement_id', $etablissementId);
+        }
+        
+        $totalMedicines = $query->count();
+        
+        // Stock bas
+        $stockBasQuery = Medicine::query();
+        if ($hasEtablissementColumn && $etablissementId) {
+            $stockBasQuery->where('etablissement_id', $etablissementId);
+        }
+        $stockBas = $stockBasQuery->whereRaw('(
             (quantite IS NOT NULL AND quantite <= seuil_alerte AND quantite > 0)
             OR (stock_quantity IS NOT NULL AND stock_quantity <= min_stock_level AND stock_quantity > 0)
         )')->count();
-        $rupture      = Medicine::whereRaw('COALESCE(quantite, stock_quantity, 0) = 0')->count();
-        $expired      = Medicine::whereRaw('COALESCE(date_expiration, expiry_date) < ?', [now()])->count();
-        $expiringSoon = Medicine::whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)])->count();
+        
+        // Rupture
+        $ruptureQuery = Medicine::query();
+        if ($hasEtablissementColumn && $etablissementId) {
+            $ruptureQuery->where('etablissement_id', $etablissementId);
+        }
+        $rupture = $ruptureQuery->whereRaw('COALESCE(quantite, stock_quantity, 0) = 0')->count();
+        
+        // Expirés
+        $expiredQuery = Medicine::query();
+        if ($hasEtablissementColumn && $etablissementId) {
+            $expiredQuery->where('etablissement_id', $etablissementId);
+        }
+        $expired = $expiredQuery->whereRaw('COALESCE(date_expiration, expiry_date) < ?', [now()])->count();
+        
+        // Expiration bientôt
+        $expiringSoonQuery = Medicine::query();
+        if ($hasEtablissementColumn && $etablissementId) {
+            $expiringSoonQuery->where('etablissement_id', $etablissementId);
+        }
+        $expiringSoon = $expiringSoonQuery->whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)])->count();
 
-        $recentMovements = StockMovement::with('medicine:id,nom')
-            ->orderBy('created_at', 'desc')
+        // Mouvements récents
+        $hasMovementEtablissementColumn = Schema::hasColumn('stock_movements', 'etablissement_id');
+        $movementsQuery = StockMovement::query()->with('medicine:id,nom');
+        if ($hasMovementEtablissementColumn && $etablissementId) {
+            $movementsQuery->where('etablissement_id', $etablissementId);
+        }
+        $recentMovements = $movementsQuery->orderBy('created_at', 'desc')
             ->take(10)
             ->get()
             ->map(fn($m) => [

@@ -270,6 +270,14 @@ const PatientsPage = React.memo(function PatientsPage() {
     }
     setFieldErrors({});
 
+    // Vérifier la limite de patients avant de créer un nouveau patient
+    if (!editingPatient && window.checkSubscriptionLimit) {
+      const canCreatePatient = window.checkSubscriptionLimit('patients');
+      if (!canCreatePatient) {
+        return; // L'alerte est déjà affichée par la fonction
+      }
+    }
+
     setSubmitting(true);
 
     // Mapper les champs camelCase du formulaire vers snake_case pour l'API
@@ -279,7 +287,7 @@ const PatientsPage = React.memo(function PatientsPage() {
       prenom: nameParts[0] || '',
       sexe: formData.gender === 'Homme' ? 'M' : formData.gender === 'Femme' ? 'F' : (formData.gender || 'M'),
       gender: formData.gender === 'Homme' ? 'M' : formData.gender === 'Femme' ? 'F' : (formData.gender || 'M'),
-      age: formData.dateOfBirth ? new Date().getFullYear() - new Date(formData.dateOfBirth).getFullYear() : null,
+      age: formData.dateOfBirth ? new Date().getFullYear() - new Date(formData.dateOfBirth).getFullYear() : (editingPatient?.age ?? 0),
       phone: formData.phone || '',
       email: formData.email || '',
       address: formData.address || '',
@@ -295,7 +303,7 @@ const PatientsPage = React.memo(function PatientsPage() {
       temperature: formData.temperature ? Number(formData.temperature) : null,
       spo2: formData.spo2 ? Number(formData.spo2) : null,
       fc: formData.fc ? Number(formData.fc) : null,
-      glycemie: formData.glycemie ? Number(formData.glycemie) : null,
+      glycemie: formData.glycemie ? String(formData.glycemie) : null,
       personnel_id: formData.primaryDoctor || null,
     };
 
@@ -325,6 +333,7 @@ apiData);
       console.error('Erreur lors de la sauvegarde du patient:', err);
       if (err.response?.status === 422) {
         setFieldErrors(err.response.data.errors || {});
+        toast.error('Erreur de validation');
       } else {
         toast.error('Erreur lors de la sauvegarde du patient');
       }
@@ -397,7 +406,7 @@ apiData);
 
   const handleEdit = (patient) => {
     setFieldErrors({});
-    const existing = patient.primaryDoctor || '';
+    const existing = String(patient.primaryDoctor || '');
     const names = existing ? existing.split(',').map(s => s.trim()).filter(Boolean) : [];
     setFormData({
       ...patient,
