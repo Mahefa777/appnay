@@ -25,6 +25,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import RegistrePfModal from '../components/RegistrePfModal.jsx';
 import RegistrePfDetailsModal from '../components/RegistrePfDetailsModal.jsx';
+import { ExportButton } from '../components/ExportButton.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import registrePfService from '../services/registrePfService.js';
@@ -247,10 +248,22 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Actualiser
           </Button>
-          <Button variant="outline" onClick={handleExport}>
-            <Download className="h-4 w-4 mr-2" />
-            Exporter
-          </Button>
+          <ExportButton
+            data={registres.map(r => ({
+              'Date Registre': formatDate(r.date_registre) || '',
+              'Nom et Prénom': r.nom_et_prenom || '',
+              'Âge': r.age ? `${r.age} ans` : '',
+              'ADD / Tél / Prof': r.add_tel_prof || '',
+              'Méthode / Produit': r.methode_pf || r.produit_ddr || '',
+              'Produit / DDR': r.produit_ddr || '',
+              'RDV': r.rdv ? formatDate(r.rdv) : '',
+              'Statut RDV': getRdvStatusLabel(r.rdv_status),
+              'Équipe de garde / Agent': r.agent_sante || r.equipe_garde || ''
+            }))}
+            fileName="registre-pf"
+            title="Registre Planification Familiale"
+            variant="outline"
+          />
           <Button onClick={handleAddRegistre}>
             <Plus className="h-4 w-4 mr-2" />
             Nouvelle entrée
@@ -475,12 +488,12 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        {registre.agent_sante || '-'}
-                      </TableCell>
-                      <TableCell>
                         <Badge className={getRdvStatusColor(registre.rdv_status)}>
                           {getRdvStatusLabel(registre.rdv_status)}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {registre.agent_sante || registre.equipe_garde || '-'}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">

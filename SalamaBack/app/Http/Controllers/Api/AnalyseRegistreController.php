@@ -83,6 +83,13 @@ class AnalyseRegistreController extends Controller
                 $validated['statut_paiement'] = 'non_paye';
             }
 
+            // Définir le montant par défaut si non fourni
+            if (!isset($validated['montant']) || $validated['montant'] === null || $validated['montant'] === '') {
+                $validated['montant'] = 0.00;
+            } else {
+                $validated['montant'] = (float) $validated['montant'];
+            }
+
             $analyse = AnalyseRegistre::create($validated);
 
             // Ajouter les examens
@@ -208,18 +215,22 @@ class AnalyseRegistreController extends Controller
             $base = AnalyseRegistre::query();
             if ($etabId) $base->where('etablissement_id', $etabId);
 
-            $total   = (clone $base)->count();
-            $paye    = (clone $base)->where('statut_paiement', 'paye')->count();
-            $recu    = (clone $base)->where('statut_paiement', 'recu')->count();
-            $nonPaye = (clone $base)->where('statut_paiement', 'non_paye')->count();
+            $total        = (clone $base)->count();
+            $paye         = (clone $base)->where('statut_paiement', 'paye')->count();
+            $recu         = (clone $base)->where('statut_paiement', 'recu')->count();
+            $nonPaye      = (clone $base)->where('statut_paiement', 'non_paye')->count();
+            $montantTotal = (float) ((clone $base)->sum('montant') ?? 0);
+            $montantPaye  = (float) ((clone $base)->where('statut_paiement', 'paye')->sum('montant') ?? 0);
 
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'total' => $total,
-                    'paye' => $paye,
-                    'recu' => $recu,
-                    'non_paye' => $nonPaye,
+                    'total'         => $total,
+                    'paye'          => $paye,
+                    'recu'          => $recu,
+                    'non_paye'      => $nonPaye,
+                    'montant_total' => $montantTotal,
+                    'montant_paye'  => $montantPaye,
                 ]
             ]);
         } catch (\Exception $e) {
@@ -227,10 +238,12 @@ class AnalyseRegistreController extends Controller
                 'success' => false,
                 'message' => 'Erreur lors de la récupération des statistiques: ' . $e->getMessage(),
                 'data' => [
-                    'total' => 0,
-                    'paye' => 0,
-                    'recu' => 0,
-                    'non_paye' => 0,
+                    'total'         => 0,
+                    'paye'          => 0,
+                    'recu'          => 0,
+                    'non_paye'      => 0,
+                    'montant_total' => 0,
+                    'montant_paye'  => 0,
                 ]
             ], 500);
         }

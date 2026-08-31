@@ -65,58 +65,64 @@ class AuthService {
     // Intercepteur de requête : ajouter le token personnel ou JWT + établissement
     apiClient.interceptors.request.use(
       (config) => {
-        // Pour les routes d'établissement et d'abonnement, utiliser le token établissement
+        // Détecter les routes SuperAdmin
+        const isSuperAdminRoute =
+          config.url?.startsWith('/admin/etablissements') ||
+          config.url?.startsWith('/admin/subscriptions') ||
+          config.url?.startsWith('/admin/stats') ||
+          config.url?.startsWith('/admin/upgrade-requests') ||
+          config.url?.startsWith('/admin/plans') ||
+          (typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52'));
+
         const isEtablissementRoute = config.url?.includes('/etablissement/');
         const isSubscriptionRoute = config.url?.includes('/subscription/');
         
         let token;
-        if (isEtablissementRoute || isSubscriptionRoute) {
+        if (isSuperAdminRoute) {
+          // Priorité absolue au token SuperAdmin
+          token = localStorage.getItem('jwt_token') || localStorage.getItem('personnel_token') || localStorage.getItem('etablissement_token');
+        } else if (isEtablissementRoute || isSubscriptionRoute) {
           // Pour les routes établissement et abonnement, priorité au token établissement
           token = localStorage.getItem('etablissement_token');
         } else {
           // Pour les autres routes, priorité au personnel_token
-          token = localStorage.getItem('personnel_token');
-          if (!token) {
-            token = this.getToken();
-          }
-          if (!token) {
-            token = localStorage.getItem('etablissement_token');
-          }
+          token = localStorage.getItem('personnel_token') || this.getToken() || localStorage.getItem('etablissement_token');
         }
         
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
         
-        // Ajouter automatiquement l'ID de l'établissement depuis localStorage
+        // Ne pas envoyer X-Etablissement-Id sur les routes SuperAdmin
         let etabId = null;
-        
-        // Cas 1: Établissement connecté
-        const etabData = localStorage.getItem('etablissement_data');
-        if (etabData) {
-          try {
-            const etab = JSON.parse(etabData);
-            if (etab?.id) {
-              etabId = etab.id;
-            }
-          } catch (e) {}
-        }
-        
-        // Cas 2: Personnel connecté (utiliser etablissement_id du personnel)
-        if (!etabId) {
-          const personnelData = localStorage.getItem('personnel_data');
-          if (personnelData) {
+        if (!isSuperAdminRoute) {
+          // Cas 1: Établissement connecté
+          const etabData = localStorage.getItem('etablissement_data');
+          if (etabData) {
             try {
-              const personnel = JSON.parse(personnelData);
-              if (personnel?.etablissement_id) {
-                etabId = personnel.etablissement_id;
+              const etab = JSON.parse(etabData);
+              if (etab?.id) {
+                etabId = etab.id;
               }
             } catch (e) {}
           }
-        }
-        
-        if (etabId) {
-          config.headers['X-Etablissement-Id'] = etabId;
+          
+          // Cas 2: Personnel connecté (utiliser etablissement_id du personnel)
+          if (!etabId) {
+            const personnelData = localStorage.getItem('personnel_data');
+            if (personnelData) {
+              try {
+                const personnel = JSON.parse(personnelData);
+                if (personnel?.etablissement_id) {
+                  etabId = personnel.etablissement_id;
+                }
+              } catch (e) {}
+            }
+          }
+          
+          if (etabId) {
+            config.headers['X-Etablissement-Id'] = etabId;
+          }
         }
         
         return config;

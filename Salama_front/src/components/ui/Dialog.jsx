@@ -1,4 +1,5 @@
 import React, { createContext, useContext } from 'react';
+import { cn } from '../../lib/utils';
 
 const DialogContext = createContext();
 
@@ -37,13 +38,13 @@ export function DialogContent({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div 
-        className="fixed inset-0 backdrop-blur-sm bg-white/30" 
+        className="fixed inset-0 backdrop-blur-sm bg-black/40" 
         onClick={() => onOpenChange(false)}
       />
       <div 
-        className={`relative bg-white rounded-lg shadow-lg p-6 w-full max-w-lg mx-4 ${className}`}
+        className={cn("relative bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg mx-auto", className)}
         {...props}
       >
         {showCloseButton && (

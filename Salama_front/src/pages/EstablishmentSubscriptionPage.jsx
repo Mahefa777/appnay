@@ -1,11 +1,50 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { apiService as api } from '../services/api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { toast } from 'sonner';
-import { CreditCard, CheckCircle2, XCircle, AlertTriangle, Users, Building2, HardDrive, CalendarDays, Clock, Shield, ArrowUpCircle, Crown, Send, Hourglass } from 'lucide-react';
+import { 
+  CreditCard, 
+  CheckCircle2, 
+  XCircle, 
+  AlertTriangle, 
+  Users, 
+  Building2, 
+  HardDrive, 
+  CalendarDays, 
+  Clock, 
+  Shield, 
+  ArrowUpCircle, 
+  Crown, 
+  Send, 
+  Hourglass,
+  Layers,
+  Check
+} from 'lucide-react';
+import { useAbonnement } from '../contexts/AbonnementContext.jsx';
+
+const MODULE_DEFINITIONS = {
+  patients: { name: 'Patients & Dossiers médicaux', desc: 'Gestion complète des dossiers et historique' },
+  consultations: { name: 'Consultations & Ordonnances', desc: 'Prescriptions, diagnostics et actes' },
+  appointments: { name: 'Rendez-vous', desc: 'Agenda et rappels' },
+  staff: { name: 'Personnel & Rôles', desc: 'Gestion des utilisateurs et permissions' },
+  statistics: { name: 'Statistiques & Rapports', desc: 'Rapports d\'activité et indicateurs' },
+  billing: { name: 'Facturation & Mouvements', desc: 'Caisse, reçus et historique financier' },
+  settings: { name: 'Paramètres du centre', desc: 'Configuration de l\'établissement' },
+  pharmacy: { name: 'Pharmacie & Médicaments', desc: 'Gestion des stocks et délivrance' },
+  waiting_queue: { name: "File d'attente", desc: 'Gestion du flux de patients en direct' },
+  medical_documents: { name: 'Documents médicaux', desc: 'Archivage et pièces jointes' },
+  multi_location: { name: 'Multi-sites', desc: 'Gestion de plusieurs établissements' },
+  registre_pf: { name: 'Registre PF', desc: 'Planification familiale' },
+  registre_cpn: { name: 'Registre CPN / Échographie', desc: 'Consultations prénatales et échographies' },
+  laboratory: { name: 'Laboratoire & Analyses', desc: 'Gestion des examens et résultats' },
+  treatments: { name: 'Traitements & Soins', desc: 'Suivi des soins et signes vitaux' },
+  equipment: { name: 'Matériel & Équipements', desc: 'Inventaire et maintenance du matériel' },
+  financial_dashboard: { name: 'Dashboard financier', desc: 'Analyses financières avancées' },
+};
 
 export default function EstablishmentSubscriptionPage() {
+  const { modulesAutorises, reloadModules } = useAbonnement();
   const [subscription, setSubscription] = useState(null);
   const [loading, setLoading] = useState(true);
   const [plans, setPlans] = useState([]);
@@ -14,28 +53,76 @@ export default function EstablishmentSubscriptionPage() {
   const [message, setMessage] = useState('');
   const [submittingUpgrade, setSubmittingUpgrade] = useState(false);
 
-  const fetchMyRequests = () => {
-    api.upgradeRequests.getMine()
-      .then(res => { if (res.data.success) setMyRequests(res.data.data || []); })
-      .catch(() => {});
-  };
-
-  useEffect(() => {
-    const etabData = localStorage.getItem('etablissement_data');
-    if (!etabData) { setLoading(false); return; }
-    const etab = JSON.parse(etabData);
-
-    api.subscriptions.getMine()
-      .then(res => { if (res.data.success) setSubscription(res.data.data); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-
-    api.subscriptions.getAvailablePlans()
-      .then(res => { if (res.data.success) setPlans(res.data.data || []); })
-      .catch(() => {});
-
-    fetchMyRequests();
+  const fetchSubscriptionData = useCallback(async () => {
+    try {
+      const res = await api.subscriptions.getMine();
+      if (res?.data?.success) {
+        setSubscription(res.data.data);
+      }
+    } catch (e) {
+      console.warn('Erreur chargement abonnement:', e);
+    }
   }, []);
+
+  const fetchPlans = useCallback(async () => {
+    try {
+      const res = await api.subscriptions.getAvailablePlans();
+      if (res?.data?.success) {
+        setPlans(res.data.data || []);
+      }
+    } catch (e) {
+      console.warn('Erreur chargement plans:', e);
+    }
+  }, []);
+
+  const fetchMyRequests = useCallback(async () => {
+    try {
+      const res = await api.upgradeRequests.getMine();
+      if (res?.data?.success) {
+        setMyRequests(res.data.data || []);
+      }
+    } catch (e) {
+      console.warn('Erreur chargement demandes upgrade:', e);
+    }
+  }, []);
+
+  // Chargement initial
+  useEffect(() => {
+    const loadAll = async () => {
+      setLoading(true);
+      await Promise.all([
+        fetchSubscriptionData(),
+        fetchPlans(),
+        fetchMyRequests()
+      ]);
+      setLoading(false);
+    };
+
+    loadAll();
+  }, [fetchSubscriptionData, fetchPlans, fetchMyRequests]);
+
+  // Synchronisation en temps réel (Polling toutes les 5 secondes + écouteur d'événements)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchSubscriptionData();
+      fetchPlans();
+      fetchMyRequests();
+    }, 5000);
+
+    const handleReload = () => {
+      fetchSubscriptionData();
+      fetchPlans();
+      fetchMyRequests();
+      reloadModules();
+    };
+
+    window.addEventListener('abonnement:reload', handleReload);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('abonnement:reload', handleReload);
+    };
+  }, [fetchSubscriptionData, fetchPlans, fetchMyRequests, reloadModules]);
 
   // ── Rang des plans (sort_order, puis prix, puis id) ──
   const activePlans = useMemo(
@@ -52,6 +139,7 @@ export default function EstablishmentSubscriptionPage() {
 
   const currentPlan = subscription?.plan;
   const currentIsTop = currentPlan && activePlans.length > 0 && rankOf(currentPlan) === activePlans.length - 1;
+  
   const upgradeOptions = useMemo(() => {
     if (!currentPlan) return [];
     const currentRank = rankOf(currentPlan);
@@ -62,6 +150,38 @@ export default function EstablishmentSubscriptionPage() {
 
   const pendingRequest = myRequests.find(r => r.status === 'pending');
   const historyRequests = myRequests.filter(r => r.status !== 'pending');
+
+  // Modules activés pour le plan en cours (les modules désactivés sont exclus)
+  const activePlanModules = useMemo(() => {
+    if (!currentPlan) return [];
+
+    // Modules autorisés par la configuration backend du plan actif
+    const planModuleAccesses = currentPlan.moduleAccesses || currentPlan.module_accesses || [];
+    
+    // Si des moduleAccesses existent, ne prendre que ceux qui ont is_enabled === true
+    const enabledKeys = new Set();
+
+    if (planModuleAccesses.length > 0) {
+      planModuleAccesses.forEach(m => {
+        if (m.is_enabled) {
+          enabledKeys.add(m.module_key);
+        }
+      });
+    }
+
+    // Ajouter aussi les modules du contexte si présents
+    (modulesAutorises || []).forEach(k => enabledKeys.add(k));
+
+    // Transformer en liste enrichie
+    return Array.from(enabledKeys).map(key => {
+      const def = MODULE_DEFINITIONS[key] || { name: key, desc: '' };
+      return {
+        key,
+        name: def.name,
+        desc: def.desc,
+      };
+    });
+  }, [currentPlan, modulesAutorises]);
 
   const getStatusBadge = (status) => {
     const styles = {
@@ -143,8 +263,8 @@ export default function EstablishmentSubscriptionPage() {
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="text-center py-20">
           <CreditCard className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Aucun abonnement</h2>
-          <p className="text-gray-500 mb-6">Votre établissement n'a pas encore d'abonnement actif.</p>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Aucun abonnement actif</h2>
+          <p className="text-gray-500 mb-6">Votre établissement n'a pas encore d'abonnement actif configuré par les administrateurs.</p>
           <Button disabled className="bg-teal-600 text-white">
             Contacter l'administrateur
           </Button>
@@ -154,19 +274,15 @@ export default function EstablishmentSubscriptionPage() {
   }
 
   const plan = subscription.plan;
-  const limitPatients = plan?.limits?.max_patients;
-  const limitStaff = plan?.limits?.max_staff;
-  const limitLocations = plan?.limits?.max_locations;
-  const limitStorage = plan?.limits?.max_storage_mb;
   const usage = subscription.usage_summary || {};
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Mon abonnement</h1>
-          <p className="text-sm text-gray-500 mt-1">Détails de votre plan d'abonnement</p>
+          <p className="text-sm text-gray-500 mt-1">Détails et statut en temps réel de votre plan actif</p>
         </div>
         {getStatusBadge(subscription.status)}
       </div>
@@ -180,14 +296,18 @@ export default function EstablishmentSubscriptionPage() {
                 <h2 className="text-xl font-bold text-gray-900">{plan?.display_name || 'Plan'}</h2>
                 {subscription.status === 'trial' && (
                   <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
-                    {subscription.trial_days_left || 0} jours restants
+                    {subscription.trial_days_left || 0} jours d'essai restants
                   </span>
                 )}
+                <span className="text-xs bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full font-medium flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Plan actif
+                </span>
               </div>
               <p className="text-gray-500 mt-1">{plan?.description}</p>
               <div className="flex items-baseline gap-1 mt-3">
                 <span className="text-3xl font-bold text-gray-900">
-                  {plan?.price_monthly?.toLocaleString()} Ar
+                  {Number(plan?.price_monthly || 0).toLocaleString()} Ar
                 </span>
                 <span className="text-gray-500">/mois</span>
               </div>
@@ -199,20 +319,43 @@ export default function EstablishmentSubscriptionPage() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100">
             <div>
-              <p className="text-xs text-gray-500 mb-1">Cycle</p>
+              <p className="text-xs text-gray-500 mb-1">Cycle de facturation</p>
               <p className="font-medium capitalize">{subscription.billing_cycle === 'monthly' ? 'Mensuel' : 'Annuel'}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 mb-1">Début</p>
-              <p className="font-medium">{subscription.starts_at ? new Date(subscription.starts_at).toLocaleDateString() : '-'}</p>
+              <p className="text-xs text-gray-500 mb-1">Date de début</p>
+              <p className="font-medium">{subscription.starts_at ? new Date(subscription.starts_at).toLocaleDateString('fr-FR') : '-'}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 mb-1">Fin</p>
-              <p className="font-medium">{subscription.ends_at ? new Date(subscription.ends_at).toLocaleDateString() : '-'}</p>
+              <p className="text-xs text-gray-500 mb-1">Date d'expiration</p>
+              <p className="font-medium">{subscription.ends_at ? new Date(subscription.ends_at).toLocaleDateString('fr-FR') : '-'}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 mb-1">Renouvellement auto</p>
+              <p className="text-xs text-gray-500 mb-1">Renouvellement automatique</p>
               <p className="font-medium">{subscription.auto_renew ? 'Activé' : 'Désactivé'}</p>
+            </div>
+          </div>
+
+          {/* ── Section Modules Inclus dans le plan actif ── */}
+          <div className="mt-6 pt-6 border-t border-gray-100">
+            <div className="flex items-center gap-2 mb-3">
+              <Layers className="w-4 h-4 text-teal-600" />
+              <h3 className="text-sm font-semibold text-gray-900">
+                Modules inclus ({activePlanModules.length})
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+              {activePlanModules.map((mod) => (
+                <div 
+                  key={mod.key}
+                  className="flex items-center gap-2.5 p-2.5 rounded-lg bg-teal-50/60 border border-teal-100 text-teal-900 text-xs font-medium"
+                >
+                  <div className="w-5 h-5 rounded-full bg-teal-100 flex items-center justify-center shrink-0">
+                    <Check className="w-3 h-3 text-teal-700" />
+                  </div>
+                  <span className="truncate">{mod.name}</span>
+                </div>
+              ))}
             </div>
           </div>
         </CardContent>
@@ -226,7 +369,7 @@ export default function EstablishmentSubscriptionPage() {
             <div>
               <h2 className="text-lg font-semibold text-gray-900">Vous bénéficiez du plan le plus élevé</h2>
               <p className="text-sm text-gray-600 mt-0.5">
-                Votre établissement profite déjà de toutes les fonctionnalités disponibles.
+                Votre établissement profite de toutes les fonctionnalités avancées disponibles.
               </p>
             </div>
           </CardContent>
@@ -264,6 +407,10 @@ export default function EstablishmentSubscriptionPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   {upgradeOptions.map(option => {
                     const selected = selectedPlanId === option.id;
+                    const optionEnabledModules = (option.moduleAccesses || option.module_accesses || [])
+                      .filter(m => m.is_enabled)
+                      .map(m => MODULE_DEFINITIONS[m.module_key]?.name || m.module_name || m.module_key);
+
                     return (
                       <button
                         key={option.id}
@@ -290,6 +437,14 @@ export default function EstablishmentSubscriptionPage() {
                         <p className="mt-2 text-lg font-bold text-gray-900">
                           {Number(option.price_monthly).toLocaleString()} Ar <span className="text-xs font-normal text-gray-500">/mois</span>
                         </p>
+
+                        {optionEnabledModules.length > 0 && (
+                          <div className="mt-3 pt-2.5 border-t border-gray-100 text-xs text-gray-500">
+                            <span className="font-medium text-gray-700">Modules inclus : </span>
+                            {optionEnabledModules.slice(0, 4).join(', ')}
+                            {optionEnabledModules.length > 4 && ` +${optionEnabledModules.length - 4} autres`}
+                          </div>
+                        )}
                       </button>
                     );
                   })}
@@ -402,3 +557,4 @@ export default function EstablishmentSubscriptionPage() {
     </div>
   );
 }
+

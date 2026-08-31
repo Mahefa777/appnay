@@ -21,13 +21,25 @@ class CheckPersonnelRole
             ], 401);
         }
 
-        // Superadmin (table users) : bypass pour les routes de gestion,
-        // seul autorisé sur les routes superadmin.
+        // Superadmin (table users / User) : bypass pour toutes les routes
         if ($user instanceof User) {
-            return $next($request);
+            if (in_array($user->role, ['superadmin', 'admin'], true)) {
+                return $next($request);
+            }
+        }
+
+        // Utilisateur model
+        if ($user instanceof \App\Models\Utilisateur) {
+            if (in_array($user->role, ['superadmin', 'admin'], true)) {
+                return $next($request);
+            }
         }
 
         if ($user instanceof Personnel) {
+            if ($user->poste === 'superadmin') {
+                return $next($request);
+            }
+
             if (in_array('superadmin', $roles, true)) {
                 return response()->json([
                     'success' => false,

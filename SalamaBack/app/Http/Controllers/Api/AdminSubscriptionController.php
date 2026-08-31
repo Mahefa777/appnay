@@ -294,10 +294,47 @@ class AdminSubscriptionController extends Controller
 
     public function getEtablissementSubscription($etablissementId)
     {
-        $subscription = Subscription::where('etablissement_id', $etablissementId)
-            ->with(['plan.moduleAccesses'])
-            ->latest()
-            ->first();
+        $etablissement = Etablissement::find($etablissementId);
+        if (!$etablissement) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Établissement non trouvé',
+            ], 404);
+        }
+
+        // 1. Priorité à l'abonnement pointé par current_subscription_id
+        $subscription = null;
+        if ($etablissement->current_subscription_id) {
+            $subscription = Subscription::where('id', $etablissement->current_subscription_id)
+                ->with(['plan.moduleAccesses' => function ($q) {
+                    $q->orderBy('sort_order', 'asc');
+                }])
+                ->first();
+        }
+
+        // 2. Sinon dernier abonnement actif ou trial
+        if (!$subscription || !in_array($subscription->status, ['trial', 'active'])) {
+            $activeSub = Subscription::where('etablissement_id', $etablissementId)
+                ->whereIn('status', ['trial', 'active'])
+                ->with(['plan.moduleAccesses' => function ($q) {
+                    $q->orderBy('sort_order', 'asc');
+                }])
+                ->latest('created_at')
+                ->first();
+            if ($activeSub) {
+                $subscription = $activeSub;
+            }
+        }
+
+        // 3. Sinon dernier abonnement quelconque
+        if (!$subscription) {
+            $subscription = Subscription::where('etablissement_id', $etablissementId)
+                ->with(['plan.moduleAccesses' => function ($q) {
+                    $q->orderBy('sort_order', 'asc');
+                }])
+                ->latest('created_at')
+                ->first();
+        }
 
         if (!$subscription) {
             return response()->json([
@@ -307,7 +344,15 @@ class AdminSubscriptionController extends Controller
             ]);
         }
 
+        // Modules activés dans le plan
+        $alwaysAvailable = ModuleAccess::getAlwaysAvailableModules();
+        $enabledPlanModules = $subscription->plan && $subscription->plan->moduleAccesses
+            ? $subscription->plan->moduleAccesses->where('is_enabled', true)->pluck('module_key')->toArray()
+            : [];
+        $activeModules = array_values(array_unique(array_merge($alwaysAvailable, $enabledPlanModules)));
+
         $subscription->usage_summary = $this->getUsageSummary($subscription);
+        $subscription->active_modules = $activeModules;
 
         return response()->json([
             'success' => true,

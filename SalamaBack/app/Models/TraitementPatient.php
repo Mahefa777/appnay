@@ -38,5 +38,10 @@ class TraitementPatient extends Model
     {
         return $this->hasMany(TraitementSigneVital::class, 'traitement_patient_id')->orderBy('measured_at', 'desc');
     }
+
+    public function personnel(): BelongsTo
+    {
+        return $this->belongsTo(Personnel::class, 'personnel_id');
+    }
 }
 

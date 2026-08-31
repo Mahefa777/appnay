@@ -67,6 +67,47 @@ const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
     );
   };
 
+  const getMotifLabel = (c) => {
+    if (!c) return 'Non spécifié';
+
+    const rawMotif = c.motif || c.reason;
+
+    const motifsMap = {
+      'consultation_generale': 'Consultation générale',
+      'consultation_specialisee': 'Consultation spécialisée',
+      'urgence': 'Urgence',
+      'controle': 'Contrôle de suivi',
+      'vaccination': 'Vaccination',
+      'examen_complementaire': 'Examen complémentaire',
+      'autre': 'Autre',
+      'generale': 'Consultation générale',
+      'hospitalise': 'Hospitalisé',
+      'traitement_continue': 'Traitement continu',
+      'echographie': 'Échographie',
+      'analyses': 'Analyses',
+      'planification_familiale': 'Planification familiale',
+      'consultation_prenatale': 'Consultation prénatale'
+    };
+
+    let result = '';
+
+    if (rawMotif) {
+      result = motifsMap[rawMotif] || rawMotif;
+    }
+
+    if ((!result || result === 'Autre' || rawMotif === 'autre') && c.autre_motif) {
+      result = c.autre_motif;
+    }
+
+    if (!result && c.statut) {
+      result = motifsMap[c.statut] || c.statut;
+    }
+
+    if (!result) return 'Non spécifié';
+
+    return typeof result === 'string' ? result.replace(/_/g, ' ') : result;
+  };
+
   return (
     <div className="fixed inset-0 backdrop-blur-sm bg-white/30 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
@@ -177,11 +218,11 @@ const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
             <div className="space-y-4">
               <div>
                 <label className="text-sm font-medium text-gray-600">Motif de consultation</label>
-                <p className="text-gray-900 capitalize">{consultation.reason?.replace(/_/g, ' ') || 'Non spécifié'}</p>
+                <p className="text-gray-900 font-medium">{getMotifLabel(consultation)}</p>
               </div>
-              {consultation.autre_motif && (
+              {consultation.autre_motif && (consultation.motif !== 'autre' && consultation.reason !== 'autre') && (
                 <div>
-                  <label className="text-sm font-medium text-gray-600">Autre motif</label>
+                  <label className="text-sm font-medium text-gray-600">Précision du motif</label>
                   <p className="text-gray-900">{consultation.autre_motif}</p>
                 </div>
               )}
@@ -232,8 +273,16 @@ const ConsultationDetailsModal = ({ isOpen, onClose, consultation }) => {
                 <p className="text-gray-900">{getTypeConsultationLabel(consultation.type_consultation)}</p>
               </div>
               <div>
-                <label className="text-sm font-medium text-gray-600">Médecin</label>
-                <p className="text-gray-900">{consultation.doctor?.name || 'Non spécifié'}</p>
+                <label className="text-sm font-medium text-gray-600">Médecin / Équipe de garde</label>
+                <p className="text-gray-900">
+                  {consultation.equipe_garde || 
+                   consultation.agent_sante || 
+                   consultation.doctor?.nom_complet || 
+                   consultation.doctor?.name || 
+                   (consultation.personnel ? `${consultation.personnel.nom || ''} ${consultation.personnel.prenom || ''}`.trim() : null) || 
+                   consultation.created_by?.nom_complet || 
+                   'Non spécifié'}
+                </p>
               </div>
               {consultation.hdm && (
                 <div className="md:col-span-2">

@@ -24,20 +24,32 @@ class DashboardController extends Controller
     private const CACHE_KEY_PREFIX = 'dashboard_stats_';
 
     /**
-     * Récupère l'établissement_id du personnel authentifié ou depuis le token d'établissement.
+     * Récupère l'établissement_id du personnel authentifié ou depuis le token/header d'établissement.
      */
     private function getEtablissementId(): ?int
     {
-        // Essayer d'abord depuis l'utilisateur authentifié (personnel)
+        // 1. Header direct X-Etablissement-Id
+        $headerEtabId = request()->header('X-Etablissement-Id');
+        if ($headerEtabId && is_numeric($headerEtabId)) {
+            return (int) $headerEtabId;
+        }
+
+        // 2. Query string ou body parameter
+        if (request()->filled('etablissement_id')) {
+            return (int) request()->get('etablissement_id');
+        }
+
+        // 3. Utilisateur authentifié (personnel)
         $personnel = auth()->user() ?? request()->user();
-        if ($personnel && isset($personnel->etablissement_id)) {
+        if ($personnel && !empty($personnel->etablissement_id)) {
             return (int) $personnel->etablissement_id;
         }
 
-        // Sinon, essayer depuis le token d'établissement dans le header
+        // 4. Token d'établissement dans le header (X-Etablissement-Token ou Bearer)
         $token = request()->header('X-Etablissement-Token') ?? request()->bearerToken();
         if ($token) {
             $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
+                ->orWhere('api_token', $token)
                 ->where('is_active', true)
                 ->first();
             if ($etablissement) {
@@ -54,9 +66,13 @@ class DashboardController extends Controller
             $etablissementId = $this->getEtablissementId();
 
             // La clé de cache est spécifique à chaque établissement
-            $cacheKey = self::CACHE_KEY_PREFIX . ($etablissementId ?? 'global') . '_' . date('Y-m-d-H');
+            $cacheKey = self::CACHE_KEY_PREFIX . ($etablissementId ?? 'global') . '_' . date('Y-m-d-H-i');
 
-            $stats = Cache::remember($cacheKey, self::CACHE_DURATION * 60, function () use ($etablissementId) {
+            if (request()->has('nocache') || request()->header('X-No-Cache')) {
+                Cache::forget($cacheKey);
+            }
+
+            $stats = Cache::remember($cacheKey, 60, function () use ($etablissementId) {
                 return $this->computeStats($etablissementId);
             });
 
@@ -110,6 +126,7 @@ class DashboardController extends Controller
         $monthlyConsultations = $consultQuery->count();
 
         $totalRevenue = $revenueStats['monthly_revenue'] ?? 0;
+        $allTimeRevenue = $consultationStats['total_revenue'] ?? $totalRevenue;
 
         $paymentRate  = 0;
         $paid         = $consultationStats['paid_consultations'] ?? 0;
@@ -125,7 +142,7 @@ class DashboardController extends Controller
             'new_patients_this_month'  => (int) $monthlyPatients,
             'total_consultations'      => (int) ($consultationStats['consultations_count'] ?? 0),
             'consultations_this_month' => (int) $monthlyConsultations,
-            'total_revenue'            => (float) $totalRevenue,
+            'total_revenue'            => (float) $allTimeRevenue,
             'revenue_this_month'       => (float) $totalRevenue,
             'payment_rate'             => $paymentRate,
             'paid_consultations'       => (int) $paid,
@@ -371,53 +388,50 @@ class DashboardController extends Controller
      */
     private function getPharmacyStockStats(?int $etablissementId): array
     {
-        // Vérifier si la table medicines a une colonne etablissement_id
-        $hasEtablissementColumn = Schema::hasColumn('medicines', 'etablissement_id');
+        // Désactiver le scope global pour utiliser notre propre filtrage
+        $query = Medicine::withoutGlobalScope('etablissement');
         
-        $query = Medicine::query();
-        
-        // Filtrer par établissement si la colonne existe et qu'un etablissementId est fourni
-        if ($hasEtablissementColumn && $etablissementId) {
+        // Filtrer par établissement si un etablissementId est fourni
+        if ($etablissementId) {
             $query->where('etablissement_id', $etablissementId);
         }
         
         $totalMedicines = $query->count();
         
         // Stock bas
-        $stockBasQuery = Medicine::query();
-        if ($hasEtablissementColumn && $etablissementId) {
+        $stockBasQuery = Medicine::withoutGlobalScope('etablissement');
+        if ($etablissementId) {
             $stockBasQuery->where('etablissement_id', $etablissementId);
         }
-        $stockBas = $stockBasQuery->whereRaw('(
-            (quantite IS NOT NULL AND quantite <= seuil_alerte AND quantite > 0)
-            OR (stock_quantity IS NOT NULL AND stock_quantity <= min_stock_level AND stock_quantity > 0)
-        )')->count();
+        $stockBas = $stockBasQuery->whereRaw('
+            COALESCE(quantite, stock_quantity, 0) > 0
+            AND COALESCE(quantite, stock_quantity, 0) <= COALESCE(seuil_alerte, min_stock_level, 0)
+        ')->count();
         
         // Rupture
-        $ruptureQuery = Medicine::query();
-        if ($hasEtablissementColumn && $etablissementId) {
+        $ruptureQuery = Medicine::withoutGlobalScope('etablissement');
+        if ($etablissementId) {
             $ruptureQuery->where('etablissement_id', $etablissementId);
         }
         $rupture = $ruptureQuery->whereRaw('COALESCE(quantite, stock_quantity, 0) = 0')->count();
         
         // Expirés
-        $expiredQuery = Medicine::query();
-        if ($hasEtablissementColumn && $etablissementId) {
+        $expiredQuery = Medicine::withoutGlobalScope('etablissement');
+        if ($etablissementId) {
             $expiredQuery->where('etablissement_id', $etablissementId);
         }
         $expired = $expiredQuery->whereRaw('COALESCE(date_expiration, expiry_date) < ?', [now()])->count();
         
         // Expiration bientôt
-        $expiringSoonQuery = Medicine::query();
-        if ($hasEtablissementColumn && $etablissementId) {
+        $expiringSoonQuery = Medicine::withoutGlobalScope('etablissement');
+        if ($etablissementId) {
             $expiringSoonQuery->where('etablissement_id', $etablissementId);
         }
         $expiringSoon = $expiringSoonQuery->whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)])->count();
 
         // Mouvements récents
-        $hasMovementEtablissementColumn = Schema::hasColumn('stock_movements', 'etablissement_id');
-        $movementsQuery = StockMovement::query()->with('medicine:id,nom');
-        if ($hasMovementEtablissementColumn && $etablissementId) {
+        $movementsQuery = StockMovement::withoutGlobalScope('etablissement')->with('medicine:id,nom');
+        if ($etablissementId) {
             $movementsQuery->where('etablissement_id', $etablissementId);
         }
         $recentMovements = $movementsQuery->orderBy('created_at', 'desc')
@@ -496,15 +510,34 @@ class DashboardController extends Controller
     {
         try {
             $etablissementId = $this->getEtablissementId();
-            $cacheKey = 'dashboard_monthly_stats_' . ($etablissementId ?? 'global') . '_' . date('Y-m');
+            $cacheKey = 'dashboard_monthly_stats_' . ($etablissementId ?? 'global') . '_' . date('Y-m-d-H');
 
-            $stats = Cache::remember($cacheKey, 60 * 60, function () use ($etablissementId) {
+            if (request()->has('nocache') || request()->header('X-No-Cache')) {
+                Cache::forget($cacheKey);
+            }
+
+            $stats = Cache::remember($cacheKey, 15 * 60, function () use ($etablissementId) {
+                // Initialiser les 6 derniers mois avec des valeurs à 0
+                $months = [];
+                for ($i = 5; $i >= 0; $i--) {
+                    $monthKey = Carbon::now()->subMonths($i)->format('Y-m');
+                    $months[$monthKey] = [
+                        'month'               => $monthKey,
+                        'consultations_count' => 0,
+                        'revenue'             => 0.0,
+                    ];
+                }
+
                 $query = Consultation::selectRaw('
-                    DATE_FORMAT(created_at, "%Y-%m") as month,
+                    DATE_FORMAT(COALESCE(created_at, date), "%Y-%m") as month,
                     COUNT(*) as consultations_count,
-                    SUM(CASE WHEN statut_paiement = "paye" THEN montant ELSE 0 END) as revenue
+                    COALESCE(SUM(CASE WHEN statut_paiement = "paye" THEN COALESCE(montant, 0) ELSE 0 END), 0) as revenue
                 ')
-                ->where('created_at', '>=', Carbon::now()->subMonths(12))
+                ->where(function($q) {
+                    $startDate = Carbon::now()->subMonths(6)->startOfMonth();
+                    $q->where('created_at', '>=', $startDate)
+                      ->orWhere('date', '>=', $startDate);
+                })
                 ->groupBy('month')
                 ->orderBy('month');
 
@@ -512,7 +545,20 @@ class DashboardController extends Controller
                     $query->where('etablissement_id', $etablissementId);
                 }
 
-                return $query->get();
+                $results = $query->get();
+
+                foreach ($results as $row) {
+                    if (!empty($row->month)) {
+                        $months[$row->month] = [
+                            'month'               => $row->month,
+                            'consultations_count' => (int) $row->consultations_count,
+                            'revenue'             => (float) $row->revenue,
+                        ];
+                    }
+                }
+
+                ksort($months);
+                return array_values($months);
             });
 
             return response()->json([
@@ -521,9 +567,12 @@ class DashboardController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            \Log::error('Dashboard monthly stats error: ' . $e->getMessage());
+
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur lors de la récupération des statistiques mensuelles: ' . $e->getMessage(),
+                'data'    => [],
             ], 500);
         }
     }

@@ -347,6 +347,16 @@ function AppRouter() {
             />
 
             <Route
+              path="/medicines"
+              element={
+                <ModuleGuard module="pharmacy">
+                  <MedicinesPage />
+                </ModuleGuard>
+              }
+            />
+
+
+            <Route
               path="/materiel"
               element={<MaterielPage />}
             />

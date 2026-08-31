@@ -14,6 +14,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
@@ -37,6 +38,7 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarEleme
 
 const DashboardPageWorking = React.memo(function DashboardPageWorking() {
   const { personnel } = usePersonnel();
+  const { etablissement } = useEtablissement();
   const { devise } = useSettings();
   const [stats, setStats] = useState(null);
   const [recentConsultations, setRecentConsultations] = useState([]);
@@ -55,29 +57,54 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
     return ym;
   };
 
-  const chartData = Array.isArray(monthlyStats) && monthlyStats.length > 0
-    ? monthlyStats.slice(-6)
-    : [];
+  const chartData = useMemo(() => {
+    // Toujours générer les 6 derniers mois glissants
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      months.push(ym);
+    }
 
-  const revenueData = {
+    const dataMap = {};
+    if (Array.isArray(monthlyStats) && monthlyStats.length > 0) {
+      monthlyStats.forEach(item => {
+        if (item && item.month) {
+          dataMap[item.month] = {
+            consultations_count: Number(item.consultations_count) || 0,
+            revenue: Number(item.revenue) || 0,
+          };
+        }
+      });
+    }
+
+    return months.map(ym => ({
+      month: ym,
+      consultations_count: dataMap[ym]?.consultations_count || 0,
+      revenue: dataMap[ym]?.revenue || 0,
+    }));
+  }, [monthlyStats]);
+
+  const revenueData = useMemo(() => ({
     labels: chartData.map(d => formatMonth(d.month)),
     datasets: [{
       label: 'Revenus',
       data: chartData.map(d => d.revenue || 0),
       borderColor: '#0d9488',
-      backgroundColor: 'rgba(13, 148, 136, 0.08)',
+      backgroundColor: 'rgba(13, 148, 136, 0.1)',
       borderWidth: 2,
       pointBackgroundColor: '#0d9488',
       pointBorderColor: '#fff',
       pointBorderWidth: 2,
       pointRadius: 4,
       pointHoverRadius: 6,
-      tension: 0.4,
+      tension: 0.3,
       fill: true
     }]
-  };
+  }), [chartData]);
 
-  const consultationsData = {
+  const consultationsData = useMemo(() => ({
     labels: chartData.map(d => formatMonth(d.month)),
     datasets: [{
       label: 'Consultations',
@@ -88,7 +115,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
       borderRadius: 4,
       barPercentage: 0.6
     }]
-  };
+  }), [chartData]);
 
   const revenueOptions = useMemo(() => ({
     responsive: true,
@@ -211,7 +238,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Tableau de bord</h1>
-          <p className="text-gray-600">Bienvenue au Centre Médical Salama</p>
+          <p className="text-gray-600">Bienvenue {etablissement?.nom ? `à ${etablissement.nom}` : 'au Centre Médical Salama'}</p>
         </div>
         <div className="flex gap-3">
           <Button 
@@ -320,11 +347,11 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
                     <div className="flex items-center gap-4 text-sm text-gray-600">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-4 w-4" />
-                        {consultation.created_at ? new Date(consultation.created_at).toLocaleDateString('fr-FR') : consultation.date_consultation || '--'}
+                        {consultation.created_at ? new Date(consultation.created_at).toLocaleDateString('fr-FR') : consultation.date || '--'}
                       </span>
                       <span className="flex items-center gap-1">
                         <Clock className="h-4 w-4" />
-                        {consultation.created_at ? new Date(consultation.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : consultation.heure_consultation || '--:--'}
+                        {consultation.created_at ? new Date(consultation.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : consultation.heure || '--:--'}
                       </span>
                       <span className="flex items-center gap-1">
                         <DollarSign className="h-4 w-4" />
@@ -349,21 +376,14 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5" />
+              <TrendingUp className="h-5 w-5 text-teal-600" />
               Évolution des revenus
             </CardTitle>
             <CardDescription>Revenus mensuels des 6 derniers mois</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-64 relative">
-              {chartData.length > 0 ? (
-                <Line data={revenueData} options={revenueOptions} />
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center text-gray-500">
-                  <BarChart3 className="h-12 w-12 mb-3 opacity-50" />
-                  <p className="text-sm font-medium">Aucune donnée disponible pour le moment</p>
-                </div>
-              )}
+              <Line data={revenueData} options={revenueOptions} />
             </div>
           </CardContent>
         </Card>
@@ -371,21 +391,14 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="h-5 w-5" />
+              <BarChart3 className="h-5 w-5 text-blue-600" />
               Consultations mensuelles
             </CardTitle>
             <CardDescription>Nombre de consultations par mois</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-64 relative">
-              {chartData.length > 0 ? (
-                <Bar data={consultationsData} options={consultationsOptions} />
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center text-gray-500">
-                  <BarChart3 className="h-12 w-12 mb-3 opacity-50" />
-                  <p className="text-sm font-medium">Aucune donnée disponible pour le moment</p>
-                </div>
-              )}
+              <Bar data={consultationsData} options={consultationsOptions} />
             </div>
           </CardContent>
         </Card>

@@ -14,7 +14,7 @@ class PersonnelAuthController extends Controller
     {
         $existingCount = \App\Models\Personnel::where('etablissement_id', $request->etablissement_id)->count();
 
-        $allowedPostes = ['admin', 'gerant', 'medecin', 'docteur', 'infirmiere', 'pharmacien'];
+        $allowedPostes = ['admin', 'gerant', 'medecin', 'docteur', 'infirmiere', 'pharmacien', 'responsable'];
 
         $request->validate([
             'etablissement_id' => 'required|exists:etablissements,id',

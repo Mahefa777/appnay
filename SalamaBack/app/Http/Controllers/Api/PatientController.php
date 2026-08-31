@@ -17,7 +17,12 @@ class PatientController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Patient::withCount(['consultations'])->with('personnel');
+        $query = Patient::withCount(['consultations'])
+            ->with('personnel')
+            ->with(['latestTraitementPatient' => function($q) {
+                $q->select('id', 'patient_id', 'statut');
+            }])
+            ->select('patients.*');
 
         $etablissementId = $request->header('X-Etablissement-Id');
         if ($etablissementId) {
@@ -96,15 +101,63 @@ class PatientController extends Controller
 
             $data = $validator->validated();
 
-            try {
-                $personnel = $request->user();
-                if ($personnel) {
-                    $data['personnel_id']      = $personnel->id ?? null;
-                    $data['etablissement_id']  = $personnel->etablissement_id ?? $request->header('X-Etablissement-Id') ?? $request->header('X-Etablissement');
-                }
-            } catch (\Exception $e) {}
+            // Générer automatiquement le numéro de dossier si non fourni
+            if (empty($data['numero_dossier'])) {
+                $data['numero_dossier'] = 'PAT-' . date('Y') . '-' . str_pad(Patient::count() + 1, 5, '0', STR_PAD_LEFT);
+            }
 
-            $patient = Patient::create($data);
+            // Récupérer l'etablissement_id depuis différentes sources
+            $etablissementId = null;
+
+            // Essayer depuis l'utilisateur authentifié
+            try {
+                $personnel = auth()->user() ?? $request->user();
+                if ($personnel && isset($personnel->etablissement_id)) {
+                    $etablissementId = $personnel->etablissement_id;
+                    // Ne pas écraser personnel_id s'il est déjà fourni dans la requête
+                    if (!isset($data['personnel_id']) || empty($data['personnel_id'])) {
+                        $data['personnel_id'] = $personnel->id;
+                    }
+                }
+            } catch (\Exception $e) {
+                \Log::error('Auth error: ' . $e->getMessage());
+            }
+
+            // Sinon, essayer depuis le token d'établissement
+            if (!$etablissementId) {
+                $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
+                if ($token) {
+                    $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
+                        ->where('is_active', true)
+                        ->first();
+                    if ($etablissement) {
+                        $etablissementId = $etablissement->id;
+                    }
+                }
+            }
+
+            // Fallback depuis les headers
+            if (!$etablissementId) {
+                $etablissementId = $request->header('X-Etablissement-Id') ?? $request->header('X-Etablissement');
+            }
+
+            // Assigner l'etablissement_id si trouvé
+            if ($etablissementId) {
+                $data['etablissement_id'] = $etablissementId;
+            }
+
+            \Log::info('Creating patient with data: ' . json_encode($data));
+
+            // Insert directly using DB to bypass model events and scopes
+            try {
+                $patientId = DB::table('patients')->insertGetId($data);
+                \Log::info('Patient ID created: ' . $patientId);
+                $patient = Patient::with('personnel')->find($patientId);
+                \Log::info('Patient created successfully: ' . $patient->id);
+            } catch (\Exception $e) {
+                \Log::error('DB Insert error: ' . $e->getMessage());
+                throw $e;
+            }
 
             DB::commit();
 
@@ -147,6 +200,10 @@ class PatientController extends Controller
                 $query->orderBy('date_analyse', 'desc');
             },
             'analyses.createdBy',
+            'traitementPatients' => function ($query) {
+                $query->orderBy('created_at', 'desc');
+            },
+            'traitementPatients.personnel',
         ]);
 
         return response()->json([
@@ -229,8 +286,10 @@ class PatientController extends Controller
     public function destroy($id): JsonResponse
     {
         try {
+            \Log::info('Deleting patient ID: ' . $id);
             $patient = Patient::find($id);
             if (!$patient) {
+                \Log::error('Patient not found: ' . $id);
                 return response()->json([
                     'success' => false,
                     'message' => 'Patient introuvable'
@@ -238,11 +297,17 @@ class PatientController extends Controller
             }
 
             $etablissementId = $patient->etablissement_id;
-            $patient->delete();
+            \Log::info('Deleting patient, etablissement_id: ' . $etablissementId);
+            $patient->forceDelete();
+            \Log::info('Patient deleted successfully');
 
-            $subscription = \App\Models\Etablissement::find($etablissementId)?->activeSubscription;
-            if ($subscription) {
-                $subscription->decrementUsage('patients');
+            try {
+                $subscription = \App\Models\Etablissement::find($etablissementId)?->activeSubscription;
+                if ($subscription) {
+                    $subscription->decrementUsage('patients');
+                }
+            } catch (\Exception $e) {
+                \Log::error('Subscription decrement error: ' . $e->getMessage());
             }
 
             return response()->json([
@@ -488,6 +553,7 @@ class PatientController extends Controller
         $query->orderBy('created_at', 'desc')->chunk(200, function ($patients) use (&$exportData) {
             foreach ($patients as $patient) {
                 $exportData[] = [
+                    'N° Dossier' => $patient->numero_dossier ?? '',
                     'ID' => $patient->id,
                     'Nom' => $patient->nom ?? '',
                     'Prénom' => $patient->prenom ?? '',

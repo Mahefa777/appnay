@@ -33,9 +33,9 @@ import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import NotificationDropdown from './NotificationDropdown.jsx';
 import GlobalSearchInput from './GlobalSearchInput.jsx';
-// import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions.jsx';
 import { useAbonnement } from '../contexts/AbonnementContext.jsx';
+import SubscriptionAlert from './SubscriptionAlert.jsx';
 import { toast } from 'sonner';
 
 const navigation = [
@@ -44,12 +44,14 @@ const navigation = [
     href: '/dashboard',
     icon: LayoutDashboard,
     permission: null,
+    // pas de module → toujours visible
   },
   {
     name: 'Patients',
     href: '/patients',
     icon: Users,
     permission: 'patients.view',
+    module: 'patients',
   },
   {
     name: 'File d\'attente',
@@ -63,12 +65,14 @@ const navigation = [
     href: '/consultations',
     icon: Stethoscope,
     permission: 'consultations.view',
+    module: 'consultations',
   },
   {
     name: 'Registre PF',
     href: '/registre-pf',
     icon: FileText,
     permission: null,
+    module: 'registre_pf',
   },
   {
     name: 'Analyses',
@@ -124,12 +128,14 @@ const navigation = [
     href: '/registre-cpn-echo-pf',
     icon: HeartPulse,
     permission: 'echo_cpn.view',
+    module: 'registre_cpn',
   },
   {
     name: 'Statistiques',
     href: '/statistics',
     icon: BarChart3,
     permission: null,
+    module: 'statistics',
   },
   {
     name: 'Dashboard Finances',
@@ -162,8 +168,10 @@ const navigation = [
     href: '/mon-abonnement',
     icon: CreditCard,
     permission: null,
+    // pas de module → toujours visible
   },
 ];
+
 
 export default function LayoutNew() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -343,9 +351,11 @@ export default function LayoutNew() {
         </div>
 
         {/* Page content */}
+        <SubscriptionAlert />
         <main className="p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
+
       </div>
     </div>
 

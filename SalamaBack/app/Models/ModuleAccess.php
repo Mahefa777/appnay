@@ -69,4 +69,19 @@ class ModuleAccess extends Model
     {
         return array_filter(self::getModuleDefinitions(), fn($m) => !$m['core']);
     }
+
+    /**
+     * Modules toujours disponibles dans TOUS les plans (y compris abonnement expiré en période de grâce).
+     * Ces modules ne peuvent jamais être bloqués par un plan.
+     */
+    public static function getAlwaysAvailableModules(): array
+    {
+        return [
+            // Modules core (toujours actifs)
+            'patients', 'consultations', 'appointments', 'staff',
+            'statistics', 'billing', 'settings', 'pharmacy',
+            // Modules disponibles dans tous les plans selon la config
+            'registre_pf', 'registre_cpn',
+        ];
+    }
 }

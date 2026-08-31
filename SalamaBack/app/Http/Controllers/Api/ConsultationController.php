@@ -15,10 +15,14 @@ class ConsultationController extends Controller
         try {
             $query = Consultation::with(['patient', 'doctor', 'personnel']);
 
-            // ── Filtre par établissement du personnel connecté (isolation des données) ──
+            // ── Filtre par établissement (isolation des données) ──
+            $etabId = $request->header('X-Etablissement-Id') ?? $request->get('etablissement_id');
             $personnel = auth()->user() ?? $request->user();
-            if ($personnel && !empty($personnel->etablissement_id)) {
-                $query->where('etablissement_id', $personnel->etablissement_id);
+            if (!$etabId && $personnel && !empty($personnel->etablissement_id)) {
+                $etabId = $personnel->etablissement_id;
+            }
+            if ($etabId) {
+                $query->where('etablissement_id', $etabId);
             }
 
             // Filtrage par patient

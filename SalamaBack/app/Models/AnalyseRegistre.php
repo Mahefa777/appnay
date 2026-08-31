@@ -19,14 +19,22 @@ class AnalyseRegistre extends Model
         'nom',
         'prenom',
         'age',
+        'sexe',
         'adresse',
         'telephone',
         'statut_paiement',
+        'montant',
+        'medecin_prescripteur',
+        'renseignement_clinique',
+        'type_analyse',
+        'technicien',
+        'conclusion',
     ];
 
     protected $casts = [
         'date_analyse' => 'date',
         'age' => 'integer',
+        'montant' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -42,11 +50,19 @@ class AnalyseRegistre extends Model
             'nom' => 'required|string|max:150',
             'prenom' => 'required|string|max:150',
             'age' => 'nullable|integer|min:0|max:150',
+            'sexe' => 'nullable|string|max:10',
             'adresse' => 'nullable|string|max:255',
             'telephone' => 'nullable|string|max:20',
             'statut_paiement' => 'nullable|in:recu,paye,non_paye',
+            'montant' => 'nullable|numeric|min:0',
+            'medecin_prescripteur' => 'nullable|string|max:150',
+            'renseignement_clinique' => 'nullable|string',
+            'type_analyse' => 'nullable|string|max:150',
+            'technicien' => 'nullable|string|max:150',
+            'conclusion' => 'nullable|string',
             'examens' => 'required|array|min:1',
             'examens.*.nom_examen' => 'required|string|max:200',
+            'examens.*.resultat' => 'nullable|string',
         ];
     }
 
@@ -60,11 +76,19 @@ class AnalyseRegistre extends Model
             'nom' => 'required|string|max:150',
             'prenom' => 'required|string|max:150',
             'age' => 'nullable|integer|min:0|max:150',
+            'sexe' => 'nullable|string|max:10',
             'adresse' => 'nullable|string|max:255',
             'telephone' => 'nullable|string|max:20',
             'statut_paiement' => 'required|in:recu,paye,non_paye',
+            'montant' => 'nullable|numeric|min:0',
+            'medecin_prescripteur' => 'nullable|string|max:150',
+            'renseignement_clinique' => 'nullable|string',
+            'type_analyse' => 'nullable|string|max:150',
+            'technicien' => 'nullable|string|max:150',
+            'conclusion' => 'nullable|string',
             'examens' => 'required|array|min:1',
             'examens.*.nom_examen' => 'required|string|max:200',
+            'examens.*.resultat' => 'nullable|string',
         ];
     }
 

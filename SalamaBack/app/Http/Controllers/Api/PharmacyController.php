@@ -57,10 +57,33 @@ class PharmacyController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            // Nettoyer pharmacien_id si vide
+            if ($request->has('pharmacien_id') && ($request->get('pharmacien_id') === '' || $request->get('pharmacien_id') === '0')) {
+                $request->merge(['pharmacien_id' => null]);
+            }
+
+            // Gérer heures_ouverture avant validation
+            $heures = $request->get('heures_ouverture');
+            if (is_array($heures) || is_object($heures)) {
+                $request->merge(['heures_ouverture' => json_encode($heures)]);
+            }
+
             $validated = $request->validate(Pharmacy::validationRules());
 
-            // Encoder heures_ouverture en JSON si c'est un tableau
-            if (isset($validated['heures_ouverture']) && is_array($validated['heures_ouverture'])) {
+            // Attribuer l'etablissement_id si manquant
+            if (empty($validated['etablissement_id'])) {
+                $etabId = $request->header('X-Etablissement-Id') ?? $request->get('etablissement_id');
+                $user = auth()->user() ?? $request->user();
+                if (!$etabId && $user && !empty($user->etablissement_id)) {
+                    $etabId = $user->etablissement_id;
+                }
+                if ($etabId) {
+                    $validated['etablissement_id'] = $etabId;
+                }
+            }
+
+            // Encoder heures_ouverture en JSON si c'est resté un tableau
+            if (isset($validated['heures_ouverture']) && (is_array($validated['heures_ouverture']) || is_object($validated['heures_ouverture']))) {
                 $validated['heures_ouverture'] = json_encode($validated['heures_ouverture']);
             }
 
@@ -127,9 +150,18 @@ class PharmacyController extends Controller
         try {
             $pharmacy = Pharmacy::findOrFail($id);
 
+            if ($request->has('pharmacien_id') && ($request->get('pharmacien_id') === '' || $request->get('pharmacien_id') === '0')) {
+                $request->merge(['pharmacien_id' => null]);
+            }
+
+            $heures = $request->get('heures_ouverture');
+            if (is_array($heures) || is_object($heures)) {
+                $request->merge(['heures_ouverture' => json_encode($heures)]);
+            }
+
             $validated = $request->validate(Pharmacy::validationRulesUpdate());
 
-            if (isset($validated['heures_ouverture']) && is_array($validated['heures_ouverture'])) {
+            if (isset($validated['heures_ouverture']) && (is_array($validated['heures_ouverture']) || is_object($validated['heures_ouverture']))) {
                 $validated['heures_ouverture'] = json_encode($validated['heures_ouverture']);
             }
 

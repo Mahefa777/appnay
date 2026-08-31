@@ -48,6 +48,7 @@ trait BelongsToEtablissement
             }
 
             // Appliquer le filtre si on a un etablissementId
+            // Si aucun etablissementId n'est disponible, ne pas filtrer (pour les données existantes sans etablissement_id)
             if ($etablissementId) {
                 $builder->where($table . '.etablissement_id', $etablissementId);
             }

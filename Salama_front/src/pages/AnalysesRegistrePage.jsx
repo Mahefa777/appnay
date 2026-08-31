@@ -14,7 +14,9 @@ import {
   CheckCircle,
   Clock,
   XCircle,
-  RefreshCw
+  RefreshCw,
+  FileText,
+  Download
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -26,10 +28,15 @@ import { ExportButton } from '../components/ExportButton.jsx';
 import AnalyseRegistreModal from '../components/AnalyseRegistreModal.jsx';
 import apiService from '../services/apiService.js';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
+import { exportAnalyseToWord } from '../lib/exportAnalyseWord.js';
+import { toast } from 'sonner';
 
 export default function AnalysesRegistrePage() {
   const { transferData, clearTransfer } = usePatientTransfer();
+  const { settings, devise } = useSettings();
   const transferHandled = useRef(false);
+
   // États
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -141,6 +148,17 @@ export default function AnalysesRegistrePage() {
     setIsModalOpen(true);
   };
 
+  // Exporter une analyse en document Word
+  const handleExportWord = (analyse) => {
+    try {
+      exportAnalyseToWord(analyse, settings);
+      toast.success(`Résultats d'analyse de ${analyse.nom} ${analyse.prenom} exportés en Word`);
+    } catch (err) {
+      console.error('Erreur export Word:', err);
+      toast.error("Erreur lors de l'exportation du document Word");
+    }
+  };
+
   // Supprimer une analyse
   const handleDeleteClick = (analyse) => {
     setDeleteConfirm({ isOpen: true, analyse });
@@ -157,6 +175,7 @@ export default function AnalysesRegistrePage() {
         loadData();
         loadStats();
         setDeleteConfirm({ isOpen: false, analyse: null });
+        toast.success('Analyse supprimée avec succès');
       } else {
         setDeleteConfirm({ isOpen: false, analyse: null });
         setAlert({ isOpen: true, message: 'Erreur lors de la suppression', variant: 'error' });
@@ -192,8 +211,8 @@ export default function AnalysesRegistrePage() {
   // Formater la date
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('fr-FR');
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('fr-FR');
   };
 
   const resetFilters = () => {
@@ -209,16 +228,31 @@ export default function AnalysesRegistrePage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Registre des Analyses</h1>
           <p className="text-gray-600 mt-1">
-            Gestion du registre des analyses médicales
+            Gestion du registre des analyses médicales et prescription des résultats
           </p>
         </div>
         <div className="flex gap-2">
-          <ExportButton data={data.map(a => ({ Date: a.date_analyse || '', Nom: a.nom, Prénom: a.prenom, Âge: a.age || '', Adresse: a.adresse || '', Téléphone: a.telephone || '', Statut: a.statut_paiement || '' }))} fileName="analyses-registre" title="Registre des Analyses" variant="outline" size="sm" />
+          <ExportButton 
+            data={data.map(a => ({ 
+              Date: a.date_analyse || '', 
+              Nom: a.nom, 
+              Prénom: a.prenom, 
+              Âge: a.age || '', 
+              Adresse: a.adresse || '', 
+              Téléphone: a.telephone || '', 
+              'Montant': `${a.montant || 0} ${devise}`,
+              Statut: a.statut_paiement || '' 
+            }))} 
+            fileName="registre-analyses-global" 
+            title="Registre Global des Analyses" 
+            variant="outline" 
+            size="sm" 
+          />
           <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             Actualiser
           </Button>
-          <Button onClick={handleAddAnalyse} className="flex items-center gap-2">
+          <Button onClick={handleAddAnalyse} className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white">
             <Plus className="h-4 w-4" />
             Nouvelle analyse
           </Button>
@@ -233,7 +267,10 @@ export default function AnalysesRegistrePage() {
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+              <div>
+                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                <p className="text-xs text-gray-500 mt-1">Total: {Number(stats.montant_total || 0).toLocaleString('fr-FR')} {devise}</p>
+              </div>
               <User className="h-8 w-8 text-blue-600" />
             </div>
           </CardContent>
@@ -245,7 +282,10 @@ export default function AnalysesRegistrePage() {
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.paye}</p>
+              <div>
+                <p className="text-2xl font-bold text-gray-900">{stats.paye}</p>
+                <p className="text-xs text-green-600 font-medium mt-1">+{Number(stats.montant_paye || 0).toLocaleString('fr-FR')} {devise}</p>
+              </div>
               <CheckCircle className="h-8 w-8 text-green-600" />
             </div>
           </CardContent>
@@ -321,7 +361,7 @@ export default function AnalysesRegistrePage() {
         <CardContent className="p-6">
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
               <p className="text-gray-600 mt-2">Chargement...</p>
             </div>
           ) : error ? (
@@ -343,19 +383,21 @@ export default function AnalysesRegistrePage() {
                     <TableHead>Âge</TableHead>
                     <TableHead>Adresse</TableHead>
                     <TableHead>Téléphone</TableHead>
-                    <TableHead>Examens</TableHead>
+                    <TableHead>Examens Prescrits</TableHead>
+                    <TableHead>Prix ({devise})</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>{formatDate(item.date_analyse)}</TableCell>
-                      <TableCell className="font-medium">
+                    <TableRow key={item.id} className="hover:bg-gray-50/80 transition-colors">
+                      <TableCell className="text-xs text-gray-700 whitespace-nowrap">{formatDate(item.date_analyse)}</TableCell>
+                      <TableCell className="font-semibold text-gray-900">
                         {item.nom} {item.prenom}
+                        {item.sexe && <span className="ml-1.5 text-xs text-gray-500 font-normal">({item.sexe})</span>}
                       </TableCell>
-                      <TableCell>{item.age || '-'}</TableCell>
+                      <TableCell className="text-sm">{item.age ? `${item.age} ans` : '-'}</TableCell>
                       <TableCell className="text-gray-500 text-sm">
                         {item.adresse || '-'}
                       </TableCell>
@@ -363,39 +405,64 @@ export default function AnalysesRegistrePage() {
                         {item.telephone || '-'}
                       </TableCell>
                       <TableCell>
-                        <span className="text-sm text-gray-600">
-                          {item.examens?.map(e => e.nom_examen).join(', ') || '-'}
-                        </span>
+                        <div className="flex flex-wrap gap-1 max-w-xs">
+                          {item.examens && item.examens.length > 0 ? (
+                            item.examens.map((e, idx) => (
+                              <span 
+                                key={idx} 
+                                className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-50 text-teal-800 border border-teal-200"
+                                title={e.resultat ? "Résultat prescrit enregistré" : "Sans résultat"}
+                              >
+                                {e.nom_examen}
+                                {e.resultat && <span className="ml-1 text-[10px] text-teal-600">✓</span>}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-xs text-gray-400">-</span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm font-semibold text-gray-900 whitespace-nowrap">
+                        {item.montant != null && Number(item.montant) > 0 ? (
+                          `${Number(item.montant).toLocaleString('fr-FR')} ${devise}`
+                        ) : (
+                          <span className="text-xs text-gray-400 font-normal">0 {devise}</span>
+                        )}
                       </TableCell>
                       <TableCell>{getStatutBadge(item.statut_paiement)}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Bouton Exporter Word */}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleExportWord(item)}
+                            className="flex items-center gap-1.5 text-blue-700 hover:text-blue-900 bg-blue-50/50 hover:bg-blue-100/70 border-blue-300 shadow-sm"
+                            title="Exporter le résultat en document Word (.doc)"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-blue-600" />
+                            <span className="font-medium text-xs">Exporter Word</span>
+                          </Button>
+
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleEditAnalyse(item)}
-                            className="flex items-center gap-1"
+                            className="flex items-center gap-1 text-gray-700 hover:text-teal-700"
+                            title="Modifier l'analyse et ses résultats"
                           >
                             <Edit className="h-3 w-3" />
-                            Modifier
+                            <span className="text-xs">Modifier</span>
                           </Button>
-                          <ExportButton
-                            data={[{ Date: item.date_analyse || '', Nom: item.nom, Prénom: item.prenom, Âge: item.age || '', Adresse: item.adresse || '', Téléphone: item.telephone || '', Statut: item.statut_paiement || '' }]}
-                            fileName={`analyse-${item.id}`}
-                            title={`Analyse ${item.id}`}
-                            label="Exporter"
-                            variant="outline"
-                            size="sm"
-                            showDropdown={false}
-                          />
+
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleDeleteClick(item)}
-                            className="flex items-center gap-1 text-red-600 hover:text-red-700"
+                            className="flex items-center gap-1 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            title="Supprimer"
                           >
                             <Trash2 className="h-3 w-3" />
-                            Supprimer
                           </Button>
                         </div>
                       </TableCell>

@@ -34,10 +34,7 @@ class MedicineController extends Controller
 
             // Filtre stock bas
             if ($request->filled('stock_bas') && $request->stock_bas === 'true') {
-                $query->whereRaw('(
-                    (quantite IS NOT NULL AND quantite <= seuil_alerte)
-                    OR (stock_quantity IS NOT NULL AND stock_quantity <= min_stock_level)
-                )');
+                $query->whereRaw('COALESCE(quantite, stock_quantity, 0) <= COALESCE(seuil_alerte, min_stock_level, 0)');
             }
 
             // Filtre expiré
@@ -51,7 +48,7 @@ class MedicineController extends Controller
             }
 
             // Tri personnalisé
-            $allowedSortFields = ['nom', 'prix', 'quantite', 'stock_quantity', 'seuil_alerte', 'date_expiration', 'created_at', 'updated_at'];
+            $allowedSortFields = ['nom', 'prix', 'quantite', 'seuil_alerte', 'date_expiration', 'created_at', 'updated_at'];
             $sortBy = in_array($request->get('sort_by'), $allowedSortFields) ? $request->get('sort_by') : null;
             $sortOrder = $request->get('sort_order', 'asc') === 'desc' ? 'desc' : 'asc';
 
@@ -140,10 +137,7 @@ class MedicineController extends Controller
             'success' => true,
             'data' => [
                 'total'          => (clone $base)->count(),
-                'stock_bas'      => (clone $base)->whereRaw('(
-                    (quantite IS NOT NULL AND quantite <= seuil_alerte)
-                    OR (stock_quantity IS NOT NULL AND stock_quantity <= min_stock_level)
-                )')->count(),
+                'stock_bas'      => (clone $base)->whereRaw('COALESCE(quantite, stock_quantity, 0) <= COALESCE(seuil_alerte, min_stock_level, 0)')->count(),
                 'expires'        => (clone $base)->whereRaw('COALESCE(date_expiration, expiry_date) < ?', [now()])->count(),
                 'expire_bientot' => (clone $base)->whereRaw('COALESCE(date_expiration, expiry_date) BETWEEN ? AND ?', [now(), now()->addDays(30)])->count(),
             ]
@@ -173,10 +167,9 @@ class MedicineController extends Controller
     public function stockAlerts(): JsonResponse
     {
         try {
-            $low = Medicine::whereRaw('(
-                    (quantite IS NOT NULL AND quantite <= seuil_alerte)
-                    OR (stock_quantity IS NOT NULL AND stock_quantity <= min_stock_level)
-                )')->get();
+            $low = Medicine::whereRaw('COALESCE(quantite, stock_quantity, 0) > 0')
+                ->whereRaw('COALESCE(quantite, stock_quantity, 0) <= COALESCE(seuil_alerte, min_stock_level, 0)')
+                ->get();
 
             $out = Medicine::whereRaw('COALESCE(quantite, stock_quantity, 0) = 0')->get();
 
@@ -207,13 +200,13 @@ class MedicineController extends Controller
 
         $request->validate([
             'operation' => 'required|in:set,add,subtract',
-            'stock_quantity' => 'required|integer',
-            'motif' => 'nullable|string|max:500',
+            'quantite'  => 'required|integer',
+            'motif'     => 'nullable|string|max:500',
         ]);
 
-        $op = $request->operation;
-        $qty = (int) $request->stock_quantity;
-        $current = $medicine->quantite ?? $medicine->stock_quantity ?? 0;
+        $op      = $request->operation;
+        $qty     = (int) ($request->quantite ?? $request->stock_quantity);
+        $current = $medicine->quantite ?? 0;
 
         if ($op === 'set') {
             $new = $qty;
@@ -227,7 +220,6 @@ class MedicineController extends Controller
         $type = $diff > 0 ? 'entree' : ($diff < 0 ? 'sortie' : 'ajustement');
 
         $medicine->quantite = $new;
-        $medicine->stock_quantity = $new;
         $medicine->save();
 
         StockMovement::create([
@@ -342,7 +334,7 @@ class MedicineController extends Controller
             }
 
             if ($medicine) {
-                $available = $medicine->quantite ?? $medicine->stock_quantity ?? 0;
+                $available = $medicine->quantite ?? 0;
                 $ok = $available >= $required;
                 $result['checks']['stock_ok'] = $ok;
                 $result['checks']['available_quantity'] = $available;

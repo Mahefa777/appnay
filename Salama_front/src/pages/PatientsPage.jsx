@@ -114,7 +114,7 @@ const PatientsPage = React.memo(function PatientsPage() {
   // Charger les patients depuis l'API avec pagination serveur
   useEffect(() => {
     loadPatients(currentPage);
-  }, [currentPage, debouncedSearch, filterStatus, filterBloodType, filterAgeRange]);
+  }, [currentPage, debouncedSearch, filterStatus, filterBloodType, filterAgeRange, filterInsurance]);
 
   // Charger la liste du personnel (médecins traitants) en parallèle
   useEffect(() => {
@@ -138,10 +138,11 @@ const PatientsPage = React.memo(function PatientsPage() {
     return {
       ...p,
       name: p.nom_complet || `${p.prenom || ''} ${p.nom || ''}`.trim(),
+      medicalRecordNumber: p.numero_dossier || '',
       dateOfBirth: p.date_of_birth || '',
       bloodType: p.blood_type || '',
       gender: p.sexe || p.gender || '',
-      primaryDoctor: p.personnel_id || '',
+      primaryDoctor: p.personnel?.nom_complet || (p.personnel?.prenom ? `${p.personnel?.prenom} ${p.personnel?.nom}` : '') || '',
       address: p.address || '',
       phone: p.phone || '',
       profession: p.profession || '',
@@ -157,6 +158,7 @@ const PatientsPage = React.memo(function PatientsPage() {
       allergies: p.allergies || '',
       actif: actifValue,
       status: p.status ?? (actifValue === false ? 'inactive' : 'active'),
+      statut: p.latest_traitement_patient?.[0]?.statut || null,
       insurance: p.insurance || '',
       insuranceNumber: p.insurance_number || p.insuranceNumber || '',
     };
@@ -247,14 +249,32 @@ const PatientsPage = React.memo(function PatientsPage() {
         const now = new Date();
         return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
       }).length,
-      withAllergies: patients.filter(p => p.allergies && (typeof p.allergies === 'string' ? p.allergies.trim() : p.allergies.length > 0)).length,
-      pediatricPatients: patients.filter(p => { const age = getAge(p.dateOfBirth); return age !== 'N/A' && age < 18; }).length,
       seniorPatients: patients.filter(p => { const age = getAge(p.dateOfBirth); return age !== 'N/A' && age >= 65; }).length,
     };
   }, [patients, totalItems]);
 
   // Les données sont déjà filtrées et paginées par le serveur
-  const currentPatients = patients;
+  const currentPatients = useMemo(() => {
+    const sorted = [...patients];
+    sorted.sort((a, b) => {
+      let comparison = 0;
+      
+      if (sortBy === 'name') {
+        comparison = (a.name || '').localeCompare(b.name || '', 'fr', { sensitivity: 'base' });
+      } else if (sortBy === 'dateOfBirth') {
+        const ageA = getAge(a.dateOfBirth);
+        const ageB = getAge(b.dateOfBirth);
+        comparison = typeof ageA === 'number' && typeof ageB === 'number' ? ageA - ageB : 0;
+      } else if (sortBy === 'createdAt') {
+        comparison = new Date(b.created_at || 0) - new Date(a.created_at || 0);
+      } else if (sortBy === 'medicalRecordNumber') {
+        comparison = (a.medicalRecordNumber || '').localeCompare(b.medicalRecordNumber || '', 'fr', { sensitivity: 'base' });
+      }
+      
+      return sortOrder === 'asc' ? comparison : -comparison;
+    });
+    return sorted;
+  }, [patients, sortBy, sortOrder]);
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -282,17 +302,34 @@ const PatientsPage = React.memo(function PatientsPage() {
 
     // Mapper les champs camelCase du formulaire vers snake_case pour l'API
     const nameParts = (formData.name || '').trim().split(/\s+/);
+    const calculatedAge = formData.dateOfBirth ? new Date().getFullYear() - new Date(formData.dateOfBirth).getFullYear() : 0;
+    
+    // Valider la date de naissance
+    let validDateOfBirth = null;
+    if (formData.dateOfBirth) {
+      const date = new Date(formData.dateOfBirth);
+      const year = date.getFullYear();
+      if (year >= 1900 && year <= new Date().getFullYear()) {
+        validDateOfBirth = formData.dateOfBirth;
+      } else {
+        toast.error('Date de naissance invalide. Veuillez entrer une date entre 1900 et ' + new Date().getFullYear());
+        setSubmitting(false);
+        return;
+      }
+    }
+    
     const apiData = {
+      numero_dossier: editingPatient?.medicalRecordNumber || '', // Laisser vide pour auto-génération lors de la création
       nom: nameParts.length > 1 ? nameParts.slice(1).join(' ') : nameParts[0] || '',
       prenom: nameParts[0] || '',
       sexe: formData.gender === 'Homme' ? 'M' : formData.gender === 'Femme' ? 'F' : (formData.gender || 'M'),
       gender: formData.gender === 'Homme' ? 'M' : formData.gender === 'Femme' ? 'F' : (formData.gender || 'M'),
-      age: formData.dateOfBirth ? new Date().getFullYear() - new Date(formData.dateOfBirth).getFullYear() : (editingPatient?.age ?? 0),
+      age: calculatedAge >= 0 ? calculatedAge : 0,
       phone: formData.phone || '',
       email: formData.email || '',
       address: formData.address || '',
       profession: formData.profession || null,
-      date_of_birth: formData.dateOfBirth || null,
+      date_of_birth: validDateOfBirth,
       blood_type: formData.bloodType || null,
       allergies: formData.allergies || null,
       medical_history: formData.medicalHistory || null,
@@ -332,6 +369,7 @@ apiData);
     } catch (err) {
       console.error('Erreur lors de la sauvegarde du patient:', err);
       if (err.response?.status === 422) {
+        console.error('Validation errors:', err.response.data.errors);
         setFieldErrors(err.response.data.errors || {});
         toast.error('Erreur de validation');
       } else {
@@ -398,7 +436,7 @@ apiData);
   const addPersonnel = useCallback((person) => {
     if (formData.primaryDoctorNames?.includes(person.name)) return;
     const newNames = [...(formData.primaryDoctorNames || []), person.name];
-    setFormData(prev => ({ ...prev, primaryDoctorNames: newNames, primaryDoctor: newNames.join(', ') }));
+    setFormData(prev => ({ ...prev, primaryDoctorNames: newNames, primaryDoctor: person.id || '' }));
     setPersonnelSearchQuery('');
     setPersonnelSuggestions([]);
     setShowPersonnelSuggestions(false);
@@ -412,7 +450,7 @@ apiData);
       ...patient,
       dateOfBirth: patient.dateOfBirth || '',
       gender: patient.gender || 'M',
-      primaryDoctor: existing,
+      primaryDoctor: patient.personnel_id || '',
       primaryDoctorNames: names
     });
     setEditingPatient(patient);
@@ -539,7 +577,13 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
     navigate('/traitements');
   };
 
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status, urgence, statut) => {
+    if (urgence) {
+      return <Badge className="bg-red-100 text-red-800">Urgence</Badge>;
+    }
+    if (statut === 'hospitalisé' || statut === 'hospitalise') {
+      return <Badge className="bg-blue-100 text-blue-800">Hospitalisé</Badge>;
+    }
     const isActive = typeof status === 'boolean' ? status : status === 'active';
     return isActive 
       ? <Badge className="bg-green-100 text-green-800">Actif</Badge>
@@ -586,12 +630,13 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
           </Button>
           <div>
             <ExportButton 
+              fileName={`patients_${new Date().toISOString().split('T')[0]}`}
               data={patients.map(p => ({
                 'N° Dossier': p.medicalRecordNumber || 'N/A',
                 Nom: p.name,
-                Email: p.email,
-                Téléphone: p.phone,
-                'Date de naissance': p.dateOfBirth || 'N/A',
+                Email: p.email || '',
+                Téléphone: p.phone || '',
+                'Date de naissance': p.dateOfBirth ? formatDate(p.dateOfBirth) : 'N/A',
                 Âge: getAge(p.dateOfBirth),
                 Genre: p.gender || 'N/A',
                 'Groupe sanguin': p.bloodType || 'Pas encore obtenu',
@@ -961,7 +1006,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
       </div>
 
       {/* Cartes de statistiques */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-2">
@@ -993,30 +1038,6 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
               <div>
                 <div className="text-2xl font-bold">{stats.newThisMonth}</div>
                 <div className="text-sm text-gray-500">Nouveaux ce mois</div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-red-600" />
-              <div>
-                <div className="text-2xl font-bold">{stats.withAllergies}</div>
-                <div className="text-sm text-gray-500">Avec allergies</div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2">
-              <Heart className="h-5 w-5 text-pink-600" />
-              <div>
-                <div className="text-2xl font-bold">{stats.pediatricPatients}</div>
-                <div className="text-sm text-gray-500">Pédiatrie</div>
               </div>
             </div>
           </CardContent>
@@ -1268,7 +1289,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                       </div>
                     </TableCell>
                     <TableCell>
-                      {getStatusBadge(patient.status ?? patient.actif)}
+                      {getStatusBadge(patient.status ?? patient.actif, patient.urgence, patient.statut)}
                     </TableCell>
                     <TableCell>
                       <span className="text-sm text-gray-600">
@@ -1359,7 +1380,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                     )}
                   
                   <div className="flex justify-between items-center pt-2">
-                    {getStatusBadge(patient.status ?? patient.actif)}
+                    {getStatusBadge(patient.status ?? patient.actif, patient.urgence, patient.statut)}
                     <div className="flex items-center gap-1">
                       <Button variant="ghost" size="sm" onClick={() => handleEdit(patient)} title="Modifier">
                         <Edit className="h-4 w-4" />
@@ -1666,6 +1687,8 @@ function PatientHistory({ patientId }) {
       .then(res => {
         const payload = res?.data;
         const data = payload?.data || payload;
+        console.log('Patient history data:', data);
+        console.log('TraitementPatients:', data.traitementPatients);
         setPatient(data);
       })
       .catch(() => toast.error('Erreur lors du chargement de l\'historique'))
@@ -1742,6 +1765,34 @@ function PatientHistory({ patientId }) {
           </div>
         </div>
       )}
+      {patient.traitementPatients?.length > 0 && (
+        <div>
+          <h5 className="font-medium text-sm text-orange-700 mb-1">Hospitalisations / Traitements ({patient.traitementPatients.length})</h5>
+          <div className="space-y-1">
+            {patient.traitementPatients.map(tp => (
+              <div key={tp.id} className="text-xs bg-white rounded p-2 border flex flex-col gap-1">
+                <div className="flex justify-between items-center">
+                  <span className="font-medium">{formatDate(tp.created_at)}</span>
+                  {tp.statut && (
+                    <span className={`px-1.5 py-0.5 rounded text-xs ${
+                      tp.statut === 'hospitalisé' || tp.statut === 'hospitalise' 
+                        ? 'bg-blue-100 text-blue-800' 
+                        : 'bg-gray-100 text-gray-600'
+                    }`}>
+                      {tp.statut}
+                    </span>
+                  )}
+                </div>
+                {tp.personnel && (
+                  <div className="text-gray-500 text-xs">
+                    Par: {tp.personnel.nom_complet || `${tp.personnel.prenom} ${tp.personnel.nom}`}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {patient.echo_cpn?.length > 0 && (
         <div>
           <h5 className="font-medium text-sm text-pink-700 mb-1">Échographies / CPN ({patient.echo_cpn.length})</h5>
@@ -1755,7 +1806,7 @@ function PatientHistory({ patientId }) {
           </div>
         </div>
       )}
-      {(!patient.consultations?.length && !patient.analyses?.length && !patient.traitements?.length && !patient.echo_cpn?.length) && (
+      {(!patient.consultations?.length && !patient.analyses?.length && !patient.traitements?.length && !patient.traitementPatients?.length && !patient.echo_cpn?.length) && (
         <p className="text-sm text-gray-400">Aucun historique médical trouvé</p>
       )}
     </div>

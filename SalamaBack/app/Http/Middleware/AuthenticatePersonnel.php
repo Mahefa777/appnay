@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 use Closure;
 use App\Models\Personnel;
 use App\Models\User;
+use App\Models\Utilisateur;
 use Illuminate\Http\Request;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -22,6 +23,18 @@ class AuthenticatePersonnel
             return response()->json(['success' => false, 'message' => 'Token manquant'], 401);
         }
 
+        // 1. Vérifier si c'est un token Sanctum d'un utilisateur (User ou SuperAdmin)
+        $accessToken = PersonalAccessToken::findToken($token);
+        if ($accessToken) {
+            $user = $accessToken->tokenable;
+            if ($user && ($user->is_active ?? $user->actif ?? true)) {
+                auth()->setUser($user);
+                $request->setUserResolver(function () use ($user) { return $user; });
+                return $next($request);
+            }
+        }
+
+        // 2. Vérifier si c'est un token de personnel
         $personnel = Personnel::where('api_token', $token)->where('is_active', true)->first();
         if ($personnel) {
             if ($personnel->api_token_expires_at && $personnel->api_token_expires_at->isPast()) {
@@ -33,17 +46,21 @@ class AuthenticatePersonnel
             return $next($request);
         }
 
-        // Fallback : vérifier si c'est un token Sanctum d'un superadmin
-        $accessToken = PersonalAccessToken::findToken($token);
-        if ($accessToken) {
-            $user = $accessToken->tokenable;
-            if ($user instanceof User && $user->role === 'superadmin' && $user->is_active) {
-                auth()->setUser($user);
-                $request->setUserResolver(function () use ($user) { return $user; });
-                return $next($request);
+        // 3. Fallback JWT (Utilisateur)
+        try {
+            if (class_exists(\PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth::class)) {
+                $jwtUser = \PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth::setToken($token)->authenticate();
+                if ($jwtUser && ($jwtUser->is_active ?? $jwtUser->actif ?? true)) {
+                    auth()->setUser($jwtUser);
+                    $request->setUserResolver(function () use ($jwtUser) { return $jwtUser; });
+                    return $next($request);
+                }
             }
+        } catch (\Exception $e) {
+            // Ignorer si ce n'est pas un token JWT
         }
 
         return response()->json(['success' => false, 'message' => 'Token invalide ou expiré'], 401);
     }
 }
+

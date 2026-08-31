@@ -139,7 +139,7 @@ class Pharmacy extends Model
     {
         return $this->medicines()
             ->where('is_active', true)
-            ->sum(\Illuminate\Support\Facades\DB::raw('stock_quantity * price'));
+            ->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(quantite, stock_quantity, 0) * COALESCE(prix, price, 0)'));
     }
 
     /**
@@ -174,11 +174,11 @@ class Pharmacy extends Model
         return [
             'nom' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
-            'pharmacien_id' => 'nullable|exists:staff,id',
+            'pharmacien_id' => 'nullable',
             'telephone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'adresse' => 'nullable|string|max:500',
-            'heures_ouverture' => 'nullable|string',
+            'heures_ouverture' => 'nullable',
             'actif' => 'nullable|boolean',
             'etablissement_id' => 'nullable|exists:etablissements,id'
         ];
@@ -193,12 +193,12 @@ class Pharmacy extends Model
     {
         return [
             'nom' => 'sometimes|string|max:255',
-            'description' => 'sometimes|string|max:1000',
-            'pharmacien_id' => 'sometimes|nullable|exists:staff,id',
+            'description' => 'sometimes|nullable|string|max:1000',
+            'pharmacien_id' => 'sometimes|nullable',
             'telephone' => 'sometimes|nullable|string|max:20',
             'email' => 'sometimes|nullable|email|max:255',
             'adresse' => 'sometimes|nullable|string|max:500',
-            'heures_ouverture' => 'sometimes|nullable|json',
+            'heures_ouverture' => 'sometimes|nullable',
             'actif' => 'sometimes|boolean'
         ];
     }

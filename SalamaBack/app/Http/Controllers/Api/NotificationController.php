@@ -142,7 +142,7 @@ class NotificationController extends Controller
                     'type' => 'stock',
                     'titre' => 'Stock faible',
                     'message' => ($med->nom ?: 'Produit') . ' : ' . $stock . ' restant(s)',
-                    'lien' => '/medicines',
+                    'lien' => '/medicaments',
                     'lien_texte' => 'Voir le stock',
                     'priorite' => 'haute',
                     'date' => $med->updated_at?->toDateTimeString() ?? now()->toDateTimeString(),
@@ -167,7 +167,7 @@ class NotificationController extends Controller
                     'type' => 'stock',
                     'titre' => 'Rupture de stock',
                     'message' => ($med->nom ?: 'Produit') . ' est en rupture',
-                    'lien' => '/medicines',
+                    'lien' => '/medicaments',
                     'lien_texte' => 'Réapprovisionner',
                     'priorite' => 'critique',
                     'date' => $med->updated_at?->toDateTimeString() ?? now()->toDateTimeString(),
@@ -194,7 +194,7 @@ class NotificationController extends Controller
                     'type' => 'stock',
                     'titre' => 'Expiration proche',
                     'message' => ($med->nom ?: 'Produit') . ' expire le ' . ($exp instanceof Carbon ? $exp->format('d/m/Y') : $exp),
-                    'lien' => '/medicines',
+                    'lien' => '/medicaments',
                     'lien_texte' => 'Voir le stock',
                     'priorite' => 'moyenne',
                     'date' => $exp instanceof Carbon ? $exp->toDateTimeString() : (string) $exp,
@@ -264,26 +264,41 @@ class NotificationController extends Controller
                 ];
             }
 
+            // Charger les IDs des notifications déjà lues
+            $readIds = \Illuminate\Support\Facades\Cache::get($this->getCacheKey(), []);
+
+            // Marquer le statut lu
+            foreach ($notifications as &$n) {
+                $n['lu'] = in_array($n['id'], $readIds);
+            }
+            unset($n);
+
             // Trier par priorité puis par date (les plus récentes/hautes priorités d'abord)
             $ordrePriorite = ['critique' => 0, 'haute' => 1, 'moyenne' => 2, 'basse' => 3];
 
             usort($notifications, function ($a, $b) use ($ordrePriorite) {
+                // Non lues en premier
+                if ($a['lu'] !== $b['lu']) {
+                    return $a['lu'] ? 1 : -1;
+                }
                 $pa = $ordrePriorite[$a['priorite']] ?? 99;
                 $pb = $ordrePriorite[$b['priorite']] ?? 99;
                 if ($pa !== $pb) return $pa - $pb;
                 return strcmp((string)($b['date'] ?? ''), (string)($a['date'] ?? ''));
             });
 
+            $nonLuesItems = array_filter($notifications, fn($n) => empty($n['lu']));
             $count = count($notifications);
-            $critique = count(array_filter($notifications, fn($n) => $n['priorite'] === 'critique'));
-            $haute = count(array_filter($notifications, fn($n) => $n['priorite'] === 'haute'));
+            $nonLuesCount = count($nonLuesItems);
+            $critique = count(array_filter($nonLuesItems, fn($n) => $n['priorite'] === 'critique'));
+            $haute = count(array_filter($nonLuesItems, fn($n) => $n['priorite'] === 'haute'));
 
             return response()->json([
                 'success' => true,
                 'data' => [
                     'items' => array_slice($notifications, 0, 50),
                     'total' => $count,
-                    'non_lues' => $count,
+                    'non_lues' => $nonLuesCount,
                     'critiques' => $critique,
                     'hautes' => $haute,
                 ]
@@ -296,4 +311,48 @@ class NotificationController extends Controller
             ], 500);
         }
     }
+
+    private function getCacheKey(): string
+    {
+        $userId = auth()->id() ?? auth('api')->id() ?? request()->header('X-Personnel-Id') ?? 'guest';
+        $etabId = request()->header('X-Etablissement-Id') ?? request()->header('X-Etablissement-Token') ?? 'default';
+        return "read_notifs_{$etabId}_{$userId}";
+    }
+
+    public function markAsRead(string $id): JsonResponse
+    {
+        $key = $this->getCacheKey();
+        $readIds = \Illuminate\Support\Facades\Cache::get($key, []);
+        if (!in_array($id, $readIds)) {
+            $readIds[] = $id;
+            \Illuminate\Support\Facades\Cache::put($key, $readIds, now()->addDays(30));
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notification marquée comme lue',
+        ]);
+    }
+
+    public function markAllAsRead(): JsonResponse
+    {
+        $key = $this->getCacheKey();
+        
+        // Obtenir toutes les notifications actuelles pour stocker leurs IDs
+        $response = $this->index();
+        $data = $response->getData(true);
+        $items = $data['data']['items'] ?? [];
+        $ids = array_map(fn($item) => $item['id'], $items);
+
+        $existing = \Illuminate\Support\Facades\Cache::get($key, []);
+        $allRead = array_values(array_unique(array_merge($existing, $ids)));
+
+        \Illuminate\Support\Facades\Cache::put($key, $allRead, now()->addDays(30));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Toutes les notifications ont été marquées comme lues',
+        ]);
+    }
 }
+

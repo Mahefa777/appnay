@@ -6,13 +6,21 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { CheckCircle2, Clock, PlayCircle, XCircle, Printer, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import apiService from '../services/apiService.js';
+import { useAuth } from '../contexts/AuthContext.jsx';
+import { useEtablissement } from '../contexts/EtablissementContext.jsx';
+import { useSettings } from '../contexts/SettingsContext.jsx';
 
 export default function WaitingQueuePage() {
+  const { user } = useAuth();
+  const { etablissement } = useEtablissement();
+  const { nomCentre } = useSettings();
   const [queues, setQueues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [newVisitorName, setNewVisitorName] = useState('');
   const [newVisitorPriority, setNewVisitorPriority] = useState('normal');
   const [isAddingVisitor, setIsAddingVisitor] = useState(false);
+
+  const establishmentName = nomCentre || etablissement?.nom || user?.etablissement?.nom || 'Centre Médical';
 
   useEffect(() => {
     loadQueues();
@@ -79,7 +87,7 @@ export default function WaitingQueuePage() {
 
     const ticketsHtml = pendingQueues.map(queue => `
       <div class="ticket">
-        <h2>CENTRE MEDICAL</h2>
+        <h2>${establishmentName.toUpperCase()}</h2>
         <p>TICKET D'ATTENTE</p>
         ${queue.priority === 'urgence' ? '<div class="priority">URGENCE</div>' : ''}
         <h1>${queue.ticket_number}</h1>
@@ -145,7 +153,7 @@ export default function WaitingQueuePage() {
           </style>
         </head>
         <body>
-          <h2>CENTRE MEDICAL</h2>
+          <h2>${establishmentName.toUpperCase()}</h2>
           <p>TICKET D'ATTENTE</p>
           ${queue.priority === 'urgence' ? '<div class="priority">URGENCE</div>' : ''}
           <h1>${queue.ticket_number}</h1>

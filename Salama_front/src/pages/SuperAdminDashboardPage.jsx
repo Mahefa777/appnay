@@ -24,24 +24,29 @@ function ConfirmActionModal({ action, onConfirm, onCancel }) {
   if (!action) return null;
 
   const messages = {
+    enable:     `Activer "${action.etablissementNom}" ? L'établissement pourra à nouveau se connecter et accéder au système.`,
     disable:    `Désactiver "${action.etablissementNom}" ? L'établissement sera déconnecté immédiatement.`,
     reset:      `Réinitialiser le mot de passe de "${action.etablissementNom}" ? L'établissement devra se reconnecter.`,
     abonnement: `Modifier l'abonnement de "${action.etablissementNom}" ? L'établissement sera déconnecté pour appliquer les changements.`,
   };
 
+  const isEnable = action.type === 'enable';
+
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
         <h3 className="text-lg font-semibold text-gray-900 mb-3">Confirmation requise</h3>
-        <p className="text-gray-600 mb-6">{messages[action.type]}</p>
+        <p className="text-gray-600 mb-6">{messages[action.type] || `Confirmer l'action sur "${action.etablissementNom}" ?`}</p>
         <div className="flex justify-end gap-3">
           <button onClick={onCancel}
             className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
             Annuler
           </button>
           <button onClick={onConfirm}
-            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
-            Confirmer
+            className={`px-4 py-2 text-white rounded-lg transition-colors ${
+              isEnable ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-red-600 hover:bg-red-700'
+            }`}>
+            {isEnable ? 'Activer' : 'Confirmer'}
           </button>
         </div>
       </div>
@@ -202,22 +207,30 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   // ── Toggle actif ───────────────────────────────────────────────────────
   const handleToggle = async (id) => {
-    // ✅ Montrer modal de confirmation au lieu d'agir directement
     const etablissement = etablissements.find(e => e.id === id);
     if (!etablissement) return;
 
+    const isCurrentlyActive = !!etablissement.is_active;
+
     setConfirmAction({
-      type: 'disable',
+      type: isCurrentlyActive ? 'disable' : 'enable',
       etablissementId: etablissement.id,
       etablissementNom: etablissement.nom,
       callback: async () => {
-        const res = await apiService.toggleEtablissementActive(etablissement.id);
-        if (res.success) {
-          toast.success(res.message);
+        try {
+          const res = await apiService.toggleEtablissementActive(etablissement.id);
+          if (res.success) {
+            toast.success(res.message || (isCurrentlyActive ? 'Établissement désactivé' : 'Établissement activé'));
+            setConfirmAction(null);
+            await loadEtablissements();
+            await loadStats();
+          } else {
+            toast.error(res.message || 'Erreur lors de la modification');
+            setConfirmAction(null);
+          }
+        } catch (err) {
+          toast.error('Erreur lors de la modification');
           setConfirmAction(null);
-          setConfirmToggle(null);
-          await loadEtablissements();
-          await loadStats();
         }
       }
     });

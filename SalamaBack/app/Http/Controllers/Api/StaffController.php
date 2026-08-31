@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Personnel;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\Rule;
 
 class StaffController extends Controller
 {
@@ -55,8 +56,10 @@ class StaffController extends Controller
             'nom' => 'required|string|max:255',
             'prenom' => 'required|string|max:255',
             'email' => 'nullable|email|unique:personnel,email',
-            'poste' => 'required|in:medecin,docteur,infirmiere,pharmacien,admin,gerant',
+            'poste' => 'required|in:medecin,docteur,infirmiere,pharmacien,admin,gerant,responsable',
             'password' => 'required|string|min:6',
+        ], [
+            'email.unique' => 'Cet email est déjà utilisé par un autre membre du personnel.'
         ]);
 
         $staff = Personnel::create([
@@ -93,9 +96,16 @@ class StaffController extends Controller
         $validated = $request->validate([
             'nom' => 'sometimes|string|max:255',
             'prenom' => 'sometimes|string|max:255',
-            'email' => 'sometimes|nullable|email|unique:personnel,email,' . $id,
-            'poste' => 'sometimes|in:medecin,docteur,infirmiere,pharmacien,admin,gerant',
+            'email' => [
+                'sometimes',
+                'nullable',
+                'email',
+                Rule::unique('personnel', 'email')->ignore($id),
+            ],
+            'poste' => 'sometimes|in:medecin,docteur,infirmiere,pharmacien,admin,gerant,responsable',
             'is_active' => 'sometimes|boolean',
+        ], [
+            'email.unique' => 'Cet email est déjà utilisé par un autre membre du personnel.'
         ]);
 
         if (isset($validated['nom'])) {

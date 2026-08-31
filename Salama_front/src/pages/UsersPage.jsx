@@ -10,21 +10,23 @@ import { toast } from 'sonner';
 import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, Users, Eye, EyeOff } from 'lucide-react';
 
 const POSTES = [
-  { value: 'admin',      label: 'Administrateur' },
-  { value: 'gerant',     label: 'Gérant' },
-  { value: 'medecin',    label: 'Médecin' },
-  { value: 'docteur',    label: 'Docteur' },
-  { value: 'infirmiere', label: 'Infirmier(e)' },
-  { value: 'pharmacien', label: 'Pharmacien' },
+  { value: 'admin',        label: 'Administrateur' },
+  { value: 'gerant',       label: 'Gérant' },
+  { value: 'responsable',  label: 'Responsable' },
+  { value: 'medecin',      label: 'Médecin' },
+  { value: 'docteur',      label: 'Docteur' },
+  { value: 'infirmiere',   label: 'Infirmier(e)' },
+  { value: 'pharmacien',   label: 'Pharmacien' },
 ];
 
 const POSTE_BADGE = {
-  admin:      'primary',
-  gerant:     'secondary',
-  medecin:    'info',
-  docteur:    'info',
-  infirmiere: 'success',
-  pharmacien: 'warning',
+  admin:       'primary',
+  gerant:      'secondary',
+  responsable: 'secondary',
+  medecin:     'info',
+  docteur:     'info',
+  infirmiere:  'success',
+  pharmacien:  'warning',
 };
 
 const initialForm = {

@@ -6,124 +6,270 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Consultation;
+use App\Models\AnalyseRegistre;
+use App\Models\Admission;
+use App\Models\Prescription;
+use App\Models\RegistrePf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 
 class AdminTransactionController extends Controller
 {
     public function index(Request $request)
     {
-        $type = $request->get('type');
-        $status = $request->get('status');
+        $type     = $request->get('type');
+        $status   = $request->get('status');
+        $search   = $request->get('search');
         $dateFrom = $request->get('date_from');
-        $dateTo = $request->get('date_to');
-        $perPage = $request->get('per_page', 20);
+        $dateTo   = $request->get('date_to');
+        $perPage  = (int) $request->get('per_page', 20);
 
-        // ── Isolation par établissement ──
+        // ── Isolation par etablissement ──
         $personnel = auth()->user() ?? $request->user();
-        $etabId = $personnel?->etablissement_id;
+        $etabId    = $personnel?->etablissement_id;
 
-        $invoices = Invoice::with(['patient', 'payments'])
-            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
-            ->when($type && $type === 'invoice', function ($q) use ($status) {
-                if ($status) $q->where('status', $status);
-            })
-            ->when($dateFrom, fn($q) => $q->whereDate('invoice_date', '>=', $dateFrom))
-            ->when($dateTo, fn($q) => $q->whereDate('invoice_date', '<=', $dateTo))
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(fn($inv) => [
-                'id' => $inv->id,
-                'type' => 'invoice',
-                'reference' => $inv->invoice_number,
-                'patient_nom' => $inv->patient?->nom_complet ?? 'N/A',
-                'patient_id' => $inv->patient_id,
-                'montant' => (float) $inv->total_amount,
-                'montant_paye' => (float) $inv->paid_amount,
-                'reste' => (float) ($inv->total_amount - $inv->paid_amount),
-                'status' => $inv->status,
-                'methode' => null,
-                'date' => $inv->invoice_date?->format('Y-m-d H:i') ?? $inv->created_at->format('Y-m-d H:i'),
-                'notes' => $inv->notes,
-                'items' => $inv->items,
-                'created_at' => $inv->created_at->format('Y-m-d H:i'),
-                'payments_count' => $inv->payments->count(),
-            ]);
+        $items = collect();
 
-        $payments = Payment::with(['invoice', 'invoice.patient', 'patient'])
-            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
-            ->when($type && $type === 'payment', function ($q) use ($status) {
-                if ($status) $q->where('status', $status);
-            })
-            ->when($dateFrom, fn($q) => $q->whereDate('payment_date', '>=', $dateFrom))
-            ->when($dateTo, fn($q) => $q->whereDate('payment_date', '<=', $dateTo))
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(fn($p) => [
-                'id' => $p->id,
-                'type' => 'payment',
-                'reference' => $p->transaction_reference ?? 'PAY-' . str_pad($p->id, 5, '0', STR_PAD_LEFT),
-                'patient_nom' => $p->patient?->nom_complet ?? $p->invoice?->patient?->nom_complet ?? 'N/A',
-                'patient_id' => $p->patient_id,
-                'montant' => (float) $p->amount,
-                'montant_paye' => null,
-                'reste' => null,
-                'status' => $p->status,
-                'methode' => $p->payment_method,
-                'date' => $p->payment_date?->format('Y-m-d H:i') ?? $p->created_at->format('Y-m-d H:i'),
-                'notes' => $p->notes,
-                'items' => null,
-                'created_at' => $p->created_at->format('Y-m-d H:i'),
-                'invoice_id' => $p->invoice_id,
-                'invoice_number' => $p->invoice?->invoice_number,
-            ]);
+        // 1. Factures (Invoices)
+        if (!$type || $type === 'invoice') {
+            $invoices = Invoice::with(['patient', 'payments'])
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->when($status, fn($q) => $q->where('status', $status))
+                ->when($dateFrom, fn($q) => $q->whereDate('invoice_date', '>=', $dateFrom))
+                ->when($dateTo, fn($q) => $q->whereDate('invoice_date', '<=', $dateTo))
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(fn($inv) => [
+                    'id'             => $inv->id,
+                    'type'           => 'invoice',
+                    'type_label'     => 'Facture',
+                    'reference'      => $inv->invoice_number,
+                    'patient_nom'    => $inv->patient?->nom_complet ?? 'N/A',
+                    'patient_id'     => $inv->patient_id,
+                    'montant'        => (float) $inv->total_amount,
+                    'montant_paye'   => (float) $inv->paid_amount,
+                    'reste'          => (float) max(0, $inv->total_amount - $inv->paid_amount),
+                    'status'         => $inv->status,
+                    'methode'        => null,
+                    'date'           => $inv->invoice_date?->format('Y-m-d H:i') ?? $inv->created_at->format('Y-m-d H:i'),
+                    'notes'          => $inv->notes,
+                    'items'          => $inv->items,
+                    'created_at'     => $inv->created_at->format('Y-m-d H:i'),
+                    'payments_count' => $inv->payments?->count() ?? 0,
+                ]);
+            $items = $items->merge($invoices);
+        }
 
-        $consultations = Consultation::with(['patient'])
-            ->whereNotNull('montant')
-            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
-            ->when($type && $type === 'consultation', function ($q) use ($status) {
-                if ($status) $q->where('statut_paiement', $status);
-            })
-            ->when($dateFrom, fn($q) => $q->whereDate('created_at', '>=', $dateFrom))
-            ->when($dateTo, fn($q) => $q->whereDate('created_at', '<=', $dateTo))
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(fn($c) => [
-                'id' => $c->id,
-                'type' => 'consultation',
-                'reference' => 'CONS-' . str_pad($c->id, 5, '0', STR_PAD_LEFT),
-                'patient_nom' => $c->patient?->nom_complet ?? $c->nom . ' ' . $c->prenom ?? 'N/A',
-                'patient_id' => $c->patient_id,
-                'montant' => (float) ($c->montant ?? 0),
-                'montant_paye' => $c->statut_paiement === 'paye' ? (float) ($c->montant ?? 0) : 0,
-                'reste' => $c->statut_paiement === 'paye' ? 0 : (float) ($c->montant ?? 0),
-                'status' => $c->statut_paiement ?? 'pending',
-                'methode' => null,
-                'date' => $c->created_at->format('Y-m-d H:i'),
-                'notes' => $c->motif ?? $c->reason,
-                'items' => null,
-                'created_at' => $c->created_at->format('Y-m-d H:i'),
-            ]);
+        // 2. Paiements / Encaissements (Payments)
+        if (!$type || $type === 'payment') {
+            $payments = Payment::with(['invoice', 'invoice.patient', 'patient'])
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->when($status, fn($q) => $q->where('status', $status))
+                ->when($dateFrom, fn($q) => $q->whereDate('payment_date', '>=', $dateFrom))
+                ->when($dateTo, fn($q) => $q->whereDate('payment_date', '<=', $dateTo))
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(fn($p) => [
+                    'id'             => $p->id,
+                    'type'           => 'payment',
+                    'type_label'     => 'Paiement',
+                    'reference'      => $p->transaction_reference ?? 'PAY-' . str_pad($p->id, 5, '0', STR_PAD_LEFT),
+                    'patient_nom'    => $p->patient?->nom_complet ?? $p->invoice?->patient?->nom_complet ?? 'N/A',
+                    'patient_id'     => $p->patient_id,
+                    'montant'        => (float) $p->amount,
+                    'montant_paye'   => (float) $p->amount,
+                    'reste'          => 0,
+                    'status'         => $p->status ?? 'completed',
+                    'methode'        => $p->payment_method,
+                    'date'           => $p->payment_date?->format('Y-m-d H:i') ?? $p->created_at->format('Y-m-d H:i'),
+                    'notes'          => $p->notes,
+                    'items'          => null,
+                    'created_at'     => $p->created_at->format('Y-m-d H:i'),
+                    'invoice_id'     => $p->invoice_id,
+                    'invoice_number' => $p->invoice?->invoice_number,
+                ]);
+            $items = $items->merge($payments);
+        }
 
+        // 3. Consultations Medicales (Consultations)
+        if (!$type || $type === 'consultation') {
+            $consultations = Consultation::with(['patient'])
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->when($status, fn($q) => $q->where('statut_paiement', $status))
+                ->when($dateFrom, fn($q) => $q->whereDate('created_at', '>=', $dateFrom))
+                ->when($dateTo, fn($q) => $q->whereDate('created_at', '<=', $dateTo))
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(function($c) {
+                    $montant = (float) ($c->montant ?? 0);
+                    $isPaye  = ($c->statut_paiement === 'paye');
+                    return [
+                        'id'           => $c->id,
+                        'type'         => 'consultation',
+                        'type_label'   => 'Consultation',
+                        'reference'    => 'CONS-' . str_pad($c->id, 5, '0', STR_PAD_LEFT),
+                        'patient_nom'  => $c->patient?->nom_complet ?? trim(($c->nom ?? '') . ' ' . ($c->prenom ?? '')) ?: 'N/A',
+                        'patient_id'   => $c->patient_id,
+                        'montant'      => $montant,
+                        'montant_paye' => $isPaye ? $montant : 0,
+                        'reste'        => $isPaye ? 0 : $montant,
+                        'status'       => $c->statut_paiement ?? 'pending',
+                        'methode'      => null,
+                        'date'         => $c->date ? (is_string($c->date) ? $c->date : $c->date->format('Y-m-d')) : $c->created_at->format('Y-m-d H:i'),
+                        'notes'        => $c->motif ?? $c->diagnostic ?? $c->hdm,
+                        'items'        => null,
+                        'created_at'   => $c->created_at->format('Y-m-d H:i'),
+                    ];
+                });
+            $items = $items->merge($consultations);
+        }
 
-        $transactions = collect(array_merge($invoices->toArray(), $payments->toArray(), $consultations->toArray()))
-            ->when($type, fn($col) => $col->where('type', $type))
-            ->sortByDesc('date')
-            ->values();
+        // 4. Analyses Medicales (Analyses Registre)
+        if ((!$type || $type === 'analyse') && class_exists(AnalyseRegistre::class) && Schema::hasTable('analyses_registre')) {
+            $analyses = AnalyseRegistre::with('examens')
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->when($status, fn($q) => $q->where('statut_paiement', $status))
+                ->when($dateFrom, fn($q) => $q->whereDate('date_analyse', '>=', $dateFrom))
+                ->when($dateTo, fn($q) => $q->whereDate('date_analyse', '<=', $dateTo))
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(function($a) {
+                    $montant = (float) ($a->montant ?? 0);
+                    $isPaye  = ($a->statut_paiement === 'paye');
+                    $examNames = $a->examens ? $a->examens->pluck('nom_examen')->filter()->join(', ') : '';
+                    return [
+                        'id'           => $a->id,
+                        'type'         => 'analyse',
+                        'type_label'   => 'Analyse',
+                        'reference'    => 'ANA-' . str_pad($a->id, 5, '0', STR_PAD_LEFT),
+                        'patient_nom'  => trim(($a->nom ?? '') . ' ' . ($a->prenom ?? '')) ?: 'N/A',
+                        'patient_id'   => null,
+                        'montant'      => $montant,
+                        'montant_paye' => $isPaye ? $montant : 0,
+                        'reste'        => $isPaye ? 0 : $montant,
+                        'status'       => $a->statut_paiement ?? 'non_paye',
+                        'methode'      => null,
+                        'date'         => $a->date_analyse ? $a->date_analyse->format('Y-m-d') : $a->created_at->format('Y-m-d H:i'),
+                        'notes'        => $examNames ?: ($a->type_analyse ?? 'Analyse medicale'),
+                        'items'        => $a->examens,
+                        'created_at'   => $a->created_at->format('Y-m-d H:i'),
+                    ];
+                });
+            $items = $items->merge($analyses);
+        }
 
-        $total = $transactions->count();
-        $page = $request->get('page', 1);
-        $offset = ($page - 1) * $perPage;
-        $paginated = $transactions->slice($offset, $perPage)->values();
+        // 5. Hospitalisations & Admissions
+        if ((!$type || $type === 'hospitalisation') && class_exists(Admission::class) && Schema::hasTable('admissions')) {
+            $admissions = Admission::with(['patient', 'department'])
+                ->when($etabId, fn($q) => $q->whereHas('patient', fn($pq) => $pq->where('etablissement_id', $etabId)))
+                ->when($dateFrom, fn($q) => $q->whereDate('admission_date', '>=', $dateFrom))
+                ->when($dateTo, fn($q) => $q->whereDate('admission_date', '<=', $dateTo))
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(fn($h) => [
+                    'id'           => $h->id,
+                    'type'         => 'hospitalisation',
+                    'type_label'   => 'Hospitalisation',
+                    'reference'    => 'HOSP-' . str_pad($h->id, 5, '0', STR_PAD_LEFT),
+                    'patient_nom'  => $h->patient?->nom_complet ?? 'N/A',
+                    'patient_id'   => $h->patient_id,
+                    'montant'      => 0,
+                    'montant_paye' => 0,
+                    'reste'        => 0,
+                    'status'       => $h->status ?? 'pending',
+                    'methode'      => null,
+                    'date'         => $h->admission_date ? $h->admission_date->format('Y-m-d H:i') : $h->created_at->format('Y-m-d H:i'),
+                    'notes'        => 'Chambre ' . ($h->room_number ?? '-') . ($h->reason ? ' - ' . $h->reason : ''),
+                    'items'        => null,
+                    'created_at'   => $h->created_at->format('Y-m-d H:i'),
+                ]);
+            $items = $items->merge($admissions);
+        }
+
+        // 6. Pharmacie & Ordonnances
+        if ((!$type || $type === 'pharmacie') && class_exists(Prescription::class) && Schema::hasTable('prescriptions')) {
+            $prescriptions = Prescription::with(['patient', 'doctor'])
+                ->when($etabId, fn($q) => $q->whereHas('patient', fn($pq) => $pq->where('etablissement_id', $etabId)))
+                ->when($dateFrom, fn($q) => $q->whereDate('prescription_date', '>=', $dateFrom))
+                ->when($dateTo, fn($q) => $q->whereDate('prescription_date', '<=', $dateTo))
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(fn($pr) => [
+                    'id'           => $pr->id,
+                    'type'         => 'pharmacie',
+                    'type_label'   => 'Pharmacie',
+                    'reference'    => 'ORD-' . str_pad($pr->id, 5, '0', STR_PAD_LEFT),
+                    'patient_nom'  => $pr->patient?->nom_complet ?? 'N/A',
+                    'patient_id'   => $pr->patient_id,
+                    'montant'      => 0,
+                    'montant_paye' => 0,
+                    'reste'        => 0,
+                    'status'       => $pr->status ?? 'completed',
+                    'methode'      => null,
+                    'date'         => $pr->prescription_date ? $pr->prescription_date->format('Y-m-d') : $pr->created_at->format('Y-m-d H:i'),
+                    'notes'        => is_array($pr->medicines) ? count($pr->medicines) . ' medicament(s) prescrit(s)' : 'Ordonnance',
+                    'items'        => $pr->medicines,
+                    'created_at'   => $pr->created_at->format('Y-m-d H:i'),
+                ]);
+            $items = $items->merge($prescriptions);
+        }
+
+        // 7. Planning Familial (Registre PF)
+        if ((!$type || $type === 'planning_familial') && class_exists(RegistrePf::class) && Schema::hasTable('registre_pf')) {
+            $pfRecords = RegistrePf::query()
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->when($dateFrom, fn($q) => $q->whereDate('date_registre', '>=', $dateFrom))
+                ->when($dateTo, fn($q) => $q->whereDate('date_registre', '<=', $dateTo))
+                ->orderBy('created_at', 'desc')
+                ->get()
+                ->map(fn($pf) => [
+                    'id'           => $pf->id,
+                    'type'         => 'planning_familial',
+                    'type_label'   => 'Planning Familial',
+                    'reference'    => 'PF-' . str_pad($pf->id, 5, '0', STR_PAD_LEFT),
+                    'patient_nom'  => $pf->nom_et_prenom ?? 'N/A',
+                    'patient_id'   => null,
+                    'montant'      => 0,
+                    'montant_paye' => 0,
+                    'reste'        => 0,
+                    'status'       => 'completed',
+                    'methode'      => null,
+                    'date'         => $pf->date_registre ? $pf->date_registre->format('Y-m-d') : $pf->created_at->format('Y-m-d H:i'),
+                    'notes'        => $pf->produit_ddr ?? 'Planning Familial',
+                    'items'        => null,
+                    'created_at'   => $pf->created_at->format('Y-m-d H:i'),
+                ]);
+            $items = $items->merge($pfRecords);
+        }
+
+        // Filtre par recherche textuelle
+        if ($search && trim($search) !== '') {
+            $s = mb_strtolower(trim($search));
+            $items = $items->filter(function($tx) use ($s) {
+                return str_contains(mb_strtolower($tx['reference'] ?? ''), $s) ||
+                       str_contains(mb_strtolower($tx['patient_nom'] ?? ''), $s) ||
+                       str_contains(mb_strtolower($tx['notes'] ?? ''), $s) ||
+                       str_contains(mb_strtolower($tx['type_label'] ?? ''), $s);
+            });
+        }
+
+        // Tri par date decroissante
+        $sorted = $items->sortByDesc('date')->values();
+
+        $total     = $sorted->count();
+        $page      = (int) $request->get('page', 1);
+        $offset    = ($page - 1) * $perPage;
+        $paginated = $sorted->slice($offset, $perPage)->values();
 
         return response()->json([
-            'success' => true,
-            'data' => $paginated,
+            'success'    => true,
+            'data'       => $paginated,
             'pagination' => [
-                'current_page' => (int) $page,
-                'per_page' => (int) $perPage,
-                'total' => $total,
-                'last_page' => max(1, (int) ceil($total / $perPage)),
+                'current_page' => $page,
+                'per_page'     => $perPage,
+                'total'        => $total,
+                'last_page'    => max(1, (int) ceil($total / $perPage)),
             ],
         ]);
     }
@@ -133,37 +279,33 @@ class AdminTransactionController extends Controller
         $period   = $request->get('period', 'all');
         $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
 
-        // ── Isolation par établissement ──
+        // ── Isolation par etablissement ──
         $personnel = auth()->user() ?? $request->user();
         $etabId    = $personnel?->etablissement_id;
 
         $invoicesQuery      = Invoice::query()->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
         $paymentsQuery      = Payment::where('status', 'completed')->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
-        $consultationsQuery = Consultation::whereNotNull('montant')->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
+        $consultationsQuery = Consultation::query()->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
+        $analysesQuery      = class_exists(AnalyseRegistre::class) && Schema::hasTable('analyses_registre')
+                                ? AnalyseRegistre::query()->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                                : null;
 
         if ($dateFrom) {
             $invoicesQuery->whereDate('created_at', '>=', $dateFrom);
             $paymentsQuery->whereDate('created_at', '>=', $dateFrom);
             $consultationsQuery->whereDate('created_at', '>=', $dateFrom);
+            if ($analysesQuery) $analysesQuery->whereDate('created_at', '>=', $dateFrom);
         }
 
         $invoices      = $invoicesQuery->get();
         $payments      = $paymentsQuery->get();
         $consultations = $consultationsQuery->get();
+        $analyses      = $analysesQuery ? $analysesQuery->get() : collect();
 
         $total_consultation_revenue = $consultations->where('statut_paiement', 'paye')->sum('montant');
         $total_invoice_revenue      = $payments->sum('amount');
-        $total_revenue              = $total_consultation_revenue + $total_invoice_revenue;
-
-        $consultation_stats = [
-            'total'         => $consultations->count(),
-            'paye'          => $consultations->where('statut_paiement', 'paye')->sum('montant'),
-            'impaye'        => $consultations->where('statut_paiement', 'impaye')->sum('montant'),
-            'pending'       => $consultations->where('statut_paiement', 'pending')->sum('montant'),
-            'count_paye'    => $consultations->where('statut_paiement', 'paye')->count(),
-            'count_impaye'  => $consultations->where('statut_paiement', 'impaye')->count(),
-            'count_pending' => $consultations->where('statut_paiement', 'pending')->count(),
-        ];
+        $total_analyse_revenue      = $analyses->where('statut_paiement', 'paye')->sum('montant');
+        $total_revenue              = $total_consultation_revenue + $total_invoice_revenue + $total_analyse_revenue;
 
         return response()->json([
             'success' => true,
@@ -171,6 +313,7 @@ class AdminTransactionController extends Controller
                 'total_revenue'        => round($total_revenue, 2),
                 'consultation_revenue' => round($total_consultation_revenue, 2),
                 'invoice_revenue'      => round($total_invoice_revenue, 2),
+                'analyse_revenue'      => round($total_analyse_revenue, 2),
                 'total_invoices'       => $invoices->count(),
                 'total_invoice_amount' => round($invoices->sum('total_amount'), 2),
                 'paid_amount'          => round($invoices->sum('paid_amount'), 2),
@@ -181,7 +324,8 @@ class AdminTransactionController extends Controller
                 'overdue_invoices'     => $invoices->where('status', 'overdue')->count(),
                 'cancelled_invoices'   => $invoices->where('status', 'cancelled')->count(),
                 'total_payments'       => $payments->count(),
-                'consultations'        => $consultation_stats,
+                'total_consultations'  => $consultations->count(),
+                'total_analyses'       => $analyses->count(),
             ],
         ]);
     }
@@ -249,120 +393,52 @@ class AdminTransactionController extends Controller
         $monthlyQuery  = Payment::selectRaw('
                 DATE_FORMAT(payment_date, "%Y-%m") as mois,
                 COUNT(*) as total,
-                SUM(amount) as montant
-            ')
-            ->where('status', 'completed')
-            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
+                SUM(amount) as montant_total
+            ')->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
 
         if ($dateFrom) {
             $paymentsQuery->whereDate('payment_date', '>=', $dateFrom);
             $monthlyQuery->whereDate('payment_date', '>=', $dateFrom);
         }
 
-        $payments  = $paymentsQuery->get();
-        $completed = $payments->where('status', 'completed');
-
-        $byMethod = $completed->groupBy('payment_method')->map(fn($items, $method) => [
-            'method' => $method,
-            'count'  => $items->count(),
-            'total'  => round($items->sum('amount'), 2),
-        ])->values();
-
-        $monthly = $monthlyQuery->groupBy('mois')->orderBy('mois')->get();
+        $payments = $paymentsQuery->get();
+        $monthly  = $monthlyQuery->groupBy('mois')->orderBy('mois')->get();
 
         return response()->json([
             'success' => true,
             'data' => [
                 'total'         => $payments->count(),
-                'completed'     => $completed->count(),
-                'failed'        => $payments->where('status', 'failed')->count(),
-                'refunded'      => $payments->where('status', 'refunded')->count(),
-                'montant_total' => round($completed->sum('amount'), 2),
-                'par_methode'   => $byMethod,
-                'mensuel'       => $monthly,
-            ],
-        ]);
-    }
-
-    public function invoiceDetail($id)
-    {
-        $invoice = Invoice::with(['patient', 'consultation', 'payments'])->findOrFail($id);
-
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'id' => $invoice->id,
-                'invoice_number' => $invoice->invoice_number,
-                'patient' => $invoice->patient,
-                'consultation' => $invoice->consultation,
-                'invoice_date' => $invoice->invoice_date,
-                'due_date' => $invoice->due_date,
-                'total_amount' => (float) $invoice->total_amount,
-                'paid_amount' => (float) $invoice->paid_amount,
-                'remaining_amount' => (float) $invoice->remaining_amount,
-                'status' => $invoice->status,
-                'items' => $invoice->items,
-                'notes' => $invoice->notes,
-                'payments' => $invoice->payments->map(fn($p) => [
-                    'id' => $p->id,
-                    'amount' => (float) $p->amount,
-                    'payment_date' => $p->payment_date,
-                    'payment_method' => $p->payment_method,
-                    'transaction_reference' => $p->transaction_reference,
-                    'status' => $p->status,
-                    'notes' => $p->notes,
-                ]),
-                'created_at' => $invoice->created_at,
+                'montant_total' => round($payments->sum('amount'), 2),
+                'par_methode'   => [
+                    'cash'          => round($payments->where('payment_method', 'cash')->sum('amount'), 2),
+                    'credit_card'   => round($payments->where('payment_method', 'credit_card')->sum('amount'), 2),
+                    'bank_transfer' => round($payments->where('payment_method', 'bank_transfer')->sum('amount'), 2),
+                    'insurance'     => round($payments->where('payment_method', 'insurance')->sum('amount'), 2),
+                    'mobile_money'  => round($payments->where('payment_method', 'mobile_money')->sum('amount'), 2),
+                ],
+                'mensuel' => $monthly,
             ],
         ]);
     }
 
     public function combinedStats(Request $request)
     {
-        $period   = $request->get('period', 'all');
-        $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+        return $this->stats($request);
+    }
 
-        $personnel = auth()->user() ?? $request->user();
+    public function invoiceDetail(int $id)
+    {
+        $personnel = auth()->user();
         $etabId    = $personnel?->etablissement_id;
 
-        $consultationQuery = Consultation::selectRaw('
-                DATE_FORMAT(created_at, "%Y-%m") as mois,
-                SUM(CASE WHEN statut_paiement = "paye" THEN montant ELSE 0 END) as paye,
-                SUM(CASE WHEN statut_paiement = "impaye" THEN montant ELSE 0 END) as impaye,
-                SUM(montant) as total
-            ')
-            ->whereNotNull('montant')
-            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
+        $invoice = Invoice::with(['patient', 'payments', 'consultation'])
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+            ->find($id);
 
-        $invoiceQuery = Invoice::selectRaw('
-                DATE_FORMAT(invoice_date, "%Y-%m") as mois,
-                COUNT(*) as factures,
-                SUM(total_amount) as montant_facture,
-                SUM(paid_amount) as montant_encaisse
-            ')
-            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
-
-        $paymentMethodQuery = Payment::where('status', 'completed')
-            ->selectRaw('payment_method, COUNT(*) as count, SUM(amount) as total')
-            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId));
-
-        if ($dateFrom) {
-            $consultationQuery->where('created_at', '>=', $dateFrom);
-            $invoiceQuery->whereDate('invoice_date', '>=', $dateFrom);
-            $paymentMethodQuery->whereDate('payment_date', '>=', $dateFrom);
+        if (!$invoice) {
+            return response()->json(['success' => false, 'message' => 'Facture non trouvee'], 404);
         }
 
-        $consultationRevenue = $consultationQuery->groupBy('mois')->orderBy('mois')->get();
-        $invoiceRevenue      = $invoiceQuery->groupBy('mois')->orderBy('mois')->get();
-        $paymentMethodStats  = $paymentMethodQuery->groupBy('payment_method')->get();
-
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'revenus_consultations'  => $consultationRevenue,
-                'revenus_factures'       => $invoiceRevenue,
-                'paiements_par_methode'  => $paymentMethodStats,
-            ],
-        ]);
+        return response()->json(['success' => true, 'data' => $invoice]);
     }
 }

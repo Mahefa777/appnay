@@ -100,11 +100,19 @@ export default function PharmacyPage() {
       return;
     }
     setPharmErrors({});
+
+    const payload = {
+      ...formData,
+      pharmacien_id: formData.pharmacien_id ? Number(formData.pharmacien_id) : null,
+      heures_ouverture: typeof formData.heures_ouverture === 'object' 
+        ? JSON.stringify(formData.heures_ouverture) 
+        : formData.heures_ouverture
+    };
     
     try {
       const { data } = isEditDialogOpen
-        ? await api.put(`/pharmacies/${selectedPharmacy.id}`, formData)
-        : await api.post('/pharmacies', formData);
+        ? await api.put(`/pharmacies/${selectedPharmacy.id}`, payload)
+        : await api.post('/pharmacies', payload);
 
       if (data.success) {
         toast.success(isEditDialogOpen ? 'Pharmacie mise à jour avec succès' : 'Pharmacie créée avec succès');
@@ -117,7 +125,13 @@ export default function PharmacyPage() {
       }
     } catch (error) {
       console.error('Error saving pharmacy:', error);
-      toast.error('Erreur de connexion au serveur');
+      const valErrors = error.response?.data?.errors;
+      if (valErrors) {
+        const firstMsg = Object.values(valErrors).flat()[0];
+        toast.error(firstMsg || 'Erreur de validation');
+      } else {
+        toast.error(error.response?.data?.message || 'Erreur lors de l\'enregistrement');
+      }
     }
   };
 
@@ -211,6 +225,14 @@ export default function PharmacyPage() {
 
   const openEditDialog = (pharmacy) => {
     setSelectedPharmacy(pharmacy);
+    let parsedHeures = pharmacy.heures_ouverture;
+    if (typeof parsedHeures === 'string') {
+      try {
+        parsedHeures = JSON.parse(parsedHeures);
+      } catch (e) {
+        parsedHeures = null;
+      }
+    }
     setFormData({
       nom: pharmacy.nom,
       description: pharmacy.description || '',
@@ -218,7 +240,15 @@ export default function PharmacyPage() {
       telephone: pharmacy.telephone || '',
       email: pharmacy.email || '',
       adresse: pharmacy.adresse || '',
-      heures_ouverture: pharmacy.heures_ouverture || formData.heures_ouverture,
+      heures_ouverture: parsedHeures || {
+        Lundi: { ouvert: true, ouverture: '08:00', fermeture: '18:00' },
+        Mardi: { ouvert: true, ouverture: '08:00', fermeture: '18:00' },
+        Mercredi: { ouvert: true, ouverture: '08:00', fermeture: '18:00' },
+        Jeudi: { ouvert: true, ouverture: '08:00', fermeture: '18:00' },
+        Vendredi: { ouvert: true, ouverture: '08:00', fermeture: '18:00' },
+        Samedi: { ouvert: true, ouverture: '08:00', fermeture: '12:00' },
+        Dimanche: { ouvert: false, ouverture: '08:00', fermeture: '12:00' }
+      },
       actif: pharmacy.actif
     });
     setIsEditDialogOpen(true);

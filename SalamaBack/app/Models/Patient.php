@@ -39,7 +39,7 @@ class Patient extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-        'nom', 'prenom', 'sexe', 'age', 'email', 'profession',
+        'numero_dossier', 'nom', 'prenom', 'sexe', 'age', 'email', 'profession',
         'poids', 'taille', 'phone', 'date_of_birth', 'address',
         'emergency_contact', 'medical_history', 'allergies', 'blood_type', 'gender',
         'tension', 'temperature', 'spo2', 'fc', 'glycemie', 'urgence',
@@ -141,9 +141,26 @@ class Patient extends Model
         return $this->hasMany(Consultation::class, 'patient_id')->latest('date')->limit(1);
     }
 
+    /**
+     * Dernier traitement patient (pour le statut hospitalisé)
+     */
+    public function latestTraitementPatient(): HasMany
+    {
+        return $this->hasMany(TraitementPatient::class, 'patient_id')->latest()->limit(1);
+    }
+
+    /**
+     * Tous les traitements patients (pour l'historique)
+     */
+    public function traitementPatients(): HasMany
+    {
+        return $this->hasMany(TraitementPatient::class, 'patient_id');
+    }
+
     public static function validationRules(): array
     {
         return [
+            'numero_dossier'   => 'nullable|string|max:255',
             'nom'              => 'required|string|max:255',
             'prenom'           => 'required|string|max:255',
             'sexe'             => 'required|in:M,F,Autre',
@@ -166,12 +183,14 @@ class Patient extends Model
             'fc'               => 'nullable|integer|min:0|max:300',
             'glycemie'         => 'nullable|string|max:50',
             'urgence'          => 'nullable|boolean',
+            'personnel_id'     => 'nullable|integer|exists:personnel,id',
         ];
     }
 
     public static function validationRulesUpdate(): array
     {
         return [
+            'numero_dossier'   => 'nullable|string|max:255',
             'nom'              => 'sometimes|required|string|max:255',
             'prenom'           => 'sometimes|required|string|max:255',
             'sexe'             => 'sometimes|required|in:M,F,Autre',
@@ -193,6 +212,7 @@ class Patient extends Model
             'spo2'             => 'nullable|numeric|min:0|max:100',
             'fc'               => 'nullable|integer|min:0|max:300',
             'glycemie'         => 'nullable|string|max:50',
+            'personnel_id'     => 'nullable|integer|exists:personnel,id',
         ];
     }
 }

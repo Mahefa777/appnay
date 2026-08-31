@@ -17,6 +17,7 @@ class AnalyseRegistreExamen extends Model
     protected $fillable = [
         'analyse_registre_id',
         'nom_examen',
+        'resultat',
     ];
 
     protected $casts = [
@@ -34,6 +35,7 @@ class AnalyseRegistreExamen extends Model
         return [
             'analyse_registre_id' => 'required|integer|exists:analyses_registre,id',
             'nom_examen' => 'required|string|max:200',
+            'resultat' => 'nullable|string',
         ];
     }
 
@@ -45,6 +47,7 @@ class AnalyseRegistreExamen extends Model
         return [
             'analyse_registre_id' => 'required|integer|exists:analyses_registre,id',
             'nom_examen' => 'required|string|max:200',
+            'resultat' => 'nullable|string',
         ];
     }
 

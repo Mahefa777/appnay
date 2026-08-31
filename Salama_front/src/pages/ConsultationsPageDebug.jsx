@@ -78,7 +78,6 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   // États pour les filtres en temps réel
   const [filters, setFilters] = useState({
     search: '',
-    statut: '',
     statut_paiement: '',
     date_from: '',
     date_to: '',
@@ -205,7 +204,6 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   const resetFilters = useCallback(() => {
     setFilters({
       search: '',
-      statut: '',
       statut_paiement: '',
       date_from: '',
       date_to: '',
@@ -238,11 +236,11 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
               'Date': new Date(c.consultation_date || c.date || c.created_at).toLocaleDateString('fr-FR'),
               'Heure': (c.consultation_time || c.heure || '').substring(0, 5) || 'N/A',
               'Patient': c.patient ? `${c.patient.nom || ''} ${c.patient.prenom || ''}`.trim() : `${c.nom || ''} ${c.prenom || ''}`.trim(),
-              'Motif': c.reason || c.motif || 'Non spécifié',
+              'Motif': c.motif || c.reason || c.autre_motif || getStatusLabel(c.statut) || 'Non spécifié',
               'Statut': getStatusLabel(c.statut) || 'N/A',
               'Montant': c.consultation_fee || c.montant || '0',
               'Paiement': getPaymentStatusLabel(c.payment_status || c.statut_paiement) || 'En attente',
-              'Médecin/Personnel': c.personnel ? `${c.personnel.nom || ''} ${c.personnel.prenom || ''}`.trim() : (c.doctor ? `${c.doctor.nom || ''} ${c.doctor.prenom || ''}`.trim() : 'N/A')
+              'Médecin/Personnel': c.equipe_garde || c.agent_sante || (c.personnel ? `${c.personnel.nom || ''} ${c.personnel.prenom || ''}`.trim() : (c.doctor ? (c.doctor.nom_complet || `${c.doctor.nom || ''} ${c.doctor.prenom || ''}`.trim()) : (c.created_by ? `${c.created_by.nom || ''} ${c.created_by.prenom || ''}`.trim() : 'N/A'))) || 'N/A'
             }))}
           />
           <Button
@@ -261,7 +259,7 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
             <Plus className="h-4 w-4" />
             Nouvelle consultation
           </Button>
-{(filters.search || filters.statut || filters.statut_paiement || filters.date_from || filters.date_to) && (
+{(filters.search || filters.statut_paiement || filters.date_from || filters.date_to) && (
           <div className="flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
               <Filter className="h-3 w-3" />
               Filtres actifs
@@ -286,19 +284,6 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
               </div>
             </div>
             
-            <Select value={filters.statut} onValueChange={(value) => handleFilterChange('statut', value)}>
-              <SelectTrigger className="w-full lg:w-48">
-                <SelectValue placeholder="Statut" />
-              </SelectTrigger>
-              <SelectContent>
-                {CONSULTATION_STATUS_OPTIONS.map((status) => (
-                  <SelectItem key={status.value} value={status.value}>
-                    {status.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
             <Select value={filters.statut_paiement} onValueChange={(value) => handleFilterChange('statut_paiement', value)}>
               <SelectTrigger className="w-full lg:w-48">
                 <SelectValue placeholder="Paiement" />

@@ -4,70 +4,139 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use App\Models\Etablissement;
+use App\Models\ModuleAccess;
+use Carbon\Carbon;
 
 class CheckModuleAccess
 {
+    /**
+     * Nombre de jours de grâce après expiration de l'abonnement.
+     * Pendant cette période, seuls les modules "toujours disponibles" sont accessibles.
+     */
+    const GRACE_DAYS = 3;
+
     public function handle(Request $request, Closure $next, string $moduleKey, ...$params)
     {
-        $user = Auth::user();
-
-        if (!$user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Non authentifié',
-                'code' => 'UNAUTHENTICATED',
-            ], 401);
-        }
-
-        // Personnel belongs to an etablissement
-        $etablissement = $user->etablissement ?? null;
+        // ── 1. Identifier l'établissement ────────────────────────────────
+        $etablissement = $this->resolveEtablissement($request);
 
         if (!$etablissement) {
             return response()->json([
                 'success' => false,
-                'message' => 'Aucun établissement associé',
-                'code' => 'NO_ETABLISSEMENT',
-            ], 403);
+                'message' => 'Non authentifié',
+                'code'    => 'UNAUTHENTICATED',
+            ], 401);
         }
 
-        $subscription = $etablissement->activeSubscription;
+        // ── 2. Récupérer l'abonnement le plus récent (même expiré) ───────
+        $subscription = $etablissement->subscriptions()
+            ->with('plan.moduleAccesses')
+            ->latest('created_at')
+            ->first();
 
+        // ── 3. Aucun abonnement → modules toujours disponibles seulement ─
         if (!$subscription) {
+            if (in_array($moduleKey, ModuleAccess::getAlwaysAvailableModules())) {
+                return $next($request);
+            }
+            return $this->moduleNotIncluded($moduleKey, 'Aucun abonnement actif.');
+        }
+
+        // ── 4. Abonnement actif ou en trial ─────────────────────────────
+        if ($subscription->isActive()) {
+            // Les modules toujours disponibles passent sans vérification plan
+            if (in_array($moduleKey, ModuleAccess::getAlwaysAvailableModules())) {
+                return $next($request);
+            }
+            // Vérifier dans les module_accesses du plan
+            if ($subscription->plan && $subscription->hasModule($moduleKey)) {
+                return $next($request);
+            }
+            return $this->moduleNotIncluded($moduleKey);
+        }
+
+        // ── 5. Abonnement expiré / annulé ───────────────────────────────
+        $expiryDate = $subscription->ends_at ?? $subscription->cancelled_at;
+
+        if ($expiryDate) {
+            $daysSinceExpiry = (int) $expiryDate->diffInDays(Carbon::now());
+            $graceDaysLeft   = max(0, self::GRACE_DAYS - $daysSinceExpiry);
+
+            if ($graceDaysLeft > 0) {
+                // Période de grâce : modules toujours disponibles seulement
+                if (in_array($moduleKey, ModuleAccess::getAlwaysAvailableModules())) {
+                    return $next($request);
+                }
+                return response()->json([
+                    'success'                => false,
+                    'message'                => "Abonnement expiré. Période de grâce : {$graceDaysLeft} jour(s) restant(s).",
+                    'code'                   => 'SUBSCRIPTION_GRACE_PERIOD',
+                    'grace_period_days_left' => $graceDaysLeft,
+                    'upgrade_required'       => true,
+                ], 403);
+            }
+
+            // Au-delà de la période de grâce → déconnexion forcée
             return response()->json([
-                'success' => false,
-                'message' => 'Aucun abonnement actif. Contactez l\'administrateur.',
-                'code' => 'NO_SUBSCRIPTION',
-                'upgrade_required' => true,
+                'success'      => false,
+                'message'      => 'Votre abonnement est expiré. Veuillez vous réabonner pour continuer.',
+                'code'         => 'SUBSCRIPTION_EXPIRED',
+                'force_logout' => true,
             ], 403);
         }
 
-        if (!$subscription->isActive()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Abonnement inactif',
-                'code' => 'SUBSCRIPTION_INACTIVE',
-                'upgrade_required' => true,
-            ], 403);
+        // Statut inconnu sans date → laisser passer les modules toujours disponibles
+        if (in_array($moduleKey, ModuleAccess::getAlwaysAvailableModules())) {
+            return $next($request);
         }
 
-        if (!$subscription->hasModule($moduleKey)) {
-            $moduleDef = \App\Models\ModuleAccess::getModuleDefinitions()[$moduleKey] ?? [
-                'name' => $moduleKey,
-                'description' => ''
-            ];
+        return $this->moduleNotIncluded($moduleKey);
+    }
 
-            return response()->json([
-                'success' => false,
-                'message' => "Module '{$moduleDef['name']}' non inclus dans votre plan {$subscription->plan->display_name}. Contactez l'administrateur pour passer au plan Premium.",
-                'code' => 'MODULE_NOT_INCLUDED',
-                'module_key' => $moduleKey,
-                'module_name' => $moduleDef['name'],
-                'current_plan' => $subscription->plan->display_name,
-                'upgrade_required' => true,
-            ], 403);
+    // ── Helpers ──────────────────────────────────────────────────────────
+
+    private function resolveEtablissement(Request $request): ?Etablissement
+    {
+        // Via header X-Etablissement-Id
+        $etabId = $request->header('X-Etablissement-Id') ?? $request->get('etablissement_id');
+        if ($etabId) {
+            $etab = Etablissement::find($etabId);
+            if ($etab) return $etab;
         }
 
-        return $next($request);
+        // Via token (header ou bearer)
+        $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
+        if ($token) {
+            $etab = Etablissement::where('token_permanent', $token)
+                ->orWhere('api_token', $token)
+                ->first();
+            if ($etab) return $etab;
+        }
+
+        // Via personnel authentifié
+        $user = auth()->user() ?? auth('api')->user();
+        if ($user) {
+            if ($user instanceof Etablissement) return $user;
+            if (!empty($user->etablissement_id)) {
+                return Etablissement::find($user->etablissement_id);
+            }
+        }
+
+        return null;
+    }
+
+    private function moduleNotIncluded(string $moduleKey, ?string $message = null): \Illuminate\Http\JsonResponse
+    {
+        $defs    = ModuleAccess::getModuleDefinitions();
+        $modName = $defs[$moduleKey]['name'] ?? $moduleKey;
+
+        return response()->json([
+            'success'          => false,
+            'message'          => $message ?? "Le module « {$modName} » n'est pas inclus dans votre abonnement.",
+            'code'             => 'MODULE_NOT_INCLUDED',
+            'module_key'       => $moduleKey,
+            'upgrade_required' => true,
+        ], 403);
     }
 }

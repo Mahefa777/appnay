@@ -12,6 +12,7 @@ import { Eye, EyeOff } from 'lucide-react';
 const POSTES = [
   { value: 'admin', label: 'Administrateur' },
   { value: 'gerant', label: 'Gérant' },
+  { value: 'responsable', label: 'Responsable' },
   { value: 'medecin', label: 'Médecin' },
   { value: 'docteur', label: 'Docteur' },
   { value: 'infirmiere', label: 'Infirmière / Infirmier' },
