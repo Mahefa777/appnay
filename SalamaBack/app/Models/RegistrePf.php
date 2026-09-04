@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Carbon\Carbon;
 
 class RegistrePf extends Model
 {
+    use SoftDeletes;
     use \App\Traits\BelongsToEtablissement;
 
     use HasFactory;

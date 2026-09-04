@@ -246,7 +246,6 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
         // etablissement_id est géré côté serveur (header ou auth)
       };
 
-      console.log('Payload envoyé pour Registre PF:', dataToSubmit);
       let response;
       if (editingRegistre) {
         response = await registrePfService.updateRegistrePf(editingRegistre.id, dataToSubmit);

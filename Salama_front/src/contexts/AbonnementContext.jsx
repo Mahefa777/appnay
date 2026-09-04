@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useEtablissement } from './EtablissementContext.jsx';
 import apiService from '../services/apiService.js';
 import api from '../services/api.js';
@@ -15,6 +15,26 @@ const ALWAYS_AVAILABLE_MODULES = [
 // Polling d'abonnement en temps réel (toutes les 5 secondes)
 const POLL_INTERVAL_MS = 5 * 1000;
 
+// Clé sessionStorage pour les modules bloqués (remis à zéro à chaque session)
+const SESSION_BLOCKED_KEY = 'salama_blocked_modules';
+
+/** Lire les modules bloqués stockés en session */
+function readBlockedFromSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_BLOCKED_KEY);
+    return raw ? new Set(JSON.parse(raw)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+/** Persister les modules bloqués en session */
+function saveBlockedToSession(set) {
+  try {
+    sessionStorage.setItem(SESSION_BLOCKED_KEY, JSON.stringify([...set]));
+  } catch {}
+}
+
 export function AbonnementProvider({ children }) {
   const { isAuthenticated } = useEtablissement();
   const [modulesAutorises, setModulesAutorises] = useState(ALWAYS_AVAILABLE_MODULES);
@@ -23,6 +43,9 @@ export function AbonnementProvider({ children }) {
   const [subscription, setSubscription] = useState(null);
   const [limits, setLimits] = useState({});
   const [reloadTrigger, setReloadTrigger] = useState(0);
+
+  // Modules bloqués par une réponse 403 MODULE_NOT_INCLUDED (cachés dans la sidebar)
+  const [blockedModules, setBlockedModules] = useState(() => readBlockedFromSession());
 
   // État de l'abonnement
   const [subscriptionExpired, setSubscriptionExpired] = useState(false);
@@ -37,8 +60,20 @@ export function AbonnementProvider({ children }) {
     localStorage.removeItem('etablissement_data');
     localStorage.removeItem('personnel_token');
     localStorage.removeItem('personnel_data');
+    sessionStorage.removeItem(SESSION_BLOCKED_KEY);
     window.location.href = '/login?reason=subscription_expired';
   };
+
+  /** Masquer immédiatement un module de la sidebar (après 403 MODULE_NOT_INCLUDED) */
+  const markModuleBlocked = useCallback((moduleKey) => {
+    setBlockedModules(prev => {
+      if (prev.has(moduleKey)) return prev;
+      const next = new Set(prev);
+      next.add(moduleKey);
+      saveBlockedToSession(next);
+      return next;
+    });
+  }, []);
 
   const fetchModules = async () => {
     setLoading(true);
@@ -53,11 +88,19 @@ export function AbonnementProvider({ children }) {
           return;
         }
 
-        setModulesAutorises(modulesRes.modules || ALWAYS_AVAILABLE_MODULES);
+        const freshModules = modulesRes.modules || ALWAYS_AVAILABLE_MODULES;
+        setModulesAutorises(freshModules);
         setPlan(modulesRes.plan || 'Standard');
         setSubscriptionExpired(modulesRes.subscription_expired ?? false);
         setGracePeriodDaysLeft(modulesRes.grace_period_days_left ?? null);
         setSubscriptionEndsAt(modulesRes.ends_at ?? null);
+
+        // Nettoyer les modules bloqués qui sont maintenant autorisés par le backend
+        setBlockedModules(prev => {
+          const next = new Set([...prev].filter(m => !freshModules.includes(m)));
+          saveBlockedToSession(next);
+          return next;
+        });
       }
 
       // Récupérer les données d'abonnement avec les limites
@@ -106,7 +149,27 @@ export function AbonnementProvider({ children }) {
     return () => window.removeEventListener('abonnement:reload', handleReload);
   }, []);
 
-  const isModuleAutorise = (module) => modulesAutorises.includes(module);
+  // Écouter les événements module:blocked émis par les intercepteurs axios
+  useEffect(() => {
+    const handleModuleBlocked = (e) => {
+      if (e.detail?.moduleKey) {
+        markModuleBlocked(e.detail.moduleKey);
+      }
+    };
+    window.addEventListener('module:blocked', handleModuleBlocked);
+    return () => window.removeEventListener('module:blocked', handleModuleBlocked);
+  }, [markModuleBlocked]);
+
+  // Nettoyer la session à la déconnexion
+  useEffect(() => {
+    if (!isAuthenticated) {
+      sessionStorage.removeItem(SESSION_BLOCKED_KEY);
+      setBlockedModules(new Set());
+    }
+  }, [isAuthenticated]);
+
+  const isModuleAutorise = (module) =>
+    modulesAutorises.includes(module) && !blockedModules.has(module);
 
   const checkLimit = (limitType) => {
     const limitData = limits[`${limitType}_count`];
@@ -131,6 +194,7 @@ export function AbonnementProvider({ children }) {
       limits,
       checkLimit,
       reloadModules,
+      markModuleBlocked,
       // Nouvelles valeurs pour la gestion de l'expiration
       subscriptionExpired,
       gracePeriodDaysLeft,

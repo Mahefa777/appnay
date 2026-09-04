@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'permission' => \App\Http\Middleware\PermissionMiddleware::class,
             'personnel' => \App\Http\Middleware\AuthenticatePersonnel::class,
+            'etablissement' => \App\Http\Middleware\CheckEtablissementToken::class,
             'personnel-role' => \App\Http\Middleware\CheckPersonnelRole::class,
             'subscription' => \App\Http\Middleware\CheckSubscription::class,
             'limits' => \App\Http\Middleware\CheckLimits::class,

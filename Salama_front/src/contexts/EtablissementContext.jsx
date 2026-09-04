@@ -72,6 +72,24 @@ export function EtablissementProvider({ children }) {
     return res;
   };
 
+  const loginWithCode = async (code) => {
+    const res = await apiService.loginEtablissementWithCode(code);
+    if (res.success) {
+      // Nettoyer les données personnelles lors d'une nouvelle connexion établissement
+      localStorage.removeItem('personnel_token');
+      localStorage.removeItem('personnel_data');
+      
+      localStorage.setItem('etablissement_token', res.token);
+      localStorage.setItem('etablissement_data', JSON.stringify(res.etablissement));
+      setEtablissement(res.etablissement);
+      setIsAuthenticated(true);
+      
+      // Déclencher un événement pour réinitialiser le PersonnelContext
+      window.dispatchEvent(new CustomEvent('personnel:reset'));
+    }
+    return res;
+  };
+
   const updateEtablissement = (updatedData) => {
     setEtablissement(prev => {
       const updated = { ...prev, ...updatedData };
@@ -96,7 +114,7 @@ export function EtablissementProvider({ children }) {
   };
 
   return (
-    <EtablissementContext.Provider value={{ etablissement, isAuthenticated, loading, login, updateEtablissement, reloadEtablissement }}>
+    <EtablissementContext.Provider value={{ etablissement, isAuthenticated, loading, login, loginWithCode, updateEtablissement, reloadEtablissement }}>
       {children}
     </EtablissementContext.Provider>
   );

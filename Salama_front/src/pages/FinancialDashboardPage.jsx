@@ -73,19 +73,20 @@ export default function FinancialDashboardPage() {
     fetchAll();
   }, [period]);
 
-  const revenueChartData = combinedStats?.revenus_consultations ? {
-    labels: (combinedStats.revenus_consultations || []).map(d => formatMonth(d.mois)),
+  const revenueList = combinedStats?.revenus_consultations || [];
+  const revenueChartData = revenueList.length > 0 ? {
+    labels: revenueList.map(d => formatMonth(d.mois)),
     datasets: [
       {
         label: 'Payé',
-        data: (combinedStats.revenus_consultations || []).map(d => parseFloat(d.paye) || 0),
+        data: revenueList.map(d => parseFloat(d.paye) || 0),
         backgroundColor: 'rgba(13, 148, 136, 0.7)',
         borderColor: '#0d9488',
         borderWidth: 1,
       },
       {
         label: 'Impayé',
-        data: (combinedStats.revenus_consultations || []).map(d => parseFloat(d.impaye) || 0),
+        data: revenueList.map(d => parseFloat(d.impaye) || 0),
         backgroundColor: 'rgba(239, 68, 68, 0.7)',
         borderColor: '#ef4444',
         borderWidth: 1,
@@ -93,27 +94,37 @@ export default function FinancialDashboardPage() {
     ],
   } : null;
 
-  const paymentMethodsData = paymentStats?.par_methode ? {
-    labels: (paymentStats.par_methode || []).map(d => METHOD_LABELS[d.method] || d.method),
+  const paymentMethodsList = (() => {
+    if (!paymentStats?.par_methode) return [];
+    if (Array.isArray(paymentStats.par_methode)) return paymentStats.par_methode;
+    if (typeof paymentStats.par_methode === 'object') {
+      return Object.entries(paymentStats.par_methode).map(([method, total]) => ({ method, total }));
+    }
+    return [];
+  })();
+
+  const paymentMethodsData = paymentMethodsList.length > 0 && paymentMethodsList.some(d => (parseFloat(d.total) || 0) > 0) ? {
+    labels: paymentMethodsList.map(d => METHOD_LABELS[d.method] || d.method),
     datasets: [{
-      data: (paymentStats.par_methode || []).map(d => d.total),
+      data: paymentMethodsList.map(d => parseFloat(d.total) || 0),
       backgroundColor: ['#0d9488', '#3b82f6', '#f59e0b', '#8b5cf6', '#10b981'],
     }],
   } : null;
 
-  const invoiceMonthlyData = invoiceStats?.mensuel ? {
-    labels: (invoiceStats.mensuel || []).map(d => formatMonth(d.mois)),
+  const invoiceMonthlyList = invoiceStats?.mensuel || [];
+  const invoiceMonthlyData = invoiceMonthlyList.length > 0 ? {
+    labels: invoiceMonthlyList.map(d => formatMonth(d.mois)),
     datasets: [
       {
         label: 'Facturé',
-        data: (invoiceStats.mensuel || []).map(d => parseFloat(d.montant_total) || 0),
+        data: invoiceMonthlyList.map(d => parseFloat(d.montant_total) || 0),
         backgroundColor: 'rgba(59, 130, 246, 0.7)',
         borderColor: '#3b82f6',
         borderWidth: 1,
       },
       {
         label: 'Encaissé',
-        data: (invoiceStats.mensuel || []).map(d => parseFloat(d.montant_paye) || 0),
+        data: invoiceMonthlyList.map(d => parseFloat(d.montant_paye) || 0),
         backgroundColor: 'rgba(13, 148, 136, 0.7)',
         borderColor: '#0d9488',
         borderWidth: 1,
@@ -121,19 +132,48 @@ export default function FinancialDashboardPage() {
     ],
   } : null;
 
-  const statusData = invoiceStats?.par_statut ? {
+  const invoiceStatus = invoiceStats?.par_statut;
+  const statusCounts = invoiceStatus ? [
+    invoiceStatus.draft || 0,
+    invoiceStatus.sent || 0,
+    invoiceStatus.paid || 0,
+    invoiceStatus.overdue || 0,
+    invoiceStatus.cancelled || 0,
+  ] : [];
+
+  const statusData = statusCounts.some(v => v > 0) ? {
     labels: ['Brouillon', 'Envoyée', 'Payée', 'En retard', 'Annulée'],
     datasets: [{
-      data: [
-        invoiceStats.par_statut.draft || 0,
-        invoiceStats.par_statut.sent || 0,
-        invoiceStats.par_statut.paid || 0,
-        invoiceStats.par_statut.overdue || 0,
-        invoiceStats.par_statut.cancelled || 0,
-      ],
+      data: statusCounts,
       backgroundColor: ['#6b7280', '#f59e0b', '#10b981', '#ef4444', '#d1d5db'],
     }],
   } : null;
+
+  const serviceRevenue = combinedStats?.revenus_par_service;
+  const serviceData = serviceRevenue && ((serviceRevenue.consultations || 0) > 0 || (serviceRevenue.analyses || 0) > 0 || (serviceRevenue.factures || 0) > 0) ? {
+    labels: ['Consultations', 'Analyses', 'Factures'],
+    datasets: [{
+      data: [
+        serviceRevenue.consultations || 0,
+        serviceRevenue.analyses || 0,
+        serviceRevenue.factures || 0,
+      ],
+      backgroundColor: ['#0d9488', '#3b82f6', '#f59e0b'],
+    }],
+  } : null;
+
+  const settlementStatusData = statusData || ((() => {
+    const countPaye = stats?.consultations?.count_paye || 0;
+    const countImpaye = stats?.consultations?.count_impaye || 0;
+    if (countPaye === 0 && countImpaye === 0) return null;
+    return {
+      labels: ['Payé', 'Impayé'],
+      datasets: [{
+        data: [countPaye, countImpaye],
+        backgroundColor: ['#10b981', '#ef4444'],
+      }],
+    };
+  })());
 
   const revenueOptions = {
     responsive: true,
@@ -230,8 +270,8 @@ export default function FinancialDashboardPage() {
             <CardDescription>Payé vs Impayé par mois</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-72 relative">
-              {revenueChartData ? <Bar data={revenueChartData} options={revenueOptions} /> : <p className="text-gray-400 text-center pt-20">Aucune donnée</p>}
+            <div className="h-72 relative flex items-center justify-center">
+              {revenueChartData ? <Bar data={revenueChartData} options={revenueOptions} /> : <div className="text-gray-400 text-center"><TrendingUp className="h-8 w-8 mx-auto mb-1 opacity-40" /><span className="text-xs">Aucune donnée sur cette période</span></div>}
             </div>
           </CardContent>
         </Card>
@@ -242,7 +282,7 @@ export default function FinancialDashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="h-72 relative flex items-center justify-center">
-              {paymentMethodsData ? <Doughnut data={paymentMethodsData} options={doughnutOptions} /> : <p className="text-gray-400">Aucune donnée</p>}
+              {paymentMethodsData ? <Doughnut data={paymentMethodsData} options={doughnutOptions} /> : <div className="text-gray-400 text-center"><CreditCard className="h-8 w-8 mx-auto mb-1 opacity-40" /><span className="text-xs">Aucune donnée</span></div>}
             </div>
           </CardContent>
         </Card>
@@ -252,23 +292,29 @@ export default function FinancialDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><BarChart3 className="h-5 w-5" /> Factures : encaissé vs facturé</CardTitle>
-            <CardDescription>Par mois</CardDescription>
+            <CardTitle className="flex items-center gap-2"><BarChart3 className="h-5 w-5" /> {invoiceMonthlyData ? 'Factures : encaissé vs facturé' : 'Répartition des revenus par service'}</CardTitle>
+            <CardDescription>{invoiceMonthlyData ? 'Par mois' : 'Consultations, analyses et facturation'}</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-72 relative">
-              {invoiceMonthlyData ? <Bar data={invoiceMonthlyData} options={revenueOptions} /> : <p className="text-gray-400 text-center pt-20">Aucune donnée</p>}
+            <div className="h-72 relative flex items-center justify-center">
+              {invoiceMonthlyData ? (
+                <Bar data={invoiceMonthlyData} options={revenueOptions} />
+              ) : serviceData ? (
+                <Doughnut data={serviceData} options={doughnutOptions} />
+              ) : (
+                <div className="text-gray-400 text-center"><BarChart3 className="h-8 w-8 mx-auto mb-1 opacity-40" /><span className="text-xs">Aucune donnée</span></div>
+              )}
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><PieChart className="h-5 w-5" /> Statut des factures</CardTitle>
-            <CardDescription>Répartition par statut</CardDescription>
+            <CardTitle className="flex items-center gap-2"><PieChart className="h-5 w-5" /> {statusData ? 'Statut des factures' : 'Statut des règlements'}</CardTitle>
+            <CardDescription>{statusData ? 'Répartition par statut de facture' : 'Proportion payé vs impayé'}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-72 relative flex items-center justify-center">
-              {statusData ? <Doughnut data={statusData} options={doughnutOptions} /> : <p className="text-gray-400">Aucune donnée</p>}
+              {settlementStatusData ? <Doughnut data={settlementStatusData} options={doughnutOptions} /> : <div className="text-gray-400 text-center"><PieChart className="h-8 w-8 mx-auto mb-1 opacity-40" /><span className="text-xs">Aucune donnée</span></div>}
             </div>
           </CardContent>
         </Card>

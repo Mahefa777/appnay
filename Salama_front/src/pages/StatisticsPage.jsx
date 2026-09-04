@@ -16,14 +16,19 @@ import { useSettings } from '../contexts/SettingsContext.jsx';
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Filler);
 
 const PERIODS = [
-  { value: '7', label: '7 jours' },
   { value: '30', label: '30 jours' },
   { value: '90', label: '90 jours' },
   { value: '365', label: '1 an' },
+  { value: 'all', label: 'Total' },
 ];
 
 const monthsFr = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
-const formatMonth = (ym) => { const [y,m] = ym.split('-'); return monthsFr[parseInt(m)-1]+' '+y; };
+const formatMonth = (ym) => { 
+  if (!ym) return '';
+  const parts = ym.split('-'); 
+  if (parts.length < 2) return ym;
+  return (monthsFr[parseInt(parts[1], 10) - 1] || parts[1]) + ' ' + parts[0]; 
+};
 
 const CHART_COLORS = {
   teal:   ['rgba(13,148,136,0.7)',  'rgba(13,148,136,0.08)', '#0d9488'],
@@ -55,7 +60,7 @@ function StatCard({ icon: Icon, label, value, sub, color }) {
 
 export default function StatisticsPage() {
   const { devise } = useSettings();
-  const [period, setPeriod] = useState('30');
+  const [period, setPeriod] = useState('all');
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState(null);
   const [consultData, setConsultData] = useState(null);
@@ -111,10 +116,20 @@ export default function StatisticsPage() {
     },
   });
 
-  const consultMonthly = consultData?.mensuel || [];
-  const revMonthly = revenuData?.mensuel || [];
-  const patMonthly = patientData?.mensuel || [];
-  const rdvMonthly = rdvData?.mensuel || [];
+  const consultMonthly = Array.isArray(consultData?.mensuel) ? consultData.mensuel : [];
+  const revMonthly = Array.isArray(revenuData?.mensuel) ? revenuData.mensuel : [];
+  const patMonthly = Array.isArray(patientData?.mensuel) ? patientData.mensuel : [];
+  const rdvMonthly = Array.isArray(rdvData?.mensuel) ? rdvData.mensuel : [];
+
+  const hasGenderData = Array.isArray(patientData?.par_sexe) && patientData.par_sexe.some(s => (parseInt(s.total, 10) || 0) > 0);
+  const hasPaymentStatusData = Boolean(
+    revenuData?.statut_paiement &&
+    ((revenuData.statut_paiement.paye || 0) > 0 ||
+     (revenuData.statut_paiement.impaye || 0) > 0 ||
+     (revenuData.statut_paiement.pending || 0) > 0)
+  );
+  const hasRdvData = Boolean(rdvData?.par_statut && Object.values(rdvData.par_statut).some(v => v > 0));
+  const hasAgeData = Boolean(patientData?.par_age && Object.values(patientData.par_age).some(v => v > 0));
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
@@ -162,10 +177,10 @@ export default function StatisticsPage() {
                 <Bar data={{
                   labels: consultMonthly.map(d => formatMonth(d.mois)),
                   datasets: [{
-                    label: 'Terminées', data: consultMonthly.map(d => parseInt(d.terminees) || 0),
+                    label: 'Terminées', data: consultMonthly.map(d => parseInt(d.terminees, 10) || 0),
                     backgroundColor: CHART_COLORS.teal[0], borderRadius: 3, barPercentage: 0.5,
                   }, {
-                    label: 'En attente', data: consultMonthly.map(d => parseInt(d.en_attente) || 0),
+                    label: 'En attente', data: consultMonthly.map(d => parseInt(d.en_attente, 10) || 0),
                     backgroundColor: CHART_COLORS.orange[0], borderRadius: 3, barPercentage: 0.5,
                   }]
                 }} options={{
@@ -174,7 +189,7 @@ export default function StatisticsPage() {
                   scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)' } } }
                 }} />
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-400"><BarChart3 className="h-10 w-10 opacity-40" /></div>
+                <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-1"><BarChart3 className="h-8 w-8 opacity-40" /><span className="text-xs">Aucune donnée</span></div>
               )}
             </div>
           </CardContent>
@@ -197,7 +212,7 @@ export default function StatisticsPage() {
                   }]
                 }} options={lineOpts(v => formatCurrency(v, devise))} />
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-400"><TrendingUp className="h-10 w-10 opacity-40" /></div>
+                <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-1"><TrendingUp className="h-8 w-8 opacity-40" /><span className="text-xs">Aucune donnée</span></div>
               )}
             </div>
           </CardContent>
@@ -211,16 +226,16 @@ export default function StatisticsPage() {
           <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><PieChart className="h-4 w-4" />Patients par sexe</CardTitle></CardHeader>
           <CardContent>
             <div className="h-48 relative">
-              {(patientData?.par_sexe || []).length > 0 ? (
+              {hasGenderData ? (
                 <Doughnut data={{
                   labels: (patientData.par_sexe || []).map(s => s.sexe === 'M' ? 'Hommes' : s.sexe === 'F' ? 'Femmes' : s.sexe || 'Non spécifié'),
-                  datasets: [{ data: (patientData.par_sexe || []).map(s => parseInt(s.total) || 0),
+                  datasets: [{ data: (patientData.par_sexe || []).map(s => parseInt(s.total, 10) || 0),
                     backgroundColor: [CHART_COLORS.blue[0], CHART_COLORS.purple[0], '#d1d5db'],
                     borderWidth: 0,
                   }]
                 }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } } } }} />
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-400"><Users className="h-8 w-8 opacity-40" /></div>
+                <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-1"><Users className="h-8 w-8 opacity-40" /><span className="text-xs">Aucune donnée</span></div>
               )}
             </div>
           </CardContent>
@@ -231,7 +246,7 @@ export default function StatisticsPage() {
           <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><DollarSign className="h-4 w-4" />Statut paiement</CardTitle></CardHeader>
           <CardContent>
             <div className="h-48 relative">
-              {revenuData?.statut_paiement ? (
+              {hasPaymentStatusData ? (
                 <Doughnut data={{
                   labels: ['Payé', 'Impayé', 'En attente'],
                   datasets: [{ data: [
@@ -241,7 +256,7 @@ export default function StatisticsPage() {
                   ], backgroundColor: [CHART_COLORS.green[0], CHART_COLORS.red[0], CHART_COLORS.orange[0]], borderWidth: 0 }]
                 }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } } } }} />
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-400"><DollarSign className="h-8 w-8 opacity-40" /></div>
+                <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-1"><DollarSign className="h-8 w-8 opacity-40" /><span className="text-xs">Aucune donnée</span></div>
               )}
             </div>
           </CardContent>
@@ -252,7 +267,7 @@ export default function StatisticsPage() {
           <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Calendar className="h-4 w-4" />RDV par statut</CardTitle></CardHeader>
           <CardContent>
             <div className="h-48 relative">
-              {rdvData?.par_statut ? (
+              {hasRdvData ? (
                 <Pie data={{
                   labels: Object.keys(rdvData.par_statut),
                   datasets: [{ data: Object.values(rdvData.par_statut),
@@ -261,7 +276,7 @@ export default function StatisticsPage() {
                   }]
                 }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } } } }} />
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-400"><Calendar className="h-8 w-8 opacity-40" /></div>
+                <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-1"><Calendar className="h-8 w-8 opacity-40" /><span className="text-xs">Aucun RDV</span></div>
               )}
             </div>
           </CardContent>
@@ -272,7 +287,7 @@ export default function StatisticsPage() {
           <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Users className="h-4 w-4" />Patients par âge</CardTitle></CardHeader>
           <CardContent>
             <div className="h-48 relative">
-              {patientData?.par_age ? (
+              {hasAgeData ? (
                 <Doughnut data={{
                   labels: Object.keys(patientData.par_age),
                   datasets: [{ data: Object.values(patientData.par_age),
@@ -281,7 +296,7 @@ export default function StatisticsPage() {
                   }]
                 }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } } } }} />
               ) : (
-                <div className="h-full flex items-center justify-center text-gray-400"><Users className="h-8 w-8 opacity-40" /></div>
+                <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-1"><Users className="h-8 w-8 opacity-40" /><span className="text-xs">Aucune donnée</span></div>
               )}
             </div>
           </CardContent>

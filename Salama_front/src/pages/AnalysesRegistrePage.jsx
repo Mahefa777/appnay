@@ -12,6 +12,7 @@ import {
   Phone,
   MapPin,
   CheckCircle,
+  CheckCircle2,
   Clock,
   XCircle,
   RefreshCw,
@@ -26,6 +27,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import { ExportButton } from '../components/ExportButton.jsx';
 import AnalyseRegistreModal from '../components/AnalyseRegistreModal.jsx';
+import ResultatAnalyseModal from '../components/ResultatAnalyseModal.jsx';
+import ResultatAnalyseDetailModal from '../components/ResultatAnalyseDetailModal.jsx';
 import apiService from '../services/apiService.js';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
@@ -50,6 +53,10 @@ export default function AnalysesRegistrePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAnalyse, setEditingAnalyse] = useState(null);
   const [defaultValues, setDefaultValues] = useState(null);
+  const [isResultatModalOpen, setIsResultatModalOpen] = useState(false);
+  const [resultatAnalyse, setResultatAnalyse] = useState(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [detailAnalyse, setDetailAnalyse] = useState(null);
   const [stats, setStats] = useState({ total: 0, paye: 0, recu: 0, non_paye: 0 });
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, analyse: null });
@@ -148,6 +155,18 @@ export default function AnalysesRegistrePage() {
     setIsModalOpen(true);
   };
 
+  // Ouvrir le modal de résultat d'analyse
+  const handleResultatAnalyse = (analyse) => {
+    setResultatAnalyse(analyse);
+    setIsResultatModalOpen(true);
+  };
+
+  // Ouvrir le modal de détail des résultats
+  const handleViewDetail = (analyse) => {
+    setDetailAnalyse(analyse);
+    setIsDetailModalOpen(true);
+  };
+
   // Exporter une analyse en document Word
   const handleExportWord = (analyse) => {
     try {
@@ -191,6 +210,14 @@ export default function AnalysesRegistrePage() {
   const handleModalSuccess = () => {
     setIsModalOpen(false);
     setEditingAnalyse(null);
+    loadData();
+    loadStats();
+  };
+
+  // Gérer le succès de la modal de résultat
+  const handleResultatModalSuccess = () => {
+    setIsResultatModalOpen(false);
+    setResultatAnalyse(null);
     loadData();
     loadStats();
   };
@@ -259,58 +286,49 @@ export default function AnalysesRegistrePage() {
         </div>
       </div>
 
-      {/* Cartes statistiques */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Total entrées</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
-                <p className="text-xs text-gray-500 mt-1">Total: {Number(stats.montant_total || 0).toLocaleString('fr-FR')} {devise}</p>
+                <p className="text-xs sm:text-sm text-gray-600">Total analyses</p>
+                <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.total}</p>
               </div>
-              <User className="h-8 w-8 text-blue-600" />
+              <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-teal-600" />
             </div>
           </CardContent>
         </Card>
-
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Payé</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold text-gray-900">{stats.paye}</p>
-                <p className="text-xs text-green-600 font-medium mt-1">+{Number(stats.montant_paye || 0).toLocaleString('fr-FR')} {devise}</p>
+                <p className="text-xs sm:text-sm text-gray-600">Payées</p>
+                <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.paye}</p>
               </div>
-              <CheckCircle className="h-8 w-8 text-green-600" />
+              <CheckCircle className="h-6 w-6 sm:h-8 sm:w-8 text-green-600" />
             </div>
           </CardContent>
         </Card>
-
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Reçu</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.recu}</p>
-              <Clock className="h-8 w-8 text-orange-600" />
+              <div>
+                <p className="text-xs sm:text-sm text-gray-600">Reçues</p>
+                <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.recu}</p>
+              </div>
+              <Clock className="h-6 w-6 sm:h-8 sm:w-8 text-orange-600" />
             </div>
           </CardContent>
         </Card>
-
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Non payé</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.non_paye}</p>
-              <XCircle className="h-8 w-8 text-red-600" />
+              <div>
+                <p className="text-xs sm:text-sm text-gray-600">Non payées</p>
+                <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.non_paye}</p>
+              </div>
+              <XCircle className="h-6 w-6 sm:h-8 sm:w-8 text-red-600" />
             </div>
           </CardContent>
         </Card>
@@ -318,13 +336,14 @@ export default function AnalysesRegistrePage() {
 
       {/* Filtres */}
       <Card>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <CardContent className="p-4 sm:p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
             <div>
               <Input
                 placeholder="Rechercher par nom/prénom..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                className="text-sm"
               />
             </div>
             <div>
@@ -332,11 +351,12 @@ export default function AnalysesRegistrePage() {
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
+                className="text-sm"
               />
             </div>
             <div>
               <Select value={statutPaiement} onValueChange={setStatutPaiement}>
-                <SelectTrigger>
+                <SelectTrigger className="text-sm">
                   <SelectValue placeholder="Statut paiement" />
                 </SelectTrigger>
                 <SelectContent>
@@ -347,11 +367,11 @@ export default function AnalysesRegistrePage() {
                 </SelectContent>
               </Select>
             </div>
-          </div>
-          <div className="flex justify-end mt-4">
-            <Button variant="outline" onClick={resetFilters} size="sm">
-              Réinitialiser
-            </Button>
+            <div className="flex items-end">
+              <Button variant="outline" onClick={resetFilters} size="sm" className="w-full sm:w-auto">
+                Réinitialiser
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -378,13 +398,13 @@ export default function AnalysesRegistrePage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Date</TableHead>
+                    <TableHead className="hidden sm:table-cell">Date</TableHead>
                     <TableHead>Nom Prénom</TableHead>
-                    <TableHead>Âge</TableHead>
-                    <TableHead>Adresse</TableHead>
-                    <TableHead>Téléphone</TableHead>
-                    <TableHead>Examens Prescrits</TableHead>
-                    <TableHead>Prix ({devise})</TableHead>
+                    <TableHead className="hidden md:table-cell">Âge</TableHead>
+                    <TableHead className="hidden lg:table-cell">Adresse</TableHead>
+                    <TableHead className="hidden md:table-cell">Téléphone</TableHead>
+                    <TableHead className="hidden xl:table-cell">Examens</TableHead>
+                    <TableHead className="hidden sm:table-cell">Prix ({devise})</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -392,19 +412,22 @@ export default function AnalysesRegistrePage() {
                 <TableBody>
                   {data.map((item) => (
                     <TableRow key={item.id} className="hover:bg-gray-50/80 transition-colors">
-                      <TableCell className="text-xs text-gray-700 whitespace-nowrap">{formatDate(item.date_analyse)}</TableCell>
+                      <TableCell className="hidden sm:table-cell text-xs text-gray-700 whitespace-nowrap">{formatDate(item.date_analyse)}</TableCell>
                       <TableCell className="font-semibold text-gray-900">
-                        {item.nom} {item.prenom}
-                        {item.sexe && <span className="ml-1.5 text-xs text-gray-500 font-normal">({item.sexe})</span>}
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1">
+                          <span>{item.nom} {item.prenom}</span>
+                          {item.sexe && <span className="text-xs text-gray-500 font-normal">({item.sexe})</span>}
+                        </div>
+                        <div className="sm:hidden text-xs text-teal-600 mt-1">{formatDate(item.date_analyse)}</div>
                       </TableCell>
-                      <TableCell className="text-sm">{item.age ? `${item.age} ans` : '-'}</TableCell>
-                      <TableCell className="text-gray-500 text-sm">
+                      <TableCell className="hidden md:table-cell text-sm">{item.age ? `${item.age} ans` : '-'}</TableCell>
+                      <TableCell className="hidden lg:table-cell text-gray-500 text-sm">
                         {item.adresse || '-'}
                       </TableCell>
-                      <TableCell className="text-gray-500 text-sm">
+                      <TableCell className="hidden md:table-cell text-gray-500 text-sm">
                         {item.telephone || '-'}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden xl:table-cell">
                         <div className="flex flex-wrap gap-1 max-w-xs">
                           {item.examens && item.examens.length > 0 ? (
                             item.examens.map((e, idx) => (
@@ -422,7 +445,7 @@ export default function AnalysesRegistrePage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm font-semibold text-gray-900 whitespace-nowrap">
+                      <TableCell className="hidden sm:table-cell text-sm font-semibold text-gray-900 whitespace-nowrap">
                         {item.montant != null && Number(item.montant) > 0 ? (
                           `${Number(item.montant).toLocaleString('fr-FR')} ${devise}`
                         ) : (
@@ -431,35 +454,47 @@ export default function AnalysesRegistrePage() {
                       </TableCell>
                       <TableCell>{getStatutBadge(item.statut_paiement)}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Bouton Exporter Word */}
+                        <div className="flex items-center justify-end gap-1 flex-wrap">
+                          {/* Bouton Resultat analyse */}
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleExportWord(item)}
-                            className="flex items-center gap-1.5 text-blue-700 hover:text-blue-900 bg-blue-50/50 hover:bg-blue-100/70 border-blue-300 shadow-sm"
-                            title="Exporter le résultat en document Word (.doc)"
+                            onClick={() => handleResultatAnalyse(item)}
+                            className="flex items-center gap-1 text-teal-700 hover:text-teal-900 bg-teal-50/50 hover:bg-teal-100/70 border-teal-300 shadow-sm text-xs px-2 py-1"
+                            title="Saisir les résultats d'analyse"
                           >
-                            <FileText className="h-3.5 w-3.5 text-blue-600" />
-                            <span className="font-medium text-xs">Exporter Word</span>
+                            <CheckCircle2 className="h-3 w-3 text-teal-600" />
+                            <span className="hidden sm:inline font-medium">Résultat</span>
+                          </Button>
+
+                          {/* Bouton Voir résultat */}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleViewDetail(item)}
+                            className="flex items-center gap-1 text-blue-700 hover:text-blue-900 bg-blue-50/50 hover:bg-blue-100/70 border-blue-300 shadow-sm text-xs px-2 py-1"
+                            title="Voir le détail des résultats d'analyse"
+                          >
+                            <FileText className="h-3 w-3 text-blue-600" />
+                            <span className="hidden sm:inline font-medium">Voir</span>
                           </Button>
 
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleEditAnalyse(item)}
-                            className="flex items-center gap-1 text-gray-700 hover:text-teal-700"
+                            className="flex items-center gap-1 text-gray-700 hover:text-teal-700 text-xs px-2 py-1"
                             title="Modifier l'analyse et ses résultats"
                           >
                             <Edit className="h-3 w-3" />
-                            <span className="text-xs">Modifier</span>
+                            <span className="hidden sm:inline">Modifier</span>
                           </Button>
 
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleDeleteClick(item)}
-                            className="flex items-center gap-1 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            className="flex items-center gap-1 text-red-600 hover:text-red-700 hover:bg-red-50 text-xs px-2 py-1"
                             title="Supprimer"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -514,6 +549,22 @@ export default function AnalysesRegistrePage() {
         onSuccess={handleModalSuccess}
         editingAnalyse={editingAnalyse}
         defaultValues={defaultValues}
+      />
+
+      {/* Modal de résultat d'analyse */}
+      <ResultatAnalyseModal
+        isOpen={isResultatModalOpen}
+        onClose={() => { setIsResultatModalOpen(false); setResultatAnalyse(null); }}
+        onSuccess={handleResultatModalSuccess}
+        analyse={resultatAnalyse}
+      />
+
+      {/* Modal de détail des résultats */}
+      <ResultatAnalyseDetailModal
+        isOpen={isDetailModalOpen}
+        onClose={() => { setIsDetailModalOpen(false); setDetailAnalyse(null); }}
+        analyse={detailAnalyse}
+        onEdit={handleResultatAnalyse}
       />
 
       {/* Modal de confirmation de suppression */}

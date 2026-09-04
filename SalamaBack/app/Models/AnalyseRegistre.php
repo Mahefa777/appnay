@@ -60,8 +60,8 @@ class AnalyseRegistre extends Model
             'type_analyse' => 'nullable|string|max:150',
             'technicien' => 'nullable|string|max:150',
             'conclusion' => 'nullable|string',
-            'examens' => 'required|array|min:1',
-            'examens.*.nom_examen' => 'required|string|max:200',
+            'examens' => 'nullable|array',
+            'examens.*.nom_examen' => 'nullable|string|max:200',
             'examens.*.resultat' => 'nullable|string',
         ];
     }
@@ -86,8 +86,26 @@ class AnalyseRegistre extends Model
             'type_analyse' => 'nullable|string|max:150',
             'technicien' => 'nullable|string|max:150',
             'conclusion' => 'nullable|string',
-            'examens' => 'required|array|min:1',
-            'examens.*.nom_examen' => 'required|string|max:200',
+            'examens' => 'nullable|array',
+            'examens.*.nom_examen' => 'nullable|string|max:200',
+            'examens.*.resultat' => 'nullable|string',
+        ];
+    }
+
+    /**
+     * Règles de validation pour la mise à jour des résultats uniquement
+     */
+    public static function validationRulesResults(): array
+    {
+        return [
+            'medecin_prescripteur' => 'nullable|string|max:150',
+            'renseignement_clinique' => 'nullable|string',
+            'type_analyse' => 'nullable|string|max:150',
+            'technicien' => 'nullable|string|max:150',
+            'conclusion' => 'nullable|string',
+            'examens' => 'nullable|array',
+            'examens.*.id' => 'nullable|integer',
+            'examens.*.nom_examen' => 'nullable|string|max:200',
             'examens.*.resultat' => 'nullable|string',
         ];
     }

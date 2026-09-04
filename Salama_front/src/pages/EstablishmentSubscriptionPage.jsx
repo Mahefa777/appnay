@@ -19,9 +19,11 @@ import {
   Send, 
   Hourglass,
   Layers,
-  Check
+  Check,
+  Headphones
 } from 'lucide-react';
 import { useAbonnement } from '../contexts/AbonnementContext.jsx';
+import SupportContactModal from '../components/SupportContactModal.jsx';
 
 const MODULE_DEFINITIONS = {
   patients: { name: 'Patients & Dossiers médicaux', desc: 'Gestion complète des dossiers et historique' },
@@ -52,6 +54,7 @@ export default function EstablishmentSubscriptionPage() {
   const [selectedPlanId, setSelectedPlanId] = useState(null);
   const [message, setMessage] = useState('');
   const [submittingUpgrade, setSubmittingUpgrade] = useState(false);
+  const [showSupportModal, setShowSupportModal] = useState(false);
 
   const fetchSubscriptionData = useCallback(async () => {
     try {
@@ -279,12 +282,23 @@ export default function EstablishmentSubscriptionPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Mon abonnement</h1>
           <p className="text-sm text-gray-500 mt-1">Détails et statut en temps réel de votre plan actif</p>
         </div>
-        {getStatusBadge(subscription.status)}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowSupportModal(true)}
+            className="border-teal-200 text-teal-700 hover:bg-teal-50 hover:border-teal-300 font-medium text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-2xs"
+          >
+            <Headphones className="w-4 h-4 text-teal-600" />
+            <span>Contacter le support</span>
+          </Button>
+          {getStatusBadge(subscription.status)}
+        </div>
       </div>
 
       {/* Plan info */}
@@ -554,6 +568,34 @@ export default function EstablishmentSubscriptionPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Bannière Assistance & Support */}
+      <div className="rounded-2xl border border-teal-100 bg-gradient-to-r from-teal-50/80 to-emerald-50/80 p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <Headphones className="w-5 h-5" />
+          </div>
+          <div>
+            <h4 className="text-sm font-bold text-gray-900">Besoin d'un accompagnement personnalisé ?</h4>
+            <p className="text-xs text-gray-600 mt-0.5">
+              Notre équipe d'assistance et les superadministrateurs sont à votre écoute pour vos questions d'abonnement ou de paramétrage.
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          onClick={() => setShowSupportModal(true)}
+          className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium shrink-0 px-4 py-2"
+        >
+          Contacter le support
+        </Button>
+      </div>
+
+      {/* Modale d'informations de support */}
+      <SupportContactModal
+        isOpen={showSupportModal}
+        onClose={() => setShowSupportModal(false)}
+      />
     </div>
   );
 }

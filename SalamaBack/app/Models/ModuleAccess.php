@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ModuleAccess extends Model
 {
+    use SoftDeletes;
     use HasFactory;
 
     protected $table = 'module_accesses';
@@ -81,7 +83,7 @@ class ModuleAccess extends Model
             'patients', 'consultations', 'appointments', 'staff',
             'statistics', 'billing', 'settings', 'pharmacy',
             // Modules disponibles dans tous les plans selon la config
-            'registre_pf', 'registre_cpn',
+            'registre_pf', 'registre_cpn', 'treatments', 'laboratory', 'equipment',
         ];
     }
 }

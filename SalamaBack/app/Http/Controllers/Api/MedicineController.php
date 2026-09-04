@@ -198,15 +198,18 @@ class MedicineController extends Controller
     {
         $medicine = Medicine::findOrFail($id);
 
+        $this->normalizeMedicineRequest($request);
+
         $request->validate([
-            'operation' => 'required|in:set,add,subtract',
-            'quantite'  => 'required|integer',
-            'motif'     => 'nullable|string|max:500',
+            'operation'      => 'required|in:set,add,subtract',
+            'quantite'       => 'required|integer',
+            'stock_quantity' => 'nullable|integer',
+            'motif'          => 'nullable|string|max:500',
         ]);
 
         $op      = $request->operation;
-        $qty     = (int) ($request->quantite ?? $request->stock_quantity);
-        $current = $medicine->quantite ?? 0;
+        $qty     = (int) $request->quantite;
+        $current = (int) ($medicine->quantite ?? $medicine->stock_quantity ?? 0);
 
         if ($op === 'set') {
             $new = $qty;
@@ -220,6 +223,7 @@ class MedicineController extends Controller
         $type = $diff > 0 ? 'entree' : ($diff < 0 ? 'sortie' : 'ajustement');
 
         $medicine->quantite = $new;
+        $medicine->stock_quantity = $new;
         $medicine->save();
 
         StockMovement::create([
@@ -264,8 +268,10 @@ class MedicineController extends Controller
         ];
 
         foreach ($map as $en => $fr) {
-            if ($request->filled($en) && !$request->filled($fr)) {
+            if ($request->has($en) && !$request->has($fr)) {
                 $request->merge([$fr => $request->input($en)]);
+            } elseif ($request->has($fr) && !$request->has($en)) {
+                $request->merge([$en => $request->input($fr)]);
             }
         }
     }

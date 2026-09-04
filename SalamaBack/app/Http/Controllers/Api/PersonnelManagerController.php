@@ -93,7 +93,7 @@ class PersonnelManagerController extends Controller
         $validator = Validator::make($request->all(), [
             'nom'      => 'required|string|max:100',
             'prenom'   => 'required|string|max:100',
-            'email'    => 'nullable|email|unique:personnels,email',
+            'email'    => 'nullable|email|unique:personnel,email',
             'poste'    => 'required|in:admin,gerant,medecin,docteur,infirmiere,pharmacien,responsable',
             'password' => 'required|string|min:6|confirmed',
             'is_active'=> 'boolean',
@@ -161,7 +161,7 @@ class PersonnelManagerController extends Controller
             $validator = Validator::make($request->all(), [
                 'nom'      => 'sometimes|string|max:100',
                 'prenom'   => 'sometimes|string|max:100',
-                'email'    => 'sometimes|nullable|email|unique:personnels,email,' . $id,
+                'email'    => 'sometimes|nullable|email|unique:personnel,email,' . $id,
                 'poste'    => 'sometimes|in:admin,gerant,medecin,docteur,infirmiere,pharmacien,responsable',
                 'is_active'=> 'sometimes|boolean',
                 'actif'    => 'sometimes|boolean',

@@ -35,6 +35,7 @@ const LimitAlertHandler = () => {
       limitName={limitAlert.limit_name}
       currentUsage={limitAlert.current_usage}
       limit={limitAlert.limit}
+      message={limitAlert.message}
       onUpgrade={handleUpgrade}
     />
   );

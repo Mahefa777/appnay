@@ -59,6 +59,7 @@ import { ExportButton } from '../components/ExportButton.jsx';
 import { toast } from 'sonner';
 import api, { apiService as apiLegacy } from '../services/api.js';
 import apiService from '../services/apiService.js';
+import PatientHistory from '../components/PatientHistory.jsx';
 
 function getPageNumbers(current, total) {
   if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
@@ -488,6 +489,7 @@ apiData);
     setSelectedPatient(null);
     setIsMedicalRecordLoading(true);
     setIsMedicalRecordOpen(true);
+    setShowHistory(true);
 
     try {
       const response = await apiLegacy.patients.getById(patient.id);
@@ -611,24 +613,25 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header avec statistiques */}
-      <div className="flex justify-between items-start">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Patients</h1>
-          <p className="text-gray-500">Gestion complète des patients et dossiers médicaux.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Patients</h1>
+          <p className="text-xs sm:text-sm text-gray-500">Gestion complète des patients et dossiers médicaux.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Button
             variant="outline"
             onClick={loadPatients}
             disabled={loading}
-            className="flex items-center gap-2"
+            size="sm"
+            className="flex items-center gap-1.5 flex-1 sm:flex-initial text-xs sm:text-sm h-9"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Actualiser
           </Button>
-          <div>
+          <div className="flex-1 sm:flex-initial">
             <ExportButton 
               fileName={`patients_${new Date().toISOString().split('T')[0]}`}
               data={patients.map(p => ({
@@ -694,7 +697,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <Label htmlFor="phone">Téléphone *</Label>
                         <Input
@@ -729,7 +732,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <Label htmlFor="gender">Genre</Label>
                         <select
@@ -790,7 +793,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                   <TabsContent value="medical" className="space-y-4">
                     <div>
                       <h4 className="text-sm font-medium text-gray-700 mb-2">Signes vitaux</h4>
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                         <div>
                           <Label htmlFor="tension">Tension artérielle</Label>
                           <Input
@@ -1006,7 +1009,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
       </div>
 
       {/* Cartes de statistiques */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-2">
@@ -1297,7 +1300,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                       </span>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                         <Button variant="ghost" size="sm" onClick={() => handleEdit(patient)} title="Modifier">
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -1458,7 +1461,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
           )}
           {!isMedicalRecordLoading && selectedPatient && (
             <div className="space-y-6 py-4">
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div className="flex items-center gap-4">
                     <Avatar className="h-16 w-16">
@@ -1492,7 +1495,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <h4 className="font-semibold mb-2">Signes vitaux</h4>
                   <div className="grid grid-cols-2 gap-2 text-sm">
@@ -1531,9 +1534,18 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
 
               <div className="flex flex-wrap gap-2 justify-between pt-4 border-t">
                 <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => setShowHistory(!showHistory)}>
+                  <Button 
+                    variant={showHistory ? "default" : "outline"} 
+                    onClick={() => setShowHistory(!showHistory)}
+                    className={showHistory ? "bg-teal-600 hover:bg-teal-700 text-white" : ""}
+                  >
                     <History className="mr-2 h-4 w-4" />
-                    Historiques
+                    Historique des activités
+                    {selectedPatient?.counts?.total !== undefined && (
+                      <span className={`ml-2 px-1.5 py-0.2 rounded-full text-xs font-semibold ${showHistory ? 'bg-teal-800 text-white' : 'bg-teal-100 text-teal-800'}`}>
+                        {selectedPatient.counts.total}
+                      </span>
+                    )}
                   </Button>
                   <Button
                     variant={selectedPatient?.urgence ? "destructive" : "outline"}
@@ -1590,9 +1602,19 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                 </div>
               </div>
               {showHistory && (
-                <div className="border rounded-lg p-4 bg-gray-50">
-                  <h4 className="font-semibold mb-3">Historique du patient</h4>
-                  <PatientHistory patientId={selectedPatient.id} />
+                <div className="border rounded-xl p-4 bg-gray-50/70 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-semibold text-gray-900 text-base flex items-center gap-2">
+                      <History className="h-4 w-4 text-teal-600" />
+                      Historique complet des activités du patient
+                    </h4>
+                    {selectedPatient?.counts?.total !== undefined && (
+                      <span className="text-xs font-medium text-gray-500">
+                        {selectedPatient.counts.total} activité{selectedPatient.counts.total > 1 ? 's' : ''} enregistrée{selectedPatient.counts.total > 1 ? 's' : ''}
+                      </span>
+                    )}
+                  </div>
+                  <PatientHistory patientId={selectedPatient.id} patient={selectedPatient} />
                 </div>
               )}
             </div>
@@ -1676,139 +1698,3 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
 
 export default PatientsPage;
 
-function PatientHistory({ patientId }) {
-  const [patient, setPatient] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!patientId) return;
-    setLoading(true);
-    apiLegacy.patients.getById(patientId)
-      .then(res => {
-        const payload = res?.data;
-        const data = payload?.data || payload;
-        console.log('Patient history data:', data);
-        console.log('TraitementPatients:', data.traitementPatients);
-        setPatient(data);
-      })
-      .catch(() => toast.error('Erreur lors du chargement de l\'historique'))
-      .finally(() => setLoading(false));
-  }, [patientId]);
-
-  if (loading) return <p className="text-sm text-gray-500">Chargement...</p>;
-  if (!patient) return null;
-
-  const statusBadge = (statut) => {
-    if (!statut || statut === 'en attente') {
-      return <span className="ml-2 px-1.5 py-0.5 rounded text-xs bg-yellow-100 text-yellow-700">En attente</span>;
-    }
-    if (statut === 'termine' || statut === 'fait') {
-      return <span className="ml-2 px-1.5 py-0.5 rounded text-xs bg-green-100 text-green-700">Terminé</span>;
-    }
-    return <span className="ml-2 px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-600">Non défini</span>;
-  };
-
-  return (
-    <div className="space-y-4 max-h-96 overflow-y-auto">
-      {patient.consultations?.length > 0 && (
-        <div>
-          <h5 className="font-medium text-sm text-teal-700 mb-1">Consultations ({patient.consultations.length})</h5>
-          <div className="space-y-1">
-            {patient.consultations.map(c => (
-              <div key={c.id} className="text-xs bg-white rounded p-2 border flex flex-col gap-2">
-                <div>
-                  <span className="font-medium">{formatDate(c.date || c.consultation_date)}</span>
-                  {' — '}{c.motif || c.reason || 'Motif non spécifié'}
-                  {(c.diagnostic || c.diagnosis) && <span className="text-gray-500"> — {c.diagnostic || c.diagnosis}</span>}
-                </div>
-                {c.antecedents_medicaux && (
-                  <div className="text-gray-600 text-xs whitespace-pre-wrap">
-                    <span className="font-medium">Antécédents médicaux :</span> {c.antecedents_medicaux}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {patient.analyses?.length > 0 && (
-        <div>
-          <h5 className="font-medium text-sm text-purple-700 mb-1">Analyses ({patient.analyses.length})</h5>
-          <div className="space-y-1">
-            {patient.analyses.map(a => (
-              <div key={a.id} className="text-xs bg-white rounded p-2 border flex justify-between items-start">
-                <div>
-                  <span className="font-medium">{formatDate(a.date_analyse || a.created_at)}</span>
-                  {' — '}{a.analyses || a.type_analyse || 'Analyse'}
-                </div>
-                <div>
-                  {statusBadge(a.statut)}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {patient.traitements?.length > 0 && (
-        <div>
-          <h5 className="font-medium text-sm text-blue-700 mb-1">Traitements ({patient.traitements.length})</h5>
-          <div className="space-y-1">
-            {patient.traitements.map(t => (
-              <div key={t.id} className="text-xs bg-white rounded p-2 border flex justify-between items-start">
-                <div>
-                  <span className="font-medium">{formatDate(t.date || t.created_at)}</span>
-                  {' — '}{t.medicamentObj?.nom || t.medicament || 'Médicament non spécifié'}
-                  {(t.medicamentObj?.dosage || t.dose_1) && <span className="text-gray-500"> ({t.medicamentObj?.dosage || t.dose_1})</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {patient.traitementPatients?.length > 0 && (
-        <div>
-          <h5 className="font-medium text-sm text-orange-700 mb-1">Hospitalisations / Traitements ({patient.traitementPatients.length})</h5>
-          <div className="space-y-1">
-            {patient.traitementPatients.map(tp => (
-              <div key={tp.id} className="text-xs bg-white rounded p-2 border flex flex-col gap-1">
-                <div className="flex justify-between items-center">
-                  <span className="font-medium">{formatDate(tp.created_at)}</span>
-                  {tp.statut && (
-                    <span className={`px-1.5 py-0.5 rounded text-xs ${
-                      tp.statut === 'hospitalisé' || tp.statut === 'hospitalise' 
-                        ? 'bg-blue-100 text-blue-800' 
-                        : 'bg-gray-100 text-gray-600'
-                    }`}>
-                      {tp.statut}
-                    </span>
-                  )}
-                </div>
-                {tp.personnel && (
-                  <div className="text-gray-500 text-xs">
-                    Par: {tp.personnel.nom_complet || `${tp.personnel.prenom} ${tp.personnel.nom}`}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {patient.echo_cpn?.length > 0 && (
-        <div>
-          <h5 className="font-medium text-sm text-pink-700 mb-1">Échographies / CPN ({patient.echo_cpn.length})</h5>
-          <div className="space-y-1">
-            {patient.echo_cpn.map(e => (
-              <div key={e.id} className="text-xs bg-white rounded p-2 border">
-                <span className="font-medium">{formatDate(e.created_at)}</span>
-                {' — '}{e.type === 'echo' ? 'Échographie' : e.type === 'cpn' ? 'Consultation prénatale' : e.type || 'Consultation prénatale'}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {(!patient.consultations?.length && !patient.analyses?.length && !patient.traitements?.length && !patient.traitementPatients?.length && !patient.echo_cpn?.length) && (
-        <p className="text-sm text-gray-400">Aucun historique médical trouvé</p>
-      )}
-    </div>
-  );
-}

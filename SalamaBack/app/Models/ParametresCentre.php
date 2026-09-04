@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Modèle ParametresCentre pour la gestion des paramètres du centre médical
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class ParametresCentre extends Model
 {
+    use SoftDeletes;
     use HasFactory;
 
     protected $table = 'parametres_centre';

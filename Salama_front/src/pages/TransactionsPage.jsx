@@ -229,7 +229,7 @@ export default function TransactionsPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Mouvements financiers</h1>
           <p className="text-sm text-gray-500 mt-1">
-            {pagination.total} transaction(s) &mdash;{' '}
+            {pagination.total} transaction(s) {'- '}
             <span className="font-medium text-teal-700">{periodLabel}</span>
           </p>
         </div>

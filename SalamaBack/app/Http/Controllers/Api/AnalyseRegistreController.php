@@ -73,6 +73,12 @@ class AnalyseRegistreController extends Controller
         $validated = $request->validate(AnalyseRegistre::validationRules());
 
         try {
+            // Ajouter l'etablissement_id de l'utilisateur connecté
+            $personnel = auth()->user() ?? $request->user();
+            if ($personnel && !empty($personnel->etablissement_id)) {
+                $validated['etablissement_id'] = $personnel->etablissement_id;
+            }
+
             // Ajouter automatiquement la date si non fournie
             if (!isset($validated['date_analyse']) || empty($validated['date_analyse'])) {
                 $validated['date_analyse'] = \Carbon\Carbon::today()->format('Y-m-d');
@@ -146,7 +152,17 @@ class AnalyseRegistreController extends Controller
     {
         $analyse = AnalyseRegistre::findOrFail($id);
         
-        $validated = $request->validate(AnalyseRegistre::validationRulesUpdate());
+        // Utiliser des règles de validation différentes selon les champs présents
+        $hasResultFields = $request->hasAny(['medecin_prescripteur', 'renseignement_clinique', 'type_analyse', 'technicien', 'conclusion', 'examens']);
+        $hasPatientFields = $request->hasAny(['date_analyse', 'nom', 'prenom', 'statut_paiement']);
+        
+        if ($hasResultFields && !$hasPatientFields) {
+            // Mise à jour des résultats uniquement
+            $validated = $request->validate(AnalyseRegistre::validationRulesResults());
+        } else {
+            // Mise à jour complète
+            $validated = $request->validate(AnalyseRegistre::validationRulesUpdate());
+        }
 
         try {
             $analyse->update($validated);

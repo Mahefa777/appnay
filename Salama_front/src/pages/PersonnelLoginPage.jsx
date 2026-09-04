@@ -65,11 +65,11 @@ export default function PersonnelLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <Label>Nom complet <span className="text-red-500">*</span></Label>
+            <Label>Nom complet ou Email <span className="text-red-500">*</span></Label>
             <Input
               value={nomComplet}
               onChange={e => { setNomComplet(e.target.value); setError(''); if (fieldErrors.nomComplet) setFieldErrors(prev => ({ ...prev, nomComplet: undefined })); }}
-              placeholder="Prénom NOM (ex: Jean RAKOTO)"
+              placeholder="ex: Jean RAKOTO ou email@example.com"
               className={"mt-1" + (fieldErrors.nomComplet ? ' border-red-500' : '')}
               disabled={loading}
             />

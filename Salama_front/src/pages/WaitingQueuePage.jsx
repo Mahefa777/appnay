@@ -188,13 +188,13 @@ export default function WaitingQueuePage() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      <div className="flex justify-between items-center">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">File d'attente</h1>
-          <p className="text-slate-500">Gestion des patients en attente de consultation (Aujourd'hui)</p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">File d'attente</h1>
+          <p className="text-sm sm:text-base text-slate-500">Gestion des patients en attente de consultation (Aujourd'hui)</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={handlePrintPlanche} disabled={loading} title="Imprimer tous les tickets en attente sur une page A4">
             <Printer className="w-4 h-4 mr-2" />
             Imprimer Planche (A4)
@@ -313,26 +313,28 @@ export default function WaitingQueuePage() {
                     )}
                   </TableCell>
                   <TableCell>{getStatusBadge(q.status)}</TableCell>
-                  <TableCell className="text-right space-x-2">
-                    <Button variant="outline" size="sm" onClick={() => handlePrintTicket(q)} title="Imprimer le ticket">
-                      <Printer className="w-4 h-4" />
-                    </Button>
-                    
-                    {q.status === 'en_attente' && (
-                      <Button variant="default" size="sm" onClick={() => handleUpdateStatus(q.id, 'en_consultation')}>
-                        Démarrer
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      <Button variant="outline" size="sm" onClick={() => handlePrintTicket(q)} title="Imprimer le ticket">
+                        <Printer className="w-4 h-4" />
                       </Button>
-                    )}
-                    {q.status === 'en_consultation' && (
-                      <Button variant="success" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(q.id, 'termine')}>
-                        Terminer
-                      </Button>
-                    )}
-                    {(q.status === 'en_attente' || q.status === 'en_consultation') && (
-                      <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => handleUpdateStatus(q.id, 'annule')} title="Annuler">
-                        <XCircle className="w-4 h-4" />
-                      </Button>
-                    )}
+                      
+                      {q.status === 'en_attente' && (
+                        <Button variant="default" size="sm" onClick={() => handleUpdateStatus(q.id, 'en_consultation')}>
+                          Démarrer
+                        </Button>
+                      )}
+                      {q.status === 'en_consultation' && (
+                        <Button variant="success" size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleUpdateStatus(q.id, 'termine')}>
+                          Terminer
+                        </Button>
+                      )}
+                      {(q.status === 'en_attente' || q.status === 'en_consultation') && (
+                        <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => handleUpdateStatus(q.id, 'annule')} title="Annuler">
+                          <XCircle className="w-4 h-4" />
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

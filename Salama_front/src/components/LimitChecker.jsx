@@ -30,8 +30,6 @@ const LimitChecker = () => {
   };
 
   useEffect(() => {
-    console.log('LimitChecker - Données de limites:', limits);
-    
     // Vérifier les limites au montage
     checkAllLimits();
 
@@ -53,15 +51,10 @@ const LimitChecker = () => {
   }, [limits]);
 
   const checkAllLimits = () => {
-    console.log('LimitChecker - Vérification des limites...');
-    
     Object.keys(LIMITS_CONFIG).forEach(limitType => {
       const limit = checkLimit(limitType);
-      console.log(`LimitChecker - ${limitType}:`, limit);
       
       if (limit.reached && !sessionStorage.getItem(`limit_alert_${limitType}`)) {
-        console.log(`LimitChecker - Limite ${limitType} atteinte! Affichage de l'alerte.`);
-        
         // Marquer comme alerté pour éviter les doublons dans cette session
         sessionStorage.setItem(`limit_alert_${limitType}`, 'true');
         
@@ -105,11 +98,6 @@ const LimitChecker = () => {
   // Exposer la fonction globalement pour utilisation dans d'autres composants
   useEffect(() => {
     window.checkSubscriptionLimit = canPerformAction;
-    // Fonction de test pour vérifier manuellement les limites
-    window.testLimitAlerts = () => {
-      console.log('Test manuel des limites...');
-      checkAllLimits();
-    };
     return () => {
       delete window.checkSubscriptionLimit;
       delete window.testLimitAlerts;

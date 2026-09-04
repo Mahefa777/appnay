@@ -14,11 +14,58 @@ use Illuminate\Support\Facades\Validator;
 
 class SubscriptionUpgradeRequestController extends Controller
 {
+    /**
+     * Résout l'établissement associé à la requête (via token personnel, token établissement, header ou auth user)
+     */
+    private function resolveEtablissement(Request $request): ?Etablissement
+    {
+        // 1. Via header X-Etablissement-Id
+        $etabId = $request->header('X-Etablissement-Id') ?? $request->get('etablissement_id');
+        if ($etabId) {
+            $etab = Etablissement::where('id', $etabId)->where('is_active', true)->first();
+            if ($etab) return $etab;
+        }
+
+        // 2. Via header X-Etablissement-Token, X-Personnel-Token ou Bearer Token
+        $token = $request->header('X-Etablissement-Token') ?? $request->header('X-Personnel-Token') ?? $request->bearerToken();
+        if ($token) {
+            $etab = Etablissement::where('token_permanent', $token)
+                ->orWhere('api_token', $token)
+                ->where('is_active', true)
+                ->first();
+            if ($etab) return $etab;
+
+            $personnel = \App\Models\Personnel::where('api_token', $token)->where('is_active', true)->first();
+            if ($personnel && $personnel->etablissement_id) {
+                return Etablissement::where('id', $personnel->etablissement_id)->where('is_active', true)->first();
+            }
+        }
+
+        // 3. Via user authentifié (Personnel ou Etablissement)
+        $user = auth()->user() ?? $request->user();
+        if ($user) {
+            if ($user instanceof Etablissement) {
+                return $user;
+            }
+            if ($user instanceof \App\Models\Personnel && $user->etablissement_id) {
+                return Etablissement::where('id', $user->etablissement_id)->where('is_active', true)->first();
+            }
+            if (!empty($user->etablissement_id)) {
+                $etab = Etablissement::where('id', $user->etablissement_id)->where('is_active', true)->first();
+                if ($etab) return $etab;
+            }
+            if (method_exists($user, 'etablissement') && $user->etablissement) {
+                return $user->etablissement;
+            }
+        }
+
+        return null;
+    }
+
     // ── Soumettre une demande d'upgrade (personnel de l'établissement) ──
     public function store(Request $request): JsonResponse
     {
-        $user = auth()->user() ?? $request->user();
-        $etablissement = $user->etablissement ?? null;
+        $etablissement = $this->resolveEtablissement($request);
 
         if (!$etablissement) {
             return response()->json([
@@ -99,8 +146,7 @@ class SubscriptionUpgradeRequestController extends Controller
     // ── Historique des demandes de l'établissement connecté ──
     public function myRequests(Request $request): JsonResponse
     {
-        $user = auth()->user() ?? $request->user();
-        $etablissement = $user->etablissement ?? null;
+        $etablissement = $this->resolveEtablissement($request);
 
         if (!$etablissement) {
             return response()->json([

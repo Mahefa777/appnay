@@ -29,11 +29,17 @@ class CheckModuleAccess
             ], 401);
         }
 
-        // ── 2. Récupérer l'abonnement le plus récent (même expiré) ───────
-        $subscription = $etablissement->subscriptions()
+        // ── 2. Récupérer l'abonnement actif en priorité, sinon le plus récent ───────
+        $subscription = $etablissement->activeSubscription()
             ->with('plan.moduleAccesses')
-            ->latest('created_at')
             ->first();
+
+        if (!$subscription) {
+            $subscription = $etablissement->subscriptions()
+                ->with('plan.moduleAccesses')
+                ->latest('created_at')
+                ->first();
+        }
 
         // ── 3. Aucun abonnement → modules toujours disponibles seulement ─
         if (!$subscription) {
@@ -115,7 +121,7 @@ class CheckModuleAccess
         }
 
         // Via personnel authentifié
-        $user = auth()->user() ?? auth('api')->user();
+        $user = auth()->user() ?? $request->user();
         if ($user) {
             if ($user instanceof Etablissement) return $user;
             if (!empty($user->etablissement_id)) {

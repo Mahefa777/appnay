@@ -1,7 +1,22 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertModal } from './ui/Modal';
+import { 
+  AlertTriangle, 
+  Users, 
+  UserCog, 
+  HardDrive, 
+  Sparkles, 
+  ArrowRight, 
+  X,
+  ShieldAlert
+} from 'lucide-react';
+import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 
+/**
+ * Modale d'alerte de limite d'abonnement affichée au premier plan (z-[9999]).
+ * Instructions claires et précises sans superflu.
+ * Le bouton de redirection vers l'abonnement n'apparaît que pour les rôles autorisés (admin, gérant, responsable, etc.).
+ */
 const LimitExceededModal = ({ 
   isOpen, 
   onClose, 
@@ -9,100 +24,185 @@ const LimitExceededModal = ({
   limitName,
   currentUsage,
   limit,
+  message,
   onUpgrade
 }) => {
   const navigate = useNavigate();
+  const { personnel } = usePersonnel();
 
-  const handleViewSubscription = () => {
-    navigate('/abonnement');
-    onClose();
-  };
+  // Déterminer si le personnel connecté a le droit d'accéder au module abonnement
+  const userPoste = (personnel?.poste || '').toLowerCase().trim();
+  const canManageSubscription = !personnel || ['admin', 'gerant', 'responsable', 'directeur'].includes(userPoste);
 
-  const getLimitIcon = () => {
-    switch (limitType) {
-      case 'patients':
-        return (
-          <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-          </svg>
-        );
-      case 'staff':
-        return (
-          <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-          </svg>
-        );
-      case 'storage':
-        return (
-          <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-          </svg>
-        );
-      default:
-        return (
-          <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-          </svg>
-        );
+  // Verrouiller le défilement quand la modale est active et fermer avec Échap
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const handleGoToSubscription = () => {
+    if (onUpgrade) {
+      onUpgrade();
+    } else {
+      navigate('/mon-abonnement');
+      onClose();
     }
   };
 
+  // Nom d'affichage normalisé
+  const getDisplayName = () => {
+    if (limitName) return limitName;
+    switch (limitType) {
+      case 'patients':
+        return 'patients';
+      case 'staff':
+        return 'membres du personnel';
+      case 'storage':
+        return 'espace de stockage';
+      default:
+        return 'quota';
+    }
+  };
+
+  // Icône selon le type de limite
+  const renderLimitIcon = () => {
+    switch (limitType) {
+      case 'patients':
+        return <Users className="h-7 w-7 text-amber-600" />;
+      case 'staff':
+        return <UserCog className="h-7 w-7 text-amber-600" />;
+      case 'storage':
+        return <HardDrive className="h-7 w-7 text-amber-600" />;
+      default:
+        return <ShieldAlert className="h-7 w-7 text-amber-600" />;
+    }
+  };
+
+  const displayName = getDisplayName();
+  const usageNum = Number(currentUsage) || (limit ? Number(limit) : 0);
+  const limitNum = Number(limit) || usageNum;
+  const percentage = limitNum > 0 ? Math.min(Math.round((usageNum / limitNum) * 100), 100) : 100;
+
   return (
-    <AlertModal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Limite atteinte"
-      variant="warning"
-      buttonText="Fermer"
+    <div 
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="limit-modal-title"
     >
-      <div className="text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-yellow-100 mb-4">
-          {getLimitIcon()}
-        </div>
-        <h3 className="text-xl font-semibold text-gray-900 mb-3">
-          Limite de {limitName} atteinte
-        </h3>
-        <p className="text-gray-600 mb-4">
-          Vous avez atteint la limite de votre abonnement actuel.
-        </p>
-        
-        <div className="bg-gray-50 rounded-lg p-4 mb-4">
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-sm text-gray-600">Utilisation actuelle</span>
-            <span className="text-sm font-semibold text-gray-900">
-              {currentUsage} / {limit}
-            </span>
-          </div>
-          <div className="w-full bg-gray-200 rounded-full h-2.5">
-            <div 
-              className="bg-yellow-500 h-2.5 rounded-full" 
-              style={{ width: `${Math.min((currentUsage / limit) * 100, 100)}%` }}
-            ></div>
-          </div>
-        </div>
-
-        <p className="text-sm text-gray-500 mb-4">
-          Pour continuer à utiliser cette fonctionnalité, veuillez mettre à niveau votre plan d'abonnement.
-        </p>
-
+      <div 
+        className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all animate-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Bouton fermeture */}
         <button
-          onClick={handleViewSubscription}
-          className="w-full px-4 py-2 text-sm font-medium text-white bg-teal-600 rounded-md hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 mb-2"
+          onClick={onClose}
+          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+          aria-label="Fermer"
         >
-          Consulter Abonnement
+          <X className="w-5 h-5" />
         </button>
 
-        {onUpgrade && (
-          <button
-            onClick={onUpgrade}
-            className="w-full px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-          >
-            Voir les plans d'abonnement
-          </button>
-        )}
+        <div className="p-6 sm:p-7">
+          {/* Header icône */}
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200/60 flex items-center justify-center shrink-0 shadow-xs">
+              {renderLimitIcon()}
+            </div>
+            <div>
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 uppercase tracking-wide">
+                Abonnement
+              </span>
+              <h3 id="limit-modal-title" className="text-lg font-bold text-slate-900 leading-tight">
+                Limite atteinte
+              </h3>
+            </div>
+          </div>
+
+          {/* Jauge d'utilisation */}
+          <div className="bg-slate-50 border border-slate-100 rounded-xl p-3.5 mb-4">
+            <div className="flex justify-between items-center text-xs text-slate-600 mb-1.5">
+              <span className="font-medium capitalize">{displayName}</span>
+              <span className="font-bold text-slate-900 font-mono">
+                {usageNum} / {limitNum} ({percentage}%)
+              </span>
+            </div>
+            <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+              <div 
+                className="bg-amber-500 h-2 rounded-full transition-all duration-500" 
+                style={{ width: `${percentage}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Message clair et sans superflu */}
+          <div className="text-sm text-slate-600 leading-relaxed mb-6">
+            {canManageSubscription ? (
+              <p>
+                Vous avez atteint le quota maximal de <strong className="text-slate-800">{displayName}</strong> autorisé par votre formule. Mettez à niveau votre abonnement pour continuer à en ajouter.
+              </p>
+            ) : (
+              <p>
+                Le quota maximal de <strong className="text-slate-800">{displayName}</strong> a été atteint. Veuillez contacter un administrateur ou responsable de votre établissement pour mettre à niveau l'abonnement.
+              </p>
+            )}
+          </div>
+
+          {/* Actions conditionnelles selon le rôle */}
+          <div className="flex flex-col-reverse sm:flex-row items-center gap-2.5">
+            {canManageSubscription ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-medium text-sm transition-colors text-center"
+                >
+                  Fermer
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGoToSubscription}
+                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm shadow-md shadow-teal-600/20 transition-all text-center"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Mon abonnement</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm transition-colors shadow-sm text-center"
+              >
+                J'ai compris
+              </button>
+            )}
+          </div>
+        </div>
       </div>
-    </AlertModal>
+    </div>
   );
 };
 
 export default LimitExceededModal;
+

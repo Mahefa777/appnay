@@ -54,8 +54,6 @@ class CheckPersonnelRole
             return response()->json([
                 'success' => false,
                 'message' => 'Accès non autorisé pour votre rôle',
-                'required_role' => $roles,
-                'user_role' => $user->poste,
             ], 403);
         }
 

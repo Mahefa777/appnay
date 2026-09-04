@@ -221,12 +221,12 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Consultations</h1>
-          <p className="text-gray-600 mt-1">Gestion des consultations médicales</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Consultations</h1>
+          <p className="text-sm sm:text-base text-gray-600 mt-1">Gestion des consultations médicales</p>
         </div>
         <div className="flex gap-3 flex-wrap">
           <ExportButton
@@ -439,7 +439,7 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
                       </TableCell>
                       
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                           <Button
                             variant="outline"
                             size="sm"

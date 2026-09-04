@@ -57,10 +57,10 @@ const Modal = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 overflow-y-auto p-2 sm:p-4 md:p-6 flex min-h-full items-center justify-center">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 backdrop-blur-sm bg-white/30"
+        className="fixed inset-0 backdrop-blur-sm bg-black/40 transition-opacity"
         onClick={handleBackdropClick}
       />
       
@@ -68,21 +68,21 @@ const Modal = ({
       <div
         ref={modalRef}
         className={cn(
-          'relative z-50 w-full rounded-lg bg-white shadow-xl',
+          'relative z-50 w-full my-auto rounded-xl bg-white shadow-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden',
           sizeClasses[size],
           className
         )}
       >
         {/* Header */}
         {(title || showCloseButton) && (
-          <div className="flex items-center justify-between border-b px-6 py-4">
+          <div className="flex items-center justify-between border-b px-4 sm:px-6 py-3 sm:py-4 shrink-0 bg-white">
             {title && (
-              <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+              <h2 className="text-base sm:text-lg font-semibold text-gray-900 truncate pr-2">{title}</h2>
             )}
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors shrink-0"
               >
                 <svg
                   className="h-5 w-5"
@@ -103,7 +103,7 @@ const Modal = ({
         )}
         
         {/* Body */}
-        <div className="px-6 py-4">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 overflow-y-auto flex-1">
           {children}
         </div>
       </div>
@@ -113,21 +113,21 @@ const Modal = ({
 
 // Composant ModalHeader
 const ModalHeader = ({ children, className }) => (
-  <div className={cn('border-b px-6 py-4', className)}>
+  <div className={cn('border-b px-4 sm:px-6 py-3 sm:py-4 shrink-0 bg-white', className)}>
     {children}
   </div>
 );
 
 // Composant ModalBody
 const ModalBody = ({ children, className }) => (
-  <div className={cn('px-6 py-4', className)}>
+  <div className={cn('px-4 sm:px-6 py-3 sm:py-4 overflow-y-auto flex-1', className)}>
     {children}
   </div>
 );
 
 // Composant ModalFooter
 const ModalFooter = ({ children, className }) => (
-  <div className={cn('border-t px-6 py-4', className)}>
+  <div className={cn('border-t px-4 sm:px-6 py-3 sm:py-4 shrink-0 bg-gray-50 flex flex-col-reverse sm:flex-row sm:justify-end gap-2', className)}>
     {children}
   </div>
 );

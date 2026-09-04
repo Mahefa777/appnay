@@ -37,6 +37,7 @@ export default function TraitementsPage() {
   const [search, setSearch] = useState('');
   const [dateDebut, setDateDebut] = useState('');
   const [dateFin, setDateFin] = useState('');
+  const [statutFilter, setStatutFilter] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -53,36 +54,42 @@ export default function TraitementsPage() {
   // Charger les données
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const [dataRes, statsRes] = await Promise.all([
         apiService.getTraitements({ 
           search, 
           date_debut: dateDebut, 
           date_fin: dateFin, 
+          statut: statutFilter,
           page, 
           per_page: 15 
         }),
         apiService.getStatistiquesTraitements()
       ]);
       
-      if (dataRes.success) {
-        setData(dataRes.data.data || []);
-        setTotal(dataRes.data.total || 0);
-        setTotalPages(dataRes.data.last_page || 1);
+      if (dataRes && dataRes.success) {
+        const list = Array.isArray(dataRes.data)
+          ? dataRes.data
+          : (dataRes.data?.data || []);
+        setData(list);
+        setTotal(dataRes.data?.total !== undefined ? dataRes.data.total : list.length);
+        setTotalPages(dataRes.data?.last_page || 1);
+        setError('');
       } else {
-        setError('Erreur lors du chargement des données');
+        setError(dataRes?.message || 'Erreur lors du chargement des données');
       }
       
-      if (statsRes.success) {
-        setStats(statsRes.data);
+      if (statsRes && statsRes.success) {
+        setStats(statsRes.data || { total: 0, ce_mois: 0, cette_semaine: 0 });
       }
     } catch (err) {
       console.error('Fetch data error:', err);
-      setError('Erreur de connexion au serveur');
+      setError(err?.message || 'Erreur de connexion au serveur');
     } finally {
       setLoading(false);
     }
-  }, [page, search, dateDebut, dateFin]);
+  }, [page, search, dateDebut, dateFin, statutFilter]);
 
   // Effets
   useEffect(() => {
@@ -410,6 +417,7 @@ export default function TraitementsPage() {
     setSearch('');
     setDateDebut('');
     setDateFin('');
+    setStatutFilter('');
   };
 
   return (
@@ -436,39 +444,39 @@ export default function TraitementsPage() {
       </div>
 
       {/* Cartes statistiques */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 mb-6">
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Total dossiers</CardTitle>
+          <CardHeader className="pb-3 p-3 sm:p-4">
+            <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Total traitements</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
-              <FileText className="h-8 w-8 text-blue-600" />
+              <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.total}</p>
+              <Pill className="h-6 w-6 sm:h-8 sm:w-8 text-teal-600" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Ce mois</CardTitle>
+          <CardHeader className="pb-3 p-3 sm:p-4">
+            <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Ce mois</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.ce_mois}</p>
-              <Calendar className="h-8 w-8 text-teal-600" />
+              <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.ce_mois}</p>
+              <Calendar className="h-6 w-6 sm:h-8 sm:w-8 text-teal-600" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-gray-600">Cette semaine</CardTitle>
+          <CardHeader className="pb-3 p-3 sm:p-4">
+            <CardTitle className="text-xs sm:text-sm font-medium text-gray-600">Cette semaine</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-3 sm:p-4">
             <div className="flex items-center justify-between">
-              <p className="text-2xl font-bold text-gray-900">{stats.cette_semaine}</p>
-              <Clock className="h-8 w-8 text-purple-600" />
+              <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.cette_semaine}</p>
+              <Clock className="h-6 w-6 sm:h-8 sm:w-8 text-purple-600" />
             </div>
           </CardContent>
         </Card>
@@ -476,13 +484,14 @@ export default function TraitementsPage() {
 
       {/* Filtres */}
       <Card>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <CardContent className="p-4 sm:p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <Input
-                placeholder="Rechercher par nom/prénom/téléphone..."
+                placeholder="Rechercher..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                className="text-sm"
               />
             </div>
             <div>
@@ -491,6 +500,7 @@ export default function TraitementsPage() {
                 placeholder="Date début"
                 value={dateDebut}
                 onChange={(e) => setDateDebut(e.target.value)}
+                className="text-sm"
               />
             </div>
             <div>
@@ -499,11 +509,23 @@ export default function TraitementsPage() {
                 placeholder="Date fin"
                 value={dateFin}
                 onChange={(e) => setDateFin(e.target.value)}
+                className="text-sm"
               />
+            </div>
+            <div className="flex items-end">
+              <select
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm"
+                value={statutFilter}
+                onChange={(e) => setStatutFilter(e.target.value)}
+              >
+                <option value="">Tous les types</option>
+                <option value="traitement_continue">Traitement continu</option>
+                <option value="hospitalise">Hospitalisation</option>
+              </select>
             </div>
           </div>
           <div className="flex justify-end mt-4">
-            <Button variant="outline" onClick={resetFilters} size="sm">
+            <Button variant="outline" onClick={resetFilters} size="sm" className="w-full sm:w-auto">
               Réinitialiser
             </Button>
           </div>
@@ -512,7 +534,7 @@ export default function TraitementsPage() {
 
       {/* Tableau */}
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-4 sm:p-6">
           {loading ? (
             <div className="text-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
@@ -532,28 +554,33 @@ export default function TraitementsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>#</TableHead>
+                    <TableHead className="hidden sm:table-cell">#</TableHead>
                     <TableHead>Nom</TableHead>
-                    <TableHead>Prénom</TableHead>
+                    <TableHead className="hidden sm:table-cell">Prénom</TableHead>
                     <TableHead>Type</TableHead>
-                    <TableHead>Âge</TableHead>
-                    <TableHead>Téléphone</TableHead>
-                    <TableHead>TA</TableHead>
-                    <TableHead>T°</TableHead>
-                    <TableHead>SpO2</TableHead>
-                    <TableHead>FC</TableHead>
-                    <TableHead>Glyc.</TableHead>
-                    <TableHead>Nb Méd.</TableHead>
-                    <TableHead>Date</TableHead>
+                    <TableHead className="hidden md:table-cell">Âge</TableHead>
+                    <TableHead className="hidden lg:table-cell">Téléphone</TableHead>
+                    <TableHead className="hidden xl:table-cell">TA</TableHead>
+                    <TableHead className="hidden xl:table-cell">T°</TableHead>
+                    <TableHead className="hidden xl:table-cell">SpO2</TableHead>
+                    <TableHead className="hidden xl:table-cell">FC</TableHead>
+                    <TableHead className="hidden xl:table-cell">Glyc.</TableHead>
+                    <TableHead className="hidden lg:table-cell">Nb Méd.</TableHead>
+                    <TableHead className="hidden sm:table-cell">Date</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.map((entry, index) => (
                     <TableRow key={entry.id}>
-                      <TableCell>{((page - 1) * 15) + index + 1}</TableCell>
-                      <TableCell className="font-medium">{entry.nom}</TableCell>
-                      <TableCell>{entry.prenom}</TableCell>
+                      <TableCell className="hidden sm:table-cell">{((page - 1) * 15) + index + 1}</TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1">
+                          <span>{entry.nom}</span>
+                          <span className="sm:hidden text-xs text-gray-500">{entry.prenom}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">{entry.prenom}</TableCell>
                       <TableCell>
                         {entry.statut === 'hospitalise' ? (
                           <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs">🏥 Hospitalisé</Badge>
@@ -565,30 +592,21 @@ export default function TraitementsPage() {
                           <Badge className="bg-teal-100 text-teal-700 border-teal-200 text-xs">💊 Continu</Badge>
                         )}
                       </TableCell>
-                      <TableCell>{entry.age || '-'}</TableCell>
-                      <TableCell>{entry.telephone || '-'}</TableCell>
-                      <TableCell>{entry.ta || '-'}</TableCell>
-                      <TableCell>{entry.temperature || '-'}</TableCell>
-                      <TableCell>{entry.spo2 || '-'}</TableCell>
-                      <TableCell>{entry.fc || '-'}</TableCell>
-                      <TableCell>{entry.glycemie || '-'}</TableCell>
-                      <TableCell>
+                      <TableCell className="hidden md:table-cell">{entry.age || '-'}</TableCell>
+                      <TableCell className="hidden lg:table-cell">{entry.telephone || '-'}</TableCell>
+                      <TableCell className="hidden xl:table-cell">{entry.ta || '-'}</TableCell>
+                      <TableCell className="hidden xl:table-cell">{entry.temperature || '-'}</TableCell>
+                      <TableCell className="hidden xl:table-cell">{entry.spo2 || '-'}</TableCell>
+                      <TableCell className="hidden xl:table-cell">{entry.fc || '-'}</TableCell>
+                      <TableCell className="hidden xl:table-cell">{entry.glycemie || '-'}</TableCell>
+                      <TableCell className="hidden lg:table-cell">
                         <Badge variant="outline">
                           {entry.traitements?.length || 0}
                         </Badge>
                       </TableCell>
-                      <TableCell>{formatDate(entry.created_at)}</TableCell>
+                      <TableCell className="hidden sm:table-cell">{formatDate(entry.created_at)}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleViewPlan(entry)}
-                            className="flex items-center gap-1 text-teal-600 border-teal-200 hover:bg-teal-50"
-                            title="Plan de traitement"
-                          >
-                            <Pill className="h-3 w-3" />
-                          </Button>
+                        <div className="flex items-center justify-end gap-1 flex-wrap">
                           <Button
                             variant="outline"
                             size="sm"

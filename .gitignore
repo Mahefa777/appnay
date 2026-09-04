@@ -17,3 +17,7 @@ SYNTHESE_FILTRES_TEMPS_REEL.md
 # =========================
 SalamaBack/.env
 **.env
+*.sql
+check_*.php
+test_*.php
+tmp_*.js

@@ -14,7 +14,8 @@ class PersonnelAuthController extends Controller
     {
         $existingCount = \App\Models\Personnel::where('etablissement_id', $request->etablissement_id)->count();
 
-        $allowedPostes = ['admin', 'gerant', 'medecin', 'docteur', 'infirmiere', 'pharmacien', 'responsable'];
+        // Admin non autorisé via l'inscription publique
+        $allowedPostes = ['gerant', 'medecin', 'docteur', 'infirmiere', 'pharmacien', 'responsable'];
 
         $request->validate([
             'etablissement_id' => 'required|exists:etablissements,id',
@@ -43,8 +44,13 @@ class PersonnelAuthController extends Controller
                     if ($currentStaff >= $staffLimit) {
                         return response()->json([
                             'success' => false,
-                            'message' => "Limite du personnel atteinte ($currentStaff/$staffLimit). Contactez l'administrateur.",
+                            'message' => "Limite du personnel atteinte ($currentStaff/$staffLimit). Veuillez mettre à niveau votre abonnement.",
                             'code' => 'STAFF_LIMIT_EXCEEDED',
+                            'limit_type' => 'staff',
+                            'limit_name' => 'membres du personnel',
+                            'current_usage' => $currentStaff,
+                            'limit' => $staffLimit,
+                            'upgrade_required' => true,
                         ], 403);
                     }
                 }
@@ -74,9 +80,10 @@ class PersonnelAuthController extends Controller
             ], 201);
 
         } catch (\Exception $e) {
+            \Log::error('Personnel register error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur lors de l\'inscription'
             ], 500);
         }
     }
@@ -91,17 +98,44 @@ class PersonnelAuthController extends Controller
 
         try {
 
-            $parts  = explode(' ', trim($request->nom_complet), 2);
-            $prenom = $parts[0] ?? '';
-            $nom    = $parts[1] ?? '';
+            $input = trim($request->nom_complet);
+            $inputClean = strtolower($input);
+            $etabId = (int) $request->etablissement_id;
 
-            $personnel = Personnel::where('etablissement_id', $request->etablissement_id)
+            $personnel = Personnel::where('etablissement_id', $etabId)
                 ->where('is_active', true)
-                ->where(function($q) use ($prenom, $nom) {
-                    $q->where(function($q2) use ($prenom, $nom) {
-                        $q2->whereRaw('LOWER(prenom) = ?', [strtolower($prenom)])
-                           ->whereRaw('UPPER(nom) = ?', [strtoupper($nom)]);
-                    });
+                ->where(function($q) use ($inputClean) {
+                    $q->whereRaw('LOWER(email) = ?', [$inputClean])
+                      ->orWhereRaw('LOWER(nom) = ?', [$inputClean])
+                      ->orWhereRaw('LOWER(prenom) = ?', [$inputClean])
+                      ->orWhereRaw('LOWER(CONCAT(prenom, " ", nom)) = ?', [$inputClean])
+                      ->orWhereRaw('LOWER(CONCAT(nom, " ", prenom)) = ?', [$inputClean])
+                      ->orWhereRaw('LOWER(CONCAT(prenom, nom)) = ?', [str_replace(' ', '', $inputClean)])
+                      ->orWhereRaw('LOWER(CONCAT(nom, prenom)) = ?', [str_replace(' ', '', $inputClean)]);
+
+                    if (str_contains($inputClean, ' ')) {
+                        $words = array_values(array_filter(explode(' ', $inputClean)));
+                        if (count($words) >= 2) {
+                            $firstWord = $words[0];
+                            $remainingWords = implode(' ', array_slice($words, 1));
+                            $lastWord = end($words);
+                            $firstWords = implode(' ', array_slice($words, 0, -1));
+
+                            $q->orWhere(function($sub) use ($firstWord, $remainingWords) {
+                                $sub->whereRaw('LOWER(prenom) = ?', [$firstWord])
+                                    ->whereRaw('LOWER(nom) = ?', [$remainingWords]);
+                            })->orWhere(function($sub) use ($firstWord, $remainingWords) {
+                                $sub->whereRaw('LOWER(nom) = ?', [$firstWord])
+                                    ->whereRaw('LOWER(prenom) = ?', [$remainingWords]);
+                            })->orWhere(function($sub) use ($firstWords, $lastWord) {
+                                $sub->whereRaw('LOWER(prenom) = ?', [$firstWords])
+                                    ->whereRaw('LOWER(nom) = ?', [$lastWord]);
+                            })->orWhere(function($sub) use ($firstWords, $lastWord) {
+                                $sub->whereRaw('LOWER(nom) = ?', [$firstWords])
+                                    ->whereRaw('LOWER(prenom) = ?', [$lastWord]);
+                            });
+                        }
+                    }
                 })
                 ->first();
 
@@ -121,12 +155,13 @@ class PersonnelAuthController extends Controller
 
             $token = bin2hex(random_bytes(40));
             $personnel->api_token = $token;
-            $personnel->api_token_expires_at = now()->addDays(30);
+            $personnel->api_token_expires_at = now()->addDays(2); // Expiration en 2 jours
             $personnel->save();
 
             return response()->json([
                 'success'   => true,
                 'token'     => $token,
+                'expires_at'=> $personnel->api_token_expires_at->toISOString(),
                 'personnel' => [
                     'id'               => $personnel->id,
                     'nom_complet'      => $personnel->nom_complet,
@@ -143,16 +178,42 @@ class PersonnelAuthController extends Controller
                 'errors'  => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
+            \Log::error('Personnel login error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => 'Erreur lors de la connexion'
             ], 500);
         }
     }
 
+    public function refresh(Request $request)
+    {
+        $token = $request->bearerToken() ?? $request->header('X-Personnel-Token');
+        if (!$token) {
+            return response()->json(['success' => false, 'message' => 'Token manquant'], 401);
+        }
+
+        $personnel = Personnel::where('api_token', $token)->first();
+        if (!$personnel || !$personnel->is_active) {
+            return response()->json(['success' => false, 'message' => 'Token invalide ou compte inactif'], 401);
+        }
+
+        $newToken = bin2hex(random_bytes(40));
+        $personnel->api_token = $newToken;
+        $personnel->api_token_expires_at = now()->addDays(2);
+        $personnel->save();
+
+        return response()->json([
+            'success'    => true,
+            'token'      => $newToken,
+            'expires_at' => $personnel->api_token_expires_at->toISOString(),
+            'message'    => 'Token rafraîchi avec succès'
+        ]);
+    }
+
     public function logout(Request $request)
     {
-        $token = $request->bearerToken();
+        $token = $request->bearerToken() ?? $request->header('X-Personnel-Token');
         if (!$token) {
             return response()->json(['success' => false, 'message' => 'Token manquant'], 401);
         }

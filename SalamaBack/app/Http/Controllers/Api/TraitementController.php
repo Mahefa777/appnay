@@ -39,6 +39,10 @@ class TraitementController extends Controller
             $query->whereDate('created_at', '<=', $request->get('date_fin'));
         }
 
+        if ($request->filled('statut')) {
+            $query->where('statut', $request->get('statut'));
+        }
+
         $query->orderBy('created_at', 'desc');
 
         $perPage = $request->get('per_page', 15);

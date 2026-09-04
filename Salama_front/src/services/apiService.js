@@ -786,6 +786,15 @@ class ApiService {
     }
   }
 
+  async loginEtablissementWithCode(code) {
+    try {
+      const response = await apiClient.post('/etablissement/login-with-code', { code });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   async createEtablissement(data) {
     try {
       const response = await apiClient.post('/etablissement/create', data);
@@ -907,12 +916,10 @@ class ApiService {
 
   async registerPersonnel(data) {
     try {
-        console.log('Données envoyées:', data); // 
-        const response = await apiClient.post('/personnel/register', data);
-        return this.handleResponse(response);
+      const response = await apiClient.post('/personnel/register', data);
+      return this.handleResponse(response);
     } catch (error) {
-        console.log('Erreur détaillée:', error.response?.data); // 
-        return this.handleError(error);
+      return this.handleError(error);
     }
   }
 
@@ -1243,6 +1250,44 @@ class ApiService {
     }
   }
 
+  // ============= CODES D'INVITATION ÉTABLISSEMENT (Admin) =============
+
+  async getInvitationCodes(params = {}) {
+    try {
+      const response = await apiClient.get('/admin/invitation-codes', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createInvitationCode(data) {
+    try {
+      const response = await apiClient.post('/admin/invitation-codes', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async toggleInvitationCode(id) {
+    try {
+      const response = await apiClient.put(`/admin/invitation-codes/${id}/toggle`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteInvitationCode(id) {
+    try {
+      const response = await apiClient.delete(`/admin/invitation-codes/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // ============= PARAMÈTRES CENTRE (Admin) =============
 
   async getParametresCentre() {
@@ -1279,6 +1324,50 @@ class ApiService {
       const response = await apiClient.post('/admin/parametres/upload-logo', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= PARAMÈTRES GLOBAUX DU SYSTÈME (SuperAdmin) =============
+
+  async getSuperadminSettings() {
+    try {
+      const response = await apiClient.get('/admin/settings');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateSuperadminSettings(data) {
+    try {
+      const response = await apiClient.put('/admin/settings', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async uploadSuperadminLogo(file) {
+    try {
+      const formData = new FormData();
+      formData.append('logo', file);
+      const response = await apiClient.post('/admin/settings/logo', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= INFORMATIONS PUBLIQUES DE LA PLATEFORME (Support, Contact) =============
+
+  async getPlatformInfo() {
+    try {
+      const response = await apiClient.get('/platform/info');
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);

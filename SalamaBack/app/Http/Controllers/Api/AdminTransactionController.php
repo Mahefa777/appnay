@@ -277,7 +277,7 @@ class AdminTransactionController extends Controller
     public function stats(Request $request)
     {
         $period   = $request->get('period', 'all');
-        $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+        $dateFrom = ($period && $period !== 'all') ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
 
         // ── Isolation par etablissement ──
         $personnel = auth()->user() ?? $request->user();
@@ -302,9 +302,12 @@ class AdminTransactionController extends Controller
         $consultations = $consultationsQuery->get();
         $analyses      = $analysesQuery ? $analysesQuery->get() : collect();
 
-        $total_consultation_revenue = $consultations->where('statut_paiement', 'paye')->sum('montant');
-        $total_invoice_revenue      = $payments->sum('amount');
-        $total_analyse_revenue      = $analyses->where('statut_paiement', 'paye')->sum('montant');
+        $consultations_paye   = $consultations->where('statut_paiement', 'paye');
+        $consultations_impaye = $consultations->where('statut_paiement', '!=', 'paye');
+
+        $total_consultation_revenue = (float) $consultations_paye->sum('montant');
+        $total_invoice_revenue      = (float) $payments->sum('amount');
+        $total_analyse_revenue      = (float) $analyses->where('statut_paiement', 'paye')->sum('montant');
         $total_revenue              = $total_consultation_revenue + $total_invoice_revenue + $total_analyse_revenue;
 
         return response()->json([
@@ -314,6 +317,13 @@ class AdminTransactionController extends Controller
                 'consultation_revenue' => round($total_consultation_revenue, 2),
                 'invoice_revenue'      => round($total_invoice_revenue, 2),
                 'analyse_revenue'      => round($total_analyse_revenue, 2),
+                'consultations' => [
+                    'count_total'   => $consultations->count(),
+                    'count_paye'    => $consultations_paye->count(),
+                    'paye'          => round($total_consultation_revenue, 2),
+                    'count_impaye'  => $consultations_impaye->count(),
+                    'impaye'        => round((float) $consultations_impaye->sum('montant'), 2),
+                ],
                 'total_invoices'       => $invoices->count(),
                 'total_invoice_amount' => round($invoices->sum('total_amount'), 2),
                 'paid_amount'          => round($invoices->sum('paid_amount'), 2),
@@ -333,7 +343,7 @@ class AdminTransactionController extends Controller
     public function invoiceStats(Request $request)
     {
         $period   = $request->get('period', 'all');
-        $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+        $dateFrom = ($period && $period !== 'all') ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
 
         $personnel = auth()->user() ?? $request->user();
         $etabId    = $personnel?->etablissement_id;
@@ -384,7 +394,7 @@ class AdminTransactionController extends Controller
     public function paymentStats(Request $request)
     {
         $period   = $request->get('period', 'all');
-        $dateFrom = $period !== 'all' ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+        $dateFrom = ($period && $period !== 'all') ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
 
         $personnel = auth()->user() ?? $request->user();
         $etabId    = $personnel?->etablissement_id;
@@ -404,18 +414,44 @@ class AdminTransactionController extends Controller
         $payments = $paymentsQuery->get();
         $monthly  = $monthlyQuery->groupBy('mois')->orderBy('mois')->get();
 
+        $cashSum         = (float) $payments->where('payment_method', 'cash')->sum('amount');
+        $creditCardSum   = (float) $payments->where('payment_method', 'credit_card')->sum('amount');
+        $bankTransferSum = (float) $payments->where('payment_method', 'bank_transfer')->sum('amount');
+        $insuranceSum    = (float) $payments->where('payment_method', 'insurance')->sum('amount');
+        $mobileMoneySum  = (float) $payments->where('payment_method', 'mobile_money')->sum('amount');
+
+        // Si aucun paiement enregistré via invoices/payments mais des consultations payées existent, imputer le montant aux espèces (cash)
+        if ($payments->count() === 0) {
+            $consultationsPaid = Consultation::when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                ->when($dateFrom, fn($q) => $q->whereDate('created_at', '>=', $dateFrom))
+                ->where('statut_paiement', 'paye')
+                ->sum('montant');
+            $cashSum += (float) $consultationsPaid;
+        }
+
+        $parMethodeMap = [
+            'cash'          => round($cashSum, 2),
+            'credit_card'   => round($creditCardSum, 2),
+            'bank_transfer' => round($bankTransferSum, 2),
+            'insurance'     => round($insuranceSum, 2),
+            'mobile_money'  => round($mobileMoneySum, 2),
+        ];
+
+        $parMethodeList = [
+            ['method' => 'cash', 'total' => round($cashSum, 2)],
+            ['method' => 'credit_card', 'total' => round($creditCardSum, 2)],
+            ['method' => 'bank_transfer', 'total' => round($bankTransferSum, 2)],
+            ['method' => 'insurance', 'total' => round($insuranceSum, 2)],
+            ['method' => 'mobile_money', 'total' => round($mobileMoneySum, 2)],
+        ];
+
         return response()->json([
             'success' => true,
             'data' => [
                 'total'         => $payments->count(),
-                'montant_total' => round($payments->sum('amount'), 2),
-                'par_methode'   => [
-                    'cash'          => round($payments->where('payment_method', 'cash')->sum('amount'), 2),
-                    'credit_card'   => round($payments->where('payment_method', 'credit_card')->sum('amount'), 2),
-                    'bank_transfer' => round($payments->where('payment_method', 'bank_transfer')->sum('amount'), 2),
-                    'insurance'     => round($payments->where('payment_method', 'insurance')->sum('amount'), 2),
-                    'mobile_money'  => round($payments->where('payment_method', 'mobile_money')->sum('amount'), 2),
-                ],
+                'montant_total' => round(array_sum($parMethodeMap), 2),
+                'par_methode'   => $parMethodeList,
+                'par_methode_map' => $parMethodeMap,
                 'mensuel' => $monthly,
             ],
         ]);
@@ -423,7 +459,41 @@ class AdminTransactionController extends Controller
 
     public function combinedStats(Request $request)
     {
-        return $this->stats($request);
+        $period   = $request->get('period', 'all');
+        $dateFrom = ($period && $period !== 'all') ? Carbon::now()->subDays((int)$period)->startOfDay() : null;
+
+        $personnel = auth()->user() ?? $request->user();
+        $etabId    = $personnel?->etablissement_id;
+
+        // Base stats
+        $statsResponse = $this->stats($request);
+        $baseData      = $statsResponse->getData(true)['data'] ?? [];
+
+        // Breakdown mensuel des consultations (payé vs impayé)
+        $monthlyConsultations = Consultation::selectRaw('
+                DATE_FORMAT(created_at, "%Y-%m") as mois,
+                SUM(CASE WHEN statut_paiement = "paye" THEN montant ELSE 0 END) as paye,
+                SUM(CASE WHEN statut_paiement != "paye" THEN montant ELSE 0 END) as impaye,
+                SUM(COALESCE(montant, 0)) as total
+            ')
+            ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+            ->when($dateFrom, fn($q) => $q->whereDate('created_at', '>=', $dateFrom))
+            ->groupBy('mois')
+            ->orderBy('mois')
+            ->get();
+
+        $baseData['revenus_consultations'] = $monthlyConsultations;
+        $baseData['revenus_mensuels']      = $monthlyConsultations;
+        $baseData['revenus_par_service']   = [
+            'consultations' => (float) ($baseData['consultation_revenue'] ?? 0),
+            'analyses'      => (float) ($baseData['analyse_revenue'] ?? 0),
+            'factures'      => (float) ($baseData['invoice_revenue'] ?? 0),
+        ];
+
+        return response()->json([
+            'success' => true,
+            'data'    => $baseData,
+        ]);
     }
 
     public function invoiceDetail(int $id)

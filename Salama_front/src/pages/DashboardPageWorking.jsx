@@ -233,12 +233,12 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Tableau de bord</h1>
-          <p className="text-gray-600">Bienvenue {etablissement?.nom ? `à ${etablissement.nom}` : 'au Centre Médical Salama'}</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Tableau de bord</h1>
+          <p className="text-sm sm:text-base text-gray-600">Bienvenue {etablissement?.nom ? `à ${etablissement.nom}` : 'au Centre Médical Salama'}</p>
         </div>
         <div className="flex gap-3">
           <Button 
@@ -255,7 +255,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
@@ -335,7 +335,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
               recentConsultations.map((consultation) => (
                 <div key={consultation.id} className="flex items-center justify-between p-3 border rounded-lg">
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
                       <h4 className="font-medium">{consultation.patient?.nom_complet || 'Patient'}</h4>
                       <Badge className={getStatusColor(consultation.statut)}>
                         {getConsultationStatutLabel(consultation.statut)}
@@ -344,7 +344,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
                         {getPaymentStatusLabel(consultation.statut_paiement)}
                       </Badge>
                     </div>
-                    <div className="flex items-center gap-4 text-sm text-gray-600">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-sm text-gray-600">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-4 w-4" />
                         {consultation.created_at ? new Date(consultation.created_at).toLocaleDateString('fr-FR') : consultation.date || '--'}
@@ -382,7 +382,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
             <CardDescription>Revenus mensuels des 6 derniers mois</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64 relative">
+            <div className="h-56 sm:h-64 relative">
               <Line data={revenueData} options={revenueOptions} />
             </div>
           </CardContent>
@@ -397,7 +397,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
             <CardDescription>Nombre de consultations par mois</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64 relative">
+            <div className="h-56 sm:h-64 relative">
               <Bar data={consultationsData} options={consultationsOptions} />
             </div>
           </CardContent>

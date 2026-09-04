@@ -82,8 +82,7 @@ class EtablissementAuthController extends Controller
     public function verifyToken(Request $request)
     {
         $token = $request->bearerToken()
-            ?? $request->header('X-Etablissement-Token')
-            ?? $request->get('token');
+            ?? $request->header('X-Etablissement-Token');
 
         if (!$token) {
             return response()->json(['success' => false, 'message' => 'Token manquant'], 401);

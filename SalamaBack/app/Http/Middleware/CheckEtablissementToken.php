@@ -18,19 +18,39 @@ class CheckEtablissementToken
         $token = $request->header('X-Etablissement-Token')
             ?? $request->bearerToken();
 
-        if (!$token) {
-            return response()->json(['message' => 'Token manquant'], 401);
+        if ($token) {
+            $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
+                ->where('is_active', true)
+                ->first();
+
+            if ($etablissement) {
+                $request->merge(['etablissement_id' => $etablissement->id]);
+                return $next($request);
+            }
         }
 
-        $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
-            ->where('is_active', true)
-            ->first();
-
-        if (!$etablissement) {
-            return response()->json(['message' => 'Token invalide'], 403);
+        // Fallback 1: check if Personnel or User is already authenticated
+        $user = auth()->user() ?? $request->user();
+        if ($user) {
+            return $next($request);
         }
 
-        $request->merge(['etablissement_id' => $etablissement->id]);
-        return $next($request);
+        // Fallback 2: authenticate personnel token from request headers
+        $personnelToken = $request->bearerToken() ?? $request->header('X-Personnel-Token');
+        if ($personnelToken) {
+            $personnel = \App\Models\Personnel::where('api_token', $personnelToken)
+                ->where('is_active', true)
+                ->first();
+            if ($personnel) {
+                if ($personnel->api_token_expires_at && $personnel->api_token_expires_at->isPast()) {
+                    return response()->json(['success' => false, 'message' => 'Token expiré'], 401);
+                }
+                auth()->setUser($personnel);
+                $request->setUserResolver(function () use ($personnel) { return $personnel; });
+                return $next($request);
+            }
+        }
+
+        return response()->json(['success' => false, 'message' => 'Token manquant ou invalide'], 401);
     }
 }

@@ -67,8 +67,8 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8|confirmed',
-            'role' => 'sometimes|string|in:admin,doctor,nurse,pharmacist,secretary,manager'
+            'password' => 'required|string|min:6|confirmed',
+            'role' => 'sometimes|string|in:doctor,nurse,pharmacist,secretary,manager'
         ]);
 
         if ($validator->fails()) {
@@ -195,31 +195,28 @@ class AuthController extends Controller
     public function forgotPassword(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'email' => 'required|email|exists:users,email',
+            'email' => 'required|email',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Validation failed',
+                'message' => 'Adresse email invalide',
                 'errors' => $validator->errors()
             ], 422);
         }
 
         $user = User::where('email', $request->email)->first();
-        $token = Str::random(60);
-        
-        // Store reset token (you might want to create a password_resets table)
-        $user->reset_token = $token;
-        $user->reset_token_expires_at = Carbon::now()->addHours(1);
-        $user->save();
-
-        // Send email (implement email sending logic)
-        // Mail::to($user->email)->send(new PasswordResetMail($token));
+        if ($user) {
+            $token = Str::random(60);
+            $user->reset_token = $token;
+            $user->reset_token_expires_at = Carbon::now()->addHours(1);
+            $user->save();
+        }
 
         return response()->json([
             'success' => true,
-            'message' => 'Un email de réinitialisation a été envoyé'
+            'message' => 'Si cet email correspond à un compte, un lien de réinitialisation sera envoyé'
         ]);
     }
 

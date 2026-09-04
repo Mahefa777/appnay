@@ -274,9 +274,10 @@ export function exportAnalyseToWord(analyse, settings = {}) {
     type: 'application/msword;charset=utf-8',
   });
 
-  const cleanNom = (analyse.nom || 'Patient').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const cleanPrenom = (analyse.prenom || '').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const fileName = `Resultat_Analyse_${cleanNom}_${cleanPrenom}_${analyse.date_analyse || 'export'}.doc`;
+  const cleanNom = (analyse.nom || 'Patient').replace(/[^a-zA-Z0-9]/g, ' ');
+  const datePart = analyse.date_analyse ? analyse.date_analyse.split('T')[0] : 'export';
+  const cleanDate = datePart.replace(/-/g, ' ');
+  const fileName = `Resultat Analyse ${cleanNom.trim()} ${cleanDate}.doc`;
 
   const link = document.createElement('a');
   const url = URL.createObjectURL(blob);

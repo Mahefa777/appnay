@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
@@ -33,142 +33,144 @@ import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import NotificationDropdown from './NotificationDropdown.jsx';
 import GlobalSearchInput from './GlobalSearchInput.jsx';
-import { usePermissions } from '../hooks/usePermissions.jsx';
 import { useAbonnement } from '../contexts/AbonnementContext.jsx';
 import SubscriptionAlert from './SubscriptionAlert.jsx';
 import { toast } from 'sonner';
+
+const ROLES_ADMIN = ['admin', 'gerant', 'responsable'];
+const ROLES_MEDICAL = [...ROLES_ADMIN, 'medecin', 'docteur'];
+const ROLES_PARAMEDICAL = [...ROLES_MEDICAL, 'infirmiere'];
+const ROLES_ACCUEIL = [...ROLES_PARAMEDICAL, 'secretaire', 'receptionniste'];
 
 const navigation = [
   {
     name: 'Dashboard',
     href: '/dashboard',
     icon: LayoutDashboard,
-    permission: null,
-    // pas de module → toujours visible
+    roles: ['*'], // Tout le personnel
   },
   {
     name: 'Patients',
     href: '/patients',
     icon: Users,
-    permission: 'patients.view',
     module: 'patients',
+    roles: [...ROLES_ACCUEIL, 'laborantin'],
   },
   {
     name: 'File d\'attente',
     href: '/waiting-queue',
     icon: Clock,
-    permission: null,
     module: 'waiting_queue',
+    roles: ROLES_ACCUEIL,
   },
   {
     name: 'Consultations',
     href: '/consultations',
     icon: Stethoscope,
-    permission: 'consultations.view',
     module: 'consultations',
+    roles: ROLES_ACCUEIL,
   },
   {
     name: 'Registre PF',
     href: '/registre-pf',
     icon: FileText,
-    permission: null,
     module: 'registre_pf',
+    roles: ROLES_PARAMEDICAL,
   },
   {
     name: 'Analyses',
     href: '/analyses',
     icon: Microscope,
-    permission: null,
     module: 'laboratory',
+    roles: [...ROLES_MEDICAL, 'laborantin'],
   },
   {
     name: 'Traitements',
     href: '/traitements',
     icon: Pill,
-    permission: null,
     module: 'treatments',
+    roles: [...ROLES_PARAMEDICAL, 'pharmacien'],
   },
   {
     name: 'Pharmacies',
     href: '/pharmacies',
     icon: Building2,
-    permission: null,
     module: 'pharmacy',
+    roles: [...ROLES_MEDICAL, 'pharmacien'],
   },
   {
     name: 'Médicaments',
     href: '/medicaments',
     icon: Package,
-    permission: null,
     module: 'pharmacy',
+    roles: [...ROLES_PARAMEDICAL, 'pharmacien'],
   },
   {
     name: 'Matériel',
     href: '/materiel',
     icon: Activity,
-    permission: null,
     module: 'equipment',
+    roles: ROLES_PARAMEDICAL,
   },
-  {
-    name: 'Documents médicaux',
-    href: '/medical-documents',
-    icon: FileText,
-    permission: null,
-    module: 'medical_documents',
-  },
-  {
-    name: 'Multi-sites',
-    href: '/multi-location',
-    icon: Building2,
-    permission: null,
-    module: 'multi_location',
-  },
+  // {
+  //   name: 'Documents médicaux',
+  //   href: '/medical-documents',
+  //   icon: FileText,
+  //   module: 'medical_documents',
+  //   roles: [...ROLES_MEDICAL, 'secretaire', 'receptionniste'],
+  // },
+  // {
+  //   name: 'Multi-sites',
+  //   href: '/multi-location',
+  //   icon: Building2,
+  //   module: 'multi_location',
+  //   roles: ROLES_ADMIN,
+  // },
   {
     name: 'Registre CPN/Echo/PF',
     href: '/registre-cpn-echo-pf',
     icon: HeartPulse,
-    permission: 'echo_cpn.view',
     module: 'registre_cpn',
+    roles: ROLES_PARAMEDICAL,
   },
   {
     name: 'Statistiques',
     href: '/statistics',
     icon: BarChart3,
-    permission: null,
     module: 'statistics',
+    roles: ROLES_MEDICAL,
   },
   {
     name: 'Dashboard Finances',
     href: '/transactions/dashboard',
     icon: BarChart3,
-    permission: null,
     module: 'financial_dashboard',
+    roles: ROLES_ADMIN,
   },
   {
     name: 'Mouvements',
     href: '/transactions',
     icon: CreditCard,
-    permission: null,
     module: 'billing',
+    roles: ROLES_ADMIN,
   },
   {
     name: 'Utilisateurs',
     href: '/users',
     icon: UserCog,
-    permission: 'admin',
+    roles: ['admin', 'gerant'],
   },
   {
     name: 'Paramètres',
     href: '/settings',
     icon: Settings,
-    permission: 'admin',
+    roles: ['admin', 'gerant'],
   },
   {
     name: 'Mon abonnement',
     href: '/mon-abonnement',
     icon: CreditCard,
-    permission: null,
-    // pas de module → toujours visible
+    roles: ROLES_ADMIN,
   },
 ];
 
@@ -181,19 +183,8 @@ export default function LayoutNew() {
   // Nom et logo depuis SettingsContext (parametres_centre)
   const { nomCentre, logoUrl } = useSettings();
   const { isModuleAutorise } = useAbonnement();
-  
-  // Ajouter timestamp pour éviter le cache du navigateur
-  const logoWithTimestamp = logoUrl ? `${logoUrl}?t=${Date.now()}` : null;
-  const { 
-    canAccessConsultations, 
-    canAccessPatients, 
-    canAccessAnalyses, 
-    canAccessTraitements, 
-    canAccessMedicaments, 
-    canAccessRDV, 
-    canAccessPersonnels,
-    isAdmin
-  } = usePermissions();
+  // Logo depuis SettingsContext ou EtablissementContext
+  const logoSrc = logoUrl || etablissement?.logo || null;
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -208,20 +199,43 @@ export default function LayoutNew() {
     setShowLogoutConfirm(false);
   };
 
+  // Verrouillage du scroll et gestion touche Escape pour la sidebar mobile
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && sidebarOpen) {
+        setSidebarOpen(false);
+      }
+    };
+    if (sidebarOpen) {
+      document.body.style.overflow = 'hidden';
+      window.addEventListener('keydown', handleKeyDown);
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [sidebarOpen]);
+
   const filteredNavigation = navigation.filter(item => {
-    // Vérifier l'accès par module (pour les modules premium)
+    // 1. Vérifier l'accès par module (selon le plan d'abonnement)
     if (item.module && !isModuleAutorise(item.module)) return false;
     
-    // Vérifier les permissions
-    if (!item.permission) return true;
-    if (item.permission === 'admin') return isAdmin();
-    if (item.permission === 'consultations.view') return canAccessConsultations();
-    if (item.permission === 'patients.view') return canAccessPatients();
-    if (item.permission === 'analyses.view') return canAccessAnalyses();
-    if (item.permission === 'traitements.view') return canAccessTraitements();
-    if (item.permission === 'medicaments.view') return canAccessMedicaments();
-    if (item.permission === 'rdv.view') return canAccessRDV();
-    if (item.permission === 'personnels.view') return canAccessPersonnels();
+    // 2. Vérifier le poste du personnel connecté
+    const userPoste = (personnel?.poste || '').toLowerCase().trim();
+    
+    // Si l'utilisateur est admin ou gérant, il a accès à tous les modules activés
+    if (userPoste === 'admin' || userPoste === 'gerant') {
+      return true;
+    }
+
+    if (item.roles) {
+      if (item.roles.includes('*')) return true;
+      if (!userPoste) return false;
+      return item.roles.includes(userPoste);
+    }
+
     return true;
   });
 
@@ -231,7 +245,7 @@ export default function LayoutNew() {
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 z-40 lg:hidden bg-gray-600 bg-opacity-75"
+          className="fixed inset-0 z-40 lg:hidden bg-slate-900/60 backdrop-blur-xs transition-opacity"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -243,10 +257,9 @@ export default function LayoutNew() {
       `}>
         <div className="flex items-center justify-between h-16 px-6 flex-shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="flex items-center gap-2 min-w-0">
-            {logoWithTimestamp ? (
+            {logoSrc ? (
               <img
-                key={logoWithTimestamp}
-                src={logoWithTimestamp}
+                src={logoSrc}
                 alt="Logo"
                 className="h-10 w-auto max-w-10 object-contain flex-shrink-0"
                 onError={(e) => { e.target.style.display = 'none'; }}
@@ -320,30 +333,31 @@ export default function LayoutNew() {
       </div>
 
       {/* Main content */}
-      <div className="lg:pl-64">
+      <div className="lg:pl-64 min-h-screen flex flex-col">
         {/* Top bar */}
-        <div className="sticky top-0 z-40 bg-white shadow-sm border-b border-gray-200">
-          <div className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center">
+        <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs shadow-xs border-b border-gray-200">
+          <div className="flex items-center justify-between h-14 sm:h-16 px-3 sm:px-4 lg:px-6">
+            <div className="flex items-center flex-1 min-w-0 mr-2">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden"
+                className="lg:hidden p-2 -ml-1.5 mr-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:outline-none transition-colors"
+                aria-label="Ouvrir le menu"
               >
-                <Menu className="h-6 w-6 text-gray-500" />
+                <Menu className="h-5 w-5 sm:h-6 sm:w-6" />
               </button>
               
-              <div className="ml-4 flex-1 md:ml-0 md:max-w-md">
+              <div className="flex-1 max-w-xs sm:max-w-sm md:max-w-md">
                 <GlobalSearchInput />
               </div>
             </div>
 
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
               <NotificationDropdown />
 
               {/* User menu */}
               <div className="relative">
-                <Button variant="ghost" size="sm" onClick={() => setShowLogoutConfirm(true)}>
-                  <LogOut className="h-5 w-5 text-gray-500" />
+                <Button variant="ghost" size="sm" onClick={() => setShowLogoutConfirm(true)} className="p-2 rounded-lg" title="Déconnexion">
+                  <LogOut className="h-4 w-4 sm:h-5 sm:w-5 text-gray-500 hover:text-red-600 transition-colors" />
                 </Button>
               </div>
             </div>
@@ -352,7 +366,7 @@ export default function LayoutNew() {
 
         {/* Page content */}
         <SubscriptionAlert />
-        <main className="p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 p-3 sm:p-4 md:p-6 w-full max-w-7xl mx-auto">
           <Outlet />
         </main>
 

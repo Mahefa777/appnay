@@ -292,6 +292,7 @@ export default function MedicinesPage() {
     try {
       const res = await apiService.put('/medicines/' + medicine.id + '/stock', {
         operation,
+        quantite: totalUnites,
         stock_quantity: totalUnites,
         motif: adjustForm.motif || null,
       });

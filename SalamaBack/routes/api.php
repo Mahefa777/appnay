@@ -103,12 +103,15 @@ Route::put('/notifications/read-all',  [App\Http\Controllers\Api\NotificationCon
 Route::get('/admin/parametres',        [App\Http\Controllers\Api\ParametresCentreController::class, 'index']);
 Route::put('/admin/parametres',        [App\Http\Controllers\Api\ParametresCentreController::class, 'update']);
 
-// Recherche globale
-Route::get('/search',                  [App\Http\Controllers\Api\GlobalSearchController::class, 'search']);
-Route::get('/search/global',           [App\Http\Controllers\Api\GlobalSearchController::class, 'search']);
+// Informations publiques sur la plateforme SaaS
+Route::get('/platform/info',           [App\Http\Controllers\Api\SuperadminSettingsController::class, 'publicInfo']);
 
 // ── Routes protégées par authentification personnel ──
 Route::middleware('personnel')->group(function () {
+
+// Recherche globale
+Route::get('/search',                  [App\Http\Controllers\Api\GlobalSearchController::class, 'search']);
+Route::get('/search/global',           [App\Http\Controllers\Api\GlobalSearchController::class, 'search']);
 
 
 // Patients (routes supplémentaires)
@@ -456,18 +459,19 @@ Route::prefix('inventory')->group(function () {
         Route::delete('/{id}', [App\Http\Controllers\Api\InventoryController::class, 'destroy']);
 });
 
-// ── Demandes d'upgrade d'abonnement (personnel de l'établissement) ──
-Route::post('subscription/upgrade-request', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'store']);
-Route::get('subscription/upgrade-requests/my', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'myRequests']);
-
-// ── Mon abonnement (personnel, limité à son propre établissement) ──
-Route::get('subscription/plans', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'indexPlans']);
 });
 
 // ── Auth Établissement (public — pas besoin d'être connecté) ──
-Route::post('/etablissement/login',        [EtablissementAuthController::class, 'login']);
-Route::get('/etablissement/verify-token',  [EtablissementAuthController::class, 'verifyToken']);
-Route::get('/subscription/current', [App\Http\Controllers\Api\AdminSubscriptionController::class, 'mySubscription']);
+Route::post('/etablissement/login',            [EtablissementAuthController::class, 'login']);
+Route::post('/etablissement/login-with-code',  [App\Http\Controllers\Api\InvitationCodeController::class, 'loginWithCode']);
+Route::get('/etablissement/verify-token',      [EtablissementAuthController::class, 'verifyToken']);
+
+// ── Mon abonnement (établissement & personnel) ──
+Route::get('/subscription/current',             [App\Http\Controllers\Api\AdminSubscriptionController::class, 'mySubscription']);
+Route::get('/subscription/plans',               [App\Http\Controllers\Api\AdminSubscriptionController::class, 'indexPlans']);
+Route::post('/subscription/upgrade-request',     [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'store']);
+Route::get('/subscription/upgrade-requests/my', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'myRequests']);
+
 Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request) {
     $token        = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
     $etablissementId = $request->header('X-Etablissement-Id');
@@ -638,10 +642,17 @@ Route::prefix('admin')->group(function () {
             Route::get('/{id}', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'show']);
             Route::post('/{id}/respond', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'respond']);
         });
+
+        // ── Paramètres globaux Super Admin ──
+        Route::prefix('settings')->group(function () {
+            Route::get('/',      [App\Http\Controllers\Api\SuperadminSettingsController::class, 'index']);
+            Route::put('/',      [App\Http\Controllers\Api\SuperadminSettingsController::class, 'update']);
+            Route::post('/logo', [App\Http\Controllers\Api\SuperadminSettingsController::class, 'uploadLogo']);
+        });
     });
 
     // ── Gestion de l'établissement (Admin / Gérant de l'établissement) ──
-    Route::middleware('personnel-role:admin,gerant')->group(function () {
+    Route::middleware('personnel-role:admin,gerant,responsable,directeur,comptable,medecin')->group(function () {
         // Gestion du personnel de l'établissement (filtré par etablissement_id)
         Route::get('utilisateurs',                      [App\Http\Controllers\Api\PersonnelManagerController::class, 'index']);
         Route::post('utilisateurs',                     [App\Http\Controllers\Api\PersonnelManagerController::class, 'store'])->middleware('limits:staff');
@@ -650,6 +661,12 @@ Route::prefix('admin')->group(function () {
         Route::delete('utilisateurs/{id}',              [App\Http\Controllers\Api\PersonnelManagerController::class, 'destroy']);
         Route::put('utilisateurs/{id}/actif',           [App\Http\Controllers\Api\PersonnelManagerController::class, 'toggleActif']);
         Route::put('utilisateurs/{id}/reset-password',  [App\Http\Controllers\Api\PersonnelManagerController::class, 'resetPassword']);
+
+        // Codes d'invitation établissement pour nouveaux PC
+        Route::get('invitation-codes',                  [App\Http\Controllers\Api\InvitationCodeController::class, 'index']);
+        Route::post('invitation-codes',                 [App\Http\Controllers\Api\InvitationCodeController::class, 'store']);
+        Route::put('invitation-codes/{id}/toggle',      [App\Http\Controllers\Api\InvitationCodeController::class, 'toggle']);
+        Route::delete('invitation-codes/{id}',          [App\Http\Controllers\Api\InvitationCodeController::class, 'destroy']);
 
 
         // Paramètres du centre (routes supplémentaires)
@@ -672,23 +689,24 @@ Route::prefix('admin')->group(function () {
 });
 
 // ---- Routes pour les nouvelles fonctionnalités (Centre Médical Complet) ----
-Route::middleware('module:waiting_queue')->group(function () {
-    Route::get('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'index']);
-    Route::post('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'store']);
-    Route::put('waiting-queues/{id}/status', [App\Http\Controllers\Api\WaitingQueueController::class, 'updateStatus']);
-    Route::delete('waiting-queues/{id}', [App\Http\Controllers\Api\WaitingQueueController::class, 'destroy']);
+Route::middleware('etablissement')->group(function () {
+    Route::middleware('module:waiting_queue')->group(function () {
+        Route::get('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'index']);
+        Route::post('waiting-queues', [App\Http\Controllers\Api\WaitingQueueController::class, 'store']);
+        Route::put('waiting-queues/{id}/status', [App\Http\Controllers\Api\WaitingQueueController::class, 'updateStatus']);
+        Route::delete('waiting-queues/{id}', [App\Http\Controllers\Api\WaitingQueueController::class, 'destroy']);
+    });
+
+    Route::middleware('module:medical_documents')->group(function () {
+        Route::apiResource('medical-documents', App\Http\Controllers\MedicalDocumentController::class);
+    });
+
+    Route::apiResource('departments', App\Http\Controllers\DepartmentController::class);
+    Route::apiResource('insurances', App\Http\Controllers\InsuranceController::class);
+    Route::apiResource('payments', App\Http\Controllers\PaymentController::class);
+    Route::apiResource('admissions', App\Http\Controllers\AdmissionController::class);
+    Route::apiResource('patient-insurances', App\Http\Controllers\PatientInsuranceController::class);
+    Route::get('patient-insurances/by-patient/{patientId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByPatient']);
+    Route::get('patient-insurances/by-insurance/{insuranceId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByInsurance']);
 });
-
-
-Route::middleware('module:medical_documents')->group(function () {
-    Route::apiResource('medical-documents', App\Http\Controllers\MedicalDocumentController::class);
-});
-
-Route::apiResource('departments', App\Http\Controllers\DepartmentController::class);
-Route::apiResource('insurances', App\Http\Controllers\InsuranceController::class);
-Route::apiResource('payments', App\Http\Controllers\PaymentController::class);
-Route::apiResource('admissions', App\Http\Controllers\AdmissionController::class);
-Route::apiResource('patient-insurances', App\Http\Controllers\PatientInsuranceController::class);
-Route::get('patient-insurances/by-patient/{patientId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByPatient']);
-Route::get('patient-insurances/by-insurance/{insuranceId}', [App\Http\Controllers\PatientInsuranceController::class, 'getByInsurance']);
 });

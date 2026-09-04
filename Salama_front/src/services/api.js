@@ -56,6 +56,21 @@ api.interceptors.response.use(
       localStorage.removeItem('personnel_data');
       dispatchRedirectToLogin();
     }
+    // Quand un module n'est pas inclus dans l'abonnement, notifier le contexte
+    // pour que la sidebar le masque immédiatement
+    if (error.response?.status === 403) {
+      const data = error.response?.data;
+      if (data?.code === 'MODULE_NOT_INCLUDED' && data?.module_key) {
+        window.dispatchEvent(new CustomEvent('module:blocked', {
+          detail: { moduleKey: data.module_key }
+        }));
+      }
+      if (data?.code === 'LIMIT_EXCEEDED' || data?.code === 'STAFF_LIMIT_EXCEEDED') {
+        window.dispatchEvent(new CustomEvent('limitExceeded', {
+          detail: data
+        }));
+      }
+    }
     return Promise.reject(error);
   }
 );

@@ -72,6 +72,7 @@ class AuthService {
           config.url?.startsWith('/admin/stats') ||
           config.url?.startsWith('/admin/upgrade-requests') ||
           config.url?.startsWith('/admin/plans') ||
+          config.url?.startsWith('/admin/settings') ||
           (typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52'));
 
         const isEtablissementRoute = config.url?.includes('/etablissement/');
@@ -180,6 +181,13 @@ class AuthService {
             detail: error.response.data
           });
           window.dispatchEvent(limitAlertEvent);
+        }
+
+        // Quand un module n'est pas inclus dans l'abonnement, notifier la sidebar
+        if (error.response?.status === 403 && error.response?.data?.code === 'MODULE_NOT_INCLUDED' && error.response?.data?.module_key) {
+          window.dispatchEvent(new CustomEvent('module:blocked', {
+            detail: { moduleKey: error.response.data.module_key }
+          }));
         }
 
         return Promise.reject(error);

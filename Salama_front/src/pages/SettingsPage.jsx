@@ -8,8 +8,9 @@ import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import {
   Save, Building2, CheckCircle2, Upload, Link2,
-  X, ImageIcon, Loader2
+  X, ImageIcon, Loader2, Headphones
 } from 'lucide-react';
+import SupportContactModal from '../components/SupportContactModal.jsx';
 
 export default function SettingsPage() {
   const { settings, reload, updateSettings } = useSettings();
@@ -27,6 +28,7 @@ export default function SettingsPage() {
   const [saving, setSaving]         = useState(false);
   const [saved, setSaved]           = useState(false);
   const [formErrors, setFormErrors] = useState({});
+  const [showSupportModal, setShowSupportModal] = useState(false);
 
   // Logo
   const [logoMode, setLogoMode]     = useState('url');   // 'url' | 'file'
@@ -92,7 +94,6 @@ export default function SettingsPage() {
     setUploadingLogo(true);
     try {
       const res = await apiService.uploadLogoParametres(logoFile);
-      console.log('Réponse upload logo:', res);
       
       if (res.success) {
         // Gérer différents formats de réponse possibles
@@ -109,8 +110,6 @@ export default function SettingsPage() {
           const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
           url = apiBaseUrl + url;
         }
-        
-        console.log('URL finale du logo:', url);
         
         setForm(prev => ({ ...prev, logo_url: url }));
         setLogoPreview(url);
@@ -216,18 +215,29 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       {/* En-tête */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Paramètres du centre</h1>
           <p className="text-sm text-gray-500 mt-1">
             Les modifications sont appliquées immédiatement sur toute l'application
           </p>
         </div>
-        {saved && (
-          <div className="flex items-center gap-2 text-green-600 text-sm font-medium animate-in fade-in duration-300">
-            <CheckCircle2 className="h-4 w-4" /> Appliqué en temps réel
-          </div>
-        )}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowSupportModal(true)}
+            className="border-teal-200 text-teal-700 hover:bg-teal-50 hover:border-teal-300 font-medium text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-2xs"
+          >
+            <Headphones className="w-4 h-4 text-teal-600" />
+            <span>Contacter le support</span>
+          </Button>
+          {saved && (
+            <div className="flex items-center gap-2 text-green-600 text-sm font-medium animate-in fade-in duration-300">
+              <CheckCircle2 className="h-4 w-4" /> Appliqué en temps réel
+            </div>
+          )}
+        </div>
       </div>
 
       <Card>
@@ -491,6 +501,39 @@ export default function SettingsPage() {
           </form>
         </CardContent>
       </Card>
+
+      {/* Carte Support & Assistance Technique */}
+      <Card className="border-teal-100 bg-gradient-to-r from-teal-50/60 to-emerald-50/60">
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Headphones className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">Support & Assistance Technique</h3>
+                <p className="text-xs text-gray-600 mt-0.5">
+                  Besoin d'aide pour configurer votre centre ou d'une assistance des superadministrateurs ?
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              onClick={() => setShowSupportModal(true)}
+              className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium shrink-0 px-4 py-2 inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <Headphones className="w-3.5 h-3.5" />
+              <span>Contacter le support</span>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Modale d'informations de support */}
+      <SupportContactModal
+        isOpen={showSupportModal}
+        onClose={() => setShowSupportModal(false)}
+      />
     </div>
   );
 }

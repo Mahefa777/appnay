@@ -1,16 +1,19 @@
 <?php
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class Personnel extends Authenticatable
 {
+    use SoftDeletes;
     use \App\Traits\BelongsToEtablissement;
 
     protected $table = 'personnel';
 
     protected $fillable = [
-        'etablissement_id', 'nom', 'prenom',
+        'etablissement_id', 'nom', 'prenom', 'email',
         'poste', 'password', 'is_active', 'api_token',
     ];
 
