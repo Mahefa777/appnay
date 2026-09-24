@@ -47,6 +47,7 @@ class Consultation extends Model
         
         // Clés étrangères
         'patient_id',
+        'session_id',
         'doctor_id',
         'etablissement_id',
         'personnel_id',
@@ -280,6 +281,22 @@ class Consultation extends Model
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class, 'patient_id');
+    }
+
+    /**
+     * Obtenir la session de soins liée
+     */
+    public function careSession(): BelongsTo
+    {
+        return $this->belongsTo(CareSession::class, 'session_id');
+    }
+
+    /**
+     * Obtenir les éléments facturables liés
+     */
+    public function billingItems()
+    {
+        return $this->morphMany(BillingItem::class, 'source');
     }
 
     /**

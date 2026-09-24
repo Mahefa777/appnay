@@ -627,8 +627,26 @@ class ApiService {
   
   async getDashboardStats() {
     try {
-      const response = await apiClient.get('/dashboard/stats');
-      return this.handleResponse(response);
+      const response = await apiClient.get('/dashboard/stats', {
+        params: { nocache: 1 }
+      });
+      const result = this.handleResponse(response);
+      const stats = result.data?.data || result.data || {};
+
+      return {
+        ...result,
+        data: {
+          ...stats,
+          total_patients: Number(stats.total_patients ?? stats.patients_count ?? 0),
+          total_consultations: Number(stats.total_consultations ?? stats.consultations_count ?? 0),
+          total_revenue: Number(stats.total_revenue ?? stats.revenue ?? 0),
+          new_patients_this_month: Number(stats.new_patients_this_month ?? stats.monthly_patients ?? 0),
+          consultations_this_month: Number(stats.consultations_this_month ?? stats.monthly_consultations ?? 0),
+          revenue_this_month: Number(stats.revenue_this_month ?? stats.monthly_revenue ?? 0),
+          payment_rate: Number(stats.payment_rate ?? 0),
+          paid_consultations: Number(stats.paid_consultations ?? 0),
+        }
+      };
     } catch (error) {
       return this.handleError(error);
     }
@@ -1629,6 +1647,176 @@ class ApiService {
   async removePatientFromQueue(id) {
     try {
       const response = await apiClient.delete(`/waiting-queues/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= SESSIONS DE SOINS (CARE SESSIONS) =============
+
+  async getCareSessions(params = {}) {
+    try {
+      const response = await apiClient.get('/care-sessions', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getCareSession(id) {
+    try {
+      const response = await apiClient.get(`/care-sessions/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getCareSessionTimeline(id) {
+    try {
+      const response = await apiClient.get(`/care-sessions/${id}/timeline`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createCareSession(patientId) {
+    try {
+      const response = await apiClient.post('/care-sessions', { patient_id: patientId });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async markCareSessionReadyToBill(id) {
+    try {
+      const response = await apiClient.post(`/care-sessions/${id}/ready-to-bill`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async closeCareSession(id) {
+    try {
+      const response = await apiClient.post(`/care-sessions/${id}/close`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async cancelCareSession(id, reason) {
+    try {
+      const response = await apiClient.post(`/care-sessions/${id}/cancel`, { reason });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async generateInvoiceFromSession(sessionId, data = {}) {
+    try {
+      const response = await apiClient.post(`/care-sessions/${sessionId}/generate-invoice`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= CATALOGUE & TARIFS (ADMIN/GÉRANT) =============
+
+  async getBillingCatalog() {
+    try {
+      const response = await apiClient.get('/billing/catalog');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createBillingService(data) {
+    try {
+      const response = await apiClient.post('/billing/catalog', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateBillingService(id, data) {
+    try {
+      const response = await apiClient.put(`/billing/catalog/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updateBillingServicePrice(id, price, reason = '') {
+    try {
+      const response = await apiClient.patch(`/billing/catalog/${id}/price`, { price, reason });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async toggleBillingServiceStatus(id) {
+    try {
+      const response = await apiClient.patch(`/billing/catalog/${id}/status`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= FACTURES & RÈGLEMENTS =============
+
+  async issueInvoice(id) {
+    try {
+      const response = await apiClient.post(`/invoices/${id}/issue`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async cancelInvoice(id, reason) {
+    try {
+      const response = await apiClient.post(`/invoices/${id}/cancel`, { reason });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async recordInvoicePayment(invoiceId, paymentData) {
+    try {
+      const response = await apiClient.post(`/invoices/${invoiceId}/payments`, paymentData);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async voidPayment(paymentId, reason) {
+    try {
+      const response = await apiClient.post(`/payments/${paymentId}/void`, { reason });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= AUDIT FINANCIER =============
+
+  async getFinancialAuditLogs(params = {}) {
+    try {
+      const response = await apiClient.get('/financial-audit-logs', { params });
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);

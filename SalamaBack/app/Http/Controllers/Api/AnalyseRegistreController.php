@@ -5,18 +5,26 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AnalyseRegistre;
 use App\Models\AnalyseRegistreExamen;
+use App\Models\Patient;
+use App\Services\CareSessionService;
+use App\Services\BillableItemService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
 class AnalyseRegistreController extends Controller
 {
+    public function __construct(
+        protected CareSessionService $sessionService,
+        protected BillableItemService $billableItemService
+    ) {}
+
     /**
      * Afficher la liste des analyses
      */
     public function index(Request $request): JsonResponse
     {
         try {
-            $query = AnalyseRegistre::with('examens');
+            $query = AnalyseRegistre::with(['examens', 'careSession', 'patient']);
 
             // ── Isolation par établissement ──
             $personnel = auth()->user() ?? $request->user();
@@ -66,7 +74,7 @@ class AnalyseRegistreController extends Controller
     }
 
     /**
-     * Créer une nouvelle analyse
+     * Créer une nouvelle analyse avec examens unitaires
      */
     public function store(Request $request): JsonResponse
     {
@@ -84,36 +92,82 @@ class AnalyseRegistreController extends Controller
                 $validated['date_analyse'] = \Carbon\Carbon::today()->format('Y-m-d');
             }
 
-            // Définir le statut par défaut si non fourni
-            if (!isset($validated['statut_paiement']) || empty($validated['statut_paiement'])) {
-                $validated['statut_paiement'] = 'non_paye';
+            // Statut de paiement 'non_paye' par défaut
+            $validated['statut_paiement'] = 'non_paye';
+            $validated['montant'] = 0.00;
+
+            // ── Résolution / Rattachement Patient & Session de soins ──
+            $patient = null;
+            if (!empty($validated['patient_id'])) {
+                $patient = Patient::find($validated['patient_id']);
+            }
+            if (!$patient && !empty($validated['nom']) && !empty($validated['prenom'])) {
+                $patient = Patient::where('nom', $validated['nom'])
+                    ->where('prenom', $validated['prenom'])
+                    ->first();
+
+                if (!$patient) {
+                    $patient = Patient::create([
+                        'nom' => $validated['nom'],
+                        'prenom' => $validated['prenom'],
+                        'age' => $validated['age'] ?? null,
+                        'sexe' => $validated['sexe'] ?? null,
+                        'address' => $validated['adresse'] ?? null,
+                        'phone' => $validated['telephone'] ?? null,
+                        'etablissement_id' => $validated['etablissement_id'] ?? 1,
+                    ]);
+                }
             }
 
-            // Définir le montant par défaut si non fourni
-            if (!isset($validated['montant']) || $validated['montant'] === null || $validated['montant'] === '') {
-                $validated['montant'] = 0.00;
-            } else {
-                $validated['montant'] = (float) $validated['montant'];
+            $session = null;
+            if ($patient) {
+                $validated['patient_id'] = $patient->id;
+                $session = $this->sessionService->getOrCreateActiveSession(
+                    $patient->id,
+                    $personnel?->id,
+                    $validated['etablissement_id'] ?? null
+                );
+                $validated['session_id'] = $session->id;
             }
 
             $analyse = AnalyseRegistre::create($validated);
 
-            // Ajouter les examens
+            // Ajouter les examens et enregistrer les prestations unitaires
             if ($request->has('examens') && is_array($request->get('examens'))) {
                 foreach ($request->get('examens') as $examenData) {
                     if (!empty($examenData['nom_examen'])) {
                         $examenData['analyse_registre_id'] = $analyse->id;
-                        AnalyseRegistreExamen::create($examenData);
+                        $examen = AnalyseRegistreExamen::create($examenData);
+
+                        // Si une session est active, créer le BillingItem pour chaque examen individuel
+                        if ($session) {
+                            try {
+                                $this->billableItemService->registerAct(
+                                    $session,
+                                    $examen,
+                                    'Examen: ' . $examen->nom_examen,
+                                    $examen->service_code ?? $examen->nom_examen,
+                                    1,
+                                    null,
+                                    null,
+                                    $personnel?->id
+                                );
+                            } catch (\Exception $e) {
+                                \Log::warning('Billing item registration failed for exam: ' . $e->getMessage());
+                            }
+                        }
                     }
                 }
             }
 
-            // Recharger avec les examens
-            $analyse->load('examens');
+            // Recharger avec les examens et relations
+            $analyse->load(['examens', 'patient', 'careSession']);
 
             return response()->json([
                 'success' => true,
                 'data' => $analyse,
+                'session_id' => $session?->id,
+                'session_number' => $session?->session_number,
                 'message' => 'Analyse créée avec succès'
             ], 201);
 

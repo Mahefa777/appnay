@@ -54,13 +54,16 @@ import RdvPage from './pages/RendezVousPage';
 // Module statistiques
 import StatisticsPage from './pages/StatisticsPage';
 
-// Pages admin
+// Pages admin & finances
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
 import TransactionsPage from './pages/TransactionsPage';
 import PaymentsPage from './pages/PaymentsPage';
 import InsurancesPage from './pages/InsurancesPage';
 import FinancialDashboardPage from './pages/FinancialDashboardPage';
+import CareSessionsPage from './pages/CareSessionsPage';
+import BillingCatalogSettingsPage from './pages/BillingCatalogSettingsPage';
+import FinancialAuditPage from './pages/FinancialAuditPage';
 
 const EchoCpnPage = () => (
   <div className="p-6">
@@ -407,6 +410,21 @@ function AppRouter() {
                   <FinancialDashboardPage />
                 </ModuleGuard>
               }
+            />
+
+            <Route
+              path="/care-sessions"
+              element={<CareSessionsPage />}
+            />
+
+            <Route
+              path="/billing-catalog"
+              element={<BillingCatalogSettingsPage />}
+            />
+
+            <Route
+              path="/financial-audit"
+              element={<FinancialAuditPage />}
             />
 
             <Route

@@ -15,6 +15,8 @@ class AnalyseRegistre extends Model
     protected $table = 'analyses_registre';
 
     protected $fillable = [
+        'session_id',
+        'patient_id',
         'date_analyse',
         'nom',
         'prenom',
@@ -116,6 +118,16 @@ class AnalyseRegistre extends Model
     public function examens()
     {
         return $this->hasMany(AnalyseRegistreExamen::class, 'analyse_registre_id');
+    }
+
+    public function patient()
+    {
+        return $this->belongsTo(Patient::class, 'patient_id');
+    }
+
+    public function careSession()
+    {
+        return $this->belongsTo(CareSession::class, 'session_id');
     }
 
     /**

@@ -15,7 +15,7 @@ class TraitementPatient extends Model
     protected $table = 'traitements_patients';
 
     protected $fillable = [
-        'patient_id', 'personnel_id', 'etablissement_id',
+        'session_id', 'patient_id', 'personnel_id', 'etablissement_id',
         'nom', 'prenom', 'age', 'sexe', 'adresse', 'profession', 'telephone',
         'ta', 'temperature', 'spo2', 'fc', 'glycemie', 'statut',
     ];
@@ -23,6 +23,11 @@ class TraitementPatient extends Model
     protected $casts = [
         'age' => 'string',
     ];
+
+    public function careSession(): BelongsTo
+    {
+        return $this->belongsTo(CareSession::class, 'session_id');
+    }
 
     public function traitements(): HasMany
     {

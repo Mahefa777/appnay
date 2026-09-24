@@ -133,6 +133,21 @@ class Patient extends Model
         return $this->belongsTo(Personnel::class, 'personnel_id');
     }
 
+    public function careSessions(): HasMany
+    {
+        return $this->hasMany(CareSession::class, 'patient_id');
+    }
+
+    public function billingItems(): HasMany
+    {
+        return $this->hasMany(BillingItem::class, 'patient_id');
+    }
+
+    public function getActiveCareSession(): ?CareSession
+    {
+        return $this->careSessions()->where('status', 'open')->latest()->first();
+    }
+
     /**
      * Dernière consultation (relation, pas d'accessor — évite N+1)
      */

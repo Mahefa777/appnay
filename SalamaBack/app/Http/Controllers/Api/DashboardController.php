@@ -352,29 +352,29 @@ class DashboardController extends Controller
             ];
         });
 
-        // RDV à venir filtrés par établissement
-        // Note: withoutGlobalScopes() car la table appointments n'a pas de colonne etablissement_id
-        $appointmentQuery = Appointment::withoutGlobalScopes()
-            ->with(['patient:id,nom,prenom'])
-            ->where('appointment_date', '>', $today)
-            ->where('appointment_date', '<=', Carbon::now()->addDays(7))
-            ->orderBy('appointment_date')
-            ->take(5);
+        // Le module rendez-vous est optionnel dans certaines installations.
+        $upcomingAppointments = collect();
+        if (Schema::hasTable('appointments')) {
+            $appointmentQuery = Appointment::withoutGlobalScopes()
+                ->with(['patient:id,nom,prenom'])
+                ->where('appointment_date', '>', $today)
+                ->where('appointment_date', '<=', Carbon::now()->addDays(7))
+                ->orderBy('appointment_date')
+                ->take(5);
 
-        // Pas de filtrage par etablissement_id pour appointments (colonne inexistante)
-
-        $upcomingAppointments = $appointmentQuery->get()->map(function ($a) {
-            return [
-                'id'           => $a->id,
-                'patient_name' => $a->patient
-                    ? ($a->patient->nom . ' ' . $a->patient->prenom)
-                    : 'Patient inconnu',
-                'doctor_name'  => 'Dr. ' . ($a->doctor_id ?? 'Non assigné'),
-                'date'         => $a->appointment_date,
-                'time'         => $a->appointment_time ?? '00:00',
-                'type'         => 'Rendez-vous',
-            ];
-        });
+            $upcomingAppointments = $appointmentQuery->get()->map(function ($a) {
+                return [
+                    'id'           => $a->id,
+                    'patient_name' => $a->patient
+                        ? ($a->patient->nom . ' ' . $a->patient->prenom)
+                        : 'Patient inconnu',
+                    'doctor_name'  => 'Dr. ' . ($a->doctor_id ?? 'Non assigné'),
+                    'date'         => $a->appointment_date,
+                    'time'         => $a->appointment_time ?? '00:00',
+                    'type'         => 'Rendez-vous',
+                ];
+            });
+        }
 
         return [
             'today_consultations'  => $todayConsultations,

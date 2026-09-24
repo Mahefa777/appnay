@@ -1,0 +1,166 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CareSession;
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
+use App\Models\BillingItem;
+use Illuminate\Support\Facades\DB;
+use Exception;
+
+class InvoiceService
+{
+    public function __construct(
+        protected FinancialAuditService $auditService
+    ) {}
+
+    /**
+     * Générer une facture à partir des billing_items 'pending' d'une session de soins.
+     */
+    public function generateFromSession(CareSession $session, ?array $selectedBillingItemIds = null, ?float $discountAmount = 0.0, ?int $personnelId = null): Invoice
+    {
+        return DB::transaction(function () use ($session, $selectedBillingItemIds, $discountAmount, $personnelId) {
+            $query = BillingItem::where('session_id', $session->id)
+                ->where('status', 'pending')
+                ->lockForUpdate();
+
+            if (!empty($selectedBillingItemIds)) {
+                $query->whereIn('id', $selectedBillingItemIds);
+            }
+
+            $items = $query->get();
+
+            if ($items->isEmpty()) {
+                throw new Exception('Aucun élément facturable en attente pour cette session.');
+            }
+
+            $subtotal = $items->sum('total_amount');
+            $discount = max(0, min($discountAmount ?? 0, $subtotal));
+            $totalAmount = round($subtotal - $discount, 2);
+
+            // Générer numéro de facture (format: FAC-YYYYMMDD-XXXX)
+            $datePrefix = date('Ymd');
+            $countToday = Invoice::where('etablissement_id', $session->etablissement_id)
+                ->whereDate('created_at', today())
+                ->count() + 1;
+            $invoiceNumber = sprintf('FAC-%s-%04d', $datePrefix, $countToday);
+
+            while (Invoice::where('invoice_number', $invoiceNumber)->exists()) {
+                $countToday++;
+                $invoiceNumber = sprintf('FAC-%s-%04d', $datePrefix, $countToday);
+            }
+
+            $userId = $personnelId ?? (auth()->user() ? auth()->user()->id : null);
+
+            $invoice = Invoice::create([
+                'invoice_number' => $invoiceNumber,
+                'etablissement_id' => $session->etablissement_id,
+                'patient_id' => $session->patient_id,
+                'session_id' => $session->id,
+                'invoice_date' => now()->toDateString(),
+                'due_date' => now()->addDays(7)->toDateString(),
+                'subtotal' => $subtotal,
+                'discount_amount' => $discount,
+                'total_amount' => $totalAmount,
+                'paid_amount' => 0.00,
+                'status' => 'draft',
+                'legacy' => false,
+            ]);
+
+            // Créer les InvoiceItem et marquer les BillingItem comme 'invoiced'
+            foreach ($items as $item) {
+                InvoiceItem::create([
+                    'invoice_id' => $invoice->id,
+                    'billing_item_id' => $item->id,
+                    'service_id' => $item->service_id,
+                    'label' => $item->label,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'total_amount' => $item->total_amount,
+                ]);
+
+                $item->update(['status' => 'invoiced']);
+            }
+
+            $this->auditService->log(
+                'invoice.created',
+                $invoice,
+                null,
+                [
+                    'invoice_number' => $invoiceNumber,
+                    'subtotal' => $subtotal,
+                    'total_amount' => $totalAmount,
+                    'items_count' => $items->count(),
+                ],
+                'Génération de facture depuis session de soins'
+            );
+
+            return $invoice->load(['invoiceItems', 'patient', 'careSession']);
+        });
+    }
+
+    /**
+     * Émettre officiellement une facture (passe à 'issued' / verrouillée).
+     */
+    public function issue(Invoice $invoice, ?int $personnelId = null): Invoice
+    {
+        if ($invoice->status !== 'draft') {
+            throw new Exception('Seule une facture en brouillon peut être émise.');
+        }
+
+        $userId = $personnelId ?? (auth()->user() ? auth()->user()->id : null);
+
+        $invoice->update([
+            'status' => 'issued',
+            'issued_at' => now(),
+            'issued_by' => $userId,
+        ]);
+
+        $this->auditService->log(
+            'invoice.issued',
+            $invoice,
+            ['status' => 'draft'],
+            ['status' => 'issued', 'issued_at' => now()->toDateTimeString()],
+            'Émission officielle de facture'
+        );
+
+        return $invoice;
+    }
+
+    /**
+     * Annuler une facture (revert les items en 'pending').
+     */
+    public function cancel(Invoice $invoice, string $reason, ?int $personnelId = null): Invoice
+    {
+        if ($invoice->status === 'paid' || $invoice->paid_amount > 0) {
+            throw new Exception('Impossible d\'annuler une facture contenant des paiements enregistrés. Veuillez annuler les paiements d\'abord.');
+        }
+
+        return DB::transaction(function () use ($invoice, $reason) {
+            $oldStatus = $invoice->status;
+
+            // Revert les billing items associés à 'pending'
+            $invoice->invoiceItems()->with('billingItem')->get()->each(function ($line) {
+                if ($line->billingItem) {
+                    $line->billingItem->update(['status' => 'pending']);
+                }
+            });
+
+            $invoice->update([
+                'status' => 'cancelled',
+                'notes' => trim($invoice->notes . "\nAnnulation: " . $reason),
+            ]);
+
+            $this->auditService->log(
+                'invoice.cancelled',
+                $invoice,
+                ['status' => $oldStatus],
+                ['status' => 'cancelled', 'reason' => $reason],
+                $reason
+            );
+
+            return $invoice;
+        });
+    }
+}

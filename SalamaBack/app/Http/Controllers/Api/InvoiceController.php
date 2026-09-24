@@ -4,103 +4,154 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
+use App\Models\CareSession;
+use App\Services\InvoiceService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Exception;
 
 class InvoiceController extends Controller
 {
-    public function index(): JsonResponse
+    public function __construct(
+        protected InvoiceService $invoiceService
+    ) {}
+
+    /**
+     * Liste des factures avec pagination et filtres.
+     */
+    public function index(Request $request): JsonResponse
     {
-        $invoices = Invoice::with(['patient', 'consultation'])->get();
+        $query = Invoice::with(['patient', 'careSession', 'payments']);
+
+        if ($request->filled('patient_id')) {
+            $query->where('patient_id', $request->get('patient_id'));
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->get('status'));
+        }
+
+        if ($request->filled('date')) {
+            $query->whereDate('invoice_date', $request->get('date'));
+        }
+
+        $invoices = $query->orderBy('invoice_date', 'desc')->paginate($request->get('per_page', 15));
 
         return response()->json([
             'success' => true,
-            'data' => $invoices
+            'data' => $invoices,
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    /**
+     * Génération d'une facture depuis une session de soins.
+     */
+    public function generateFromSession(Request $request, $sessionId): JsonResponse
     {
+        $session = CareSession::findOrFail($sessionId);
+
         $validated = $request->validate([
-            'patient_id' => 'required|exists:patients,id',
-            'consultation_id' => 'nullable|exists:consultations,id',
-            'invoice_date' => 'required|date',
-            'due_date' => 'required|date|after_or_equal:invoice_date',
-            'total_amount' => 'required|numeric|min:0',
-            'paid_amount' => 'nullable|numeric|min:0',
-            'status' => 'sometimes|in:draft,sent,paid,overdue,cancelled',
-            'items' => 'nullable|array',
-            'notes' => 'nullable|string'
+            'billing_item_ids' => 'nullable|array',
+            'billing_item_ids.*' => 'integer|exists:billing_items,id',
+            'discount_amount' => 'nullable|numeric|min:0',
         ]);
 
-        // Generate invoice number
-        $invoiceNumber = 'FAC-' . date('Y') . '-' . str_pad(Invoice::count() + 1, 4, '0', STR_PAD_LEFT);
-        
-        $invoice = Invoice::create(array_merge(['invoice_number' => $invoiceNumber], $validated));
-        $invoice->load(['patient', 'consultation']);
+        try {
+            $invoice = $this->invoiceService->generateFromSession(
+                $session,
+                $validated['billing_item_ids'] ?? null,
+                $validated['discount_amount'] ?? 0.0
+            );
 
-        return response()->json([
-            'success' => true,
-            'data' => $invoice,
-            'message' => 'Facture créée avec succès'
-        ], 201);
+            return response()->json([
+                'success' => true,
+                'data' => $invoice,
+                'message' => 'Facture générée avec succès',
+            ], 201);
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
+    /**
+     * Détails d'une facture.
+     */
     public function show($id): JsonResponse
     {
-        $invoice = Invoice::with(['patient', 'consultation'])->findOrFail($id);
-
-        return response()->json([
-            'success' => true,
-            'data' => $invoice
-        ]);
-    }
-
-    public function update(Request $request, $id): JsonResponse
-    {
-        $invoice = Invoice::findOrFail($id);
-
-        $validated = $request->validate([
-            'invoice_date' => 'sometimes|date',
-            'due_date' => 'sometimes|date|after_or_equal:invoice_date',
-            'total_amount' => 'sometimes|numeric|min:0',
-            'paid_amount' => 'sometimes|numeric|min:0',
-            'status' => 'sometimes|in:draft,sent,paid,overdue,cancelled',
-            'items' => 'nullable|array',
-            'notes' => 'nullable|string'
-        ]);
-
-        $invoice->update($validated);
-        $invoice->load(['patient', 'consultation']);
+        $invoice = Invoice::with(['patient', 'careSession', 'invoiceItems', 'payments'])->findOrFail($id);
 
         return response()->json([
             'success' => true,
             'data' => $invoice,
-            'message' => 'Facture mise à jour avec succès'
         ]);
     }
 
-    public function destroy($id): JsonResponse
+    /**
+     * Émettre officiellement une facture.
+     */
+    public function issue($id): JsonResponse
     {
         $invoice = Invoice::findOrFail($id);
-        $invoice->delete();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Facture supprimée avec succès'
-        ]);
+        try {
+            $issued = $this->invoiceService->issue($invoice);
+
+            return response()->json([
+                'success' => true,
+                'data' => $issued,
+                'message' => 'Facture émise avec succès',
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
+    /**
+     * Annuler une facture.
+     */
+    public function cancel(Request $request, $id): JsonResponse
+    {
+        $request->validate([
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $invoice = Invoice::findOrFail($id);
+
+        try {
+            $cancelled = $this->invoiceService->cancel($invoice, $request->get('reason'));
+
+            return response()->json([
+                'success' => true,
+                'data' => $cancelled,
+                'message' => 'Facture annulée avec succès',
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Factures d'un patient.
+     */
     public function getByPatient($patientId): JsonResponse
     {
-        $invoices = Invoice::with(['consultation'])
+        $invoices = Invoice::with(['payments', 'invoiceItems'])
             ->where('patient_id', $patientId)
             ->orderBy('invoice_date', 'desc')
             ->get();
 
         return response()->json([
             'success' => true,
-            'data' => $invoices
+            'data' => $invoices,
         ]);
     }
 }

@@ -345,77 +345,15 @@ export default function ConsultationModal({
             {/* Admin Tab */}
             {activeTab === 'admin' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="montant" className="text-sm font-medium text-gray-700">
-                      Montant (Ar)
-                    </Label>
-                    <Input
-                      id="montant"
-                      name="montant"
-                      type="number"
-                      value={formData.montant}
-                      onChange={handleInputChange}
-                      placeholder="25000"
-                      className={errors.montant ? 'border-red-500' : ''}
-                    />
-                    {errors.montant && (
-                      <p className="mt-1 text-sm text-red-600 flex items-center gap-1">
-                        <AlertCircle className="h-4 w-4" />
-                        {errors.montant}
-                      </p>
-                    )}
+                <div className="bg-emerald-50/60 rounded-xl p-5 border border-emerald-200">
+                  <div className="flex items-center gap-2 text-emerald-800 font-semibold mb-1">
+                    <CheckCircle className="h-5 w-5 text-emerald-600" />
+                    Facturation Médicale Automatique
                   </div>
-
-                  <div>
-                    <Label htmlFor="statut_paiement" className="text-sm font-medium text-gray-700">
-                      Statut de paiement
-                    </Label>
-                    <Select 
-                      value={formData.statut_paiement} 
-                      onValueChange={(value) => handleSelectChange('statut_paiement', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Sélectionner" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="paye">
-                          <div className="flex items-center gap-2">
-                            <CheckCircle className="h-4 w-4 text-green-500" />
-                            Payée
-                          </div>
-                        </SelectItem>
-                        <SelectItem value="pending">
-                          <div className="flex items-center gap-2">
-                            <AlertCircle className="h-4 w-4 text-yellow-500" />
-                            En attente
-                          </div>
-                        </SelectItem>
-                        <SelectItem value="non_paye">
-                          <div className="flex items-center gap-2">
-                            <X className="h-4 w-4 text-red-500" />
-                            Impayée
-                          </div>
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  <p className="text-sm text-emerald-700">
+                    Cette consultation sera automatiquement rattachée à la session de soins du patient avec le statut <strong>"En attente"</strong>. Le tarif en vigueur défini par l'administration est appliqué côté serveur.
+                  </p>
                 </div>
-
-                {/* Payment Status Preview */}
-                {formData.statut_paiement && (
-                  <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                    <p className="text-sm font-medium text-gray-700 mb-2">Aperçu du statut:</p>
-                    <Badge className={
-                      formData.statut_paiement === 'paye' ? 'bg-green-100 text-green-800' :
-                      formData.statut_paiement === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-red-100 text-red-800'
-                    }>
-                      {formData.statut_paiement === 'paye' ? 'Payée' :
-                       formData.statut_paiement === 'pending' ? 'En attente' : 'Impayée'}
-                    </Badge>
-                  </div>
-                )}
               </div>
             )}
 

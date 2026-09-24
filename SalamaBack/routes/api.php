@@ -196,7 +196,7 @@ Route::prefix('doctors')->group(function () {
     Route::put('/{id}/availability', [App\Http\Controllers\Api\DoctorController::class, 'updateAvailability']);
 });
 
-// Medical Services
+// Medical Services (Catalogue public/interne)
 Route::prefix('services')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\ServiceController::class, 'index']);
     Route::post('/', [App\Http\Controllers\Api\ServiceController::class, 'store']);
@@ -205,15 +205,55 @@ Route::prefix('services')->group(function () {
     Route::delete('/{id}', [App\Http\Controllers\Api\ServiceController::class, 'destroy']);
 });
 
-// Billing/Invoices
+// ── SESSIONS DE SOINS (CARE SESSIONS) ──
+Route::prefix('care-sessions')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\CareSessionController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\CareSessionController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\Api\CareSessionController::class, 'show']);
+    Route::get('/{id}/timeline', [App\Http\Controllers\Api\CareSessionController::class, 'timeline']);
+    Route::get('/patient/{patientId}/active', [App\Http\Controllers\Api\CareSessionController::class, 'getActiveForPatient']);
+    Route::get('/{id}/billable-items', [App\Http\Controllers\Api\CareSessionController::class, 'billableItems']);
+    Route::post('/{id}/ready-to-bill', [App\Http\Controllers\Api\CareSessionController::class, 'readyToBill']);
+    Route::post('/{id}/close', [App\Http\Controllers\Api\CareSessionController::class, 'close']);
+    Route::post('/{id}/cancel', [App\Http\Controllers\Api\CareSessionController::class, 'cancel']);
+    Route::post('/{id}/generate-invoice', [App\Http\Controllers\Api\InvoiceController::class, 'generateFromSession']);
+});
+
+// ── ÉLÉMENTS FACTURABLES (BILLING ITEMS) ──
+Route::prefix('billing-items')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\BillingItemController::class, 'index']);
+    Route::post('/{id}/cancel', [App\Http\Controllers\Api\BillingItemController::class, 'cancel']);
+    Route::post('/{id}/free', [App\Http\Controllers\Api\BillingItemController::class, 'markFree']);
+});
+
+// ── CATALOGUE DE TARIFS (ADMIN / GÉRANT UNIQUEMENT) ──
+Route::prefix('billing/catalog')->middleware('role:admin,gerant')->group(function () {
+    Route::get('/', [App\Http\Controllers\Api\BillingServiceController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\Api\BillingServiceController::class, 'store']);
+    Route::put('/{id}', [App\Http\Controllers\Api\BillingServiceController::class, 'update']);
+    Route::patch('/{id}/price', [App\Http\Controllers\Api\BillingServiceController::class, 'updatePrice']);
+    Route::patch('/{id}/status', [App\Http\Controllers\Api\BillingServiceController::class, 'toggleStatus']);
+});
+
+// ── FACTURATION & ENCAISSEMENT (INVOICES & PAYMENTS) ──
 Route::prefix('invoices')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\InvoiceController::class, 'index']);
-    Route::post('/', [App\Http\Controllers\Api\InvoiceController::class, 'store']);
     Route::get('/{id}', [App\Http\Controllers\Api\InvoiceController::class, 'show']);
-    Route::put('/{id}', [App\Http\Controllers\Api\InvoiceController::class, 'update']);
-    Route::delete('/{id}', [App\Http\Controllers\Api\InvoiceController::class, 'destroy']);
+    Route::post('/{id}/issue', [App\Http\Controllers\Api\InvoiceController::class, 'issue']);
+    Route::post('/{id}/cancel', [App\Http\Controllers\Api\InvoiceController::class, 'cancel']);
+    Route::post('/{id}/payments', [App\Http\Controllers\PaymentController::class, 'store']);
     Route::get('/patient/{patientId}', [App\Http\Controllers\Api\InvoiceController::class, 'getByPatient']);
 });
+
+Route::prefix('payments')->group(function () {
+    Route::get('/', [App\Http\Controllers\PaymentController::class, 'index']);
+    Route::post('/', [App\Http\Controllers\PaymentController::class, 'store']);
+    Route::get('/{id}', [App\Http\Controllers\PaymentController::class, 'show']);
+    Route::post('/{id}/void', [App\Http\Controllers\PaymentController::class, 'void']);
+});
+
+// ── JOURNAL D'AUDIT FINANCIER ──
+Route::get('/financial-audit-logs', [App\Http\Controllers\Api\FinancialAuditController::class, 'index'])->middleware('role:admin,gerant');
 
 // Consultations (routes supplémentaires)
 Route::prefix('consultations')->group(function () {

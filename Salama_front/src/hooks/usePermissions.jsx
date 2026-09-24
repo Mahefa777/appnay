@@ -186,6 +186,26 @@ export function usePermissions() {
     return safeHasPermission('personnels.delete') || safeIsAdmin();
   };
 
+  // Permissions financières (stricte confidentialité des tarifs)
+  const isGerant = () => safeHasRole('gerant');
+  const isCaissier = () => safeHasRole('caissier');
+
+  const canViewPrices = () => {
+    return safeIsAdmin() || isGerant() || isCaissier() || safeHasPermission('billing.view_prices');
+  };
+
+  const canManageCatalog = () => {
+    return safeIsAdmin() || isGerant() || safeHasPermission('billing.manage_catalog');
+  };
+
+  const canManageInvoices = () => {
+    return safeIsAdmin() || isGerant() || isCaissier() || safeHasPermission('billing.manage_invoices');
+  };
+
+  const canVoidTransactions = () => {
+    return safeIsAdmin() || isGerant() || safeHasPermission('billing.void');
+  };
+
   return {
     // Consultations
     canAccessConsultations,
@@ -229,8 +249,16 @@ export function usePermissions() {
     canEditPersonnels,
     canDeletePersonnels,
 
+    // Finances & Tarification
+    canViewPrices,
+    canManageCatalog,
+    canManageInvoices,
+    canVoidTransactions,
+
     // Rôles
     isAdmin: safeIsAdmin,
+    isGerant,
+    isCaissier,
     isMedecin: safeIsMedecin,
     isInfirmier: safeIsInfirmier,
     isSecretaire: safeIsSecretaire,

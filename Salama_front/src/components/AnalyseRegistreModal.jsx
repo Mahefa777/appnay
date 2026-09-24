@@ -254,43 +254,14 @@ export default function AnalyseRegistreModal({
                 />
               </div>
 
-              <div>
-                <Label htmlFor="montant" className="text-xs font-semibold text-gray-700 flex items-center justify-between">
-                  <span>Prix / Montant</span>
-                  <span className="text-[11px] font-normal text-teal-600">({devise})</span>
-                </Label>
-                <div className="relative mt-1.5">
-                  <Input
-                    id="montant"
-                    type="number"
-                    min="0"
-                    step="any"
-                    placeholder="Ex: 25000"
-                    value={formData.montant}
-                    onChange={e => handleChange('montant', e.target.value)}
-                    disabled={loading}
-                    className="bg-white pr-12 font-medium"
-                  />
-                  <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-xs font-semibold text-gray-500">
-                    {devise}
-                  </div>
+              <div className="col-span-1 md:col-span-2 bg-teal-50/70 border border-teal-200 rounded-lg p-3">
+                <div className="text-xs font-semibold text-teal-800 flex items-center gap-1.5 mb-1">
+                  <CheckCircle2 className="w-4 h-4 text-teal-600" />
+                  Facturation par Examen (Unitaire & Automatique)
                 </div>
-              </div>
-
-              <div>
-                <Label htmlFor="statut_paiement" className="text-xs font-semibold text-gray-700">
-                  Statut de paiement
-                </Label>
-                <Select value={formData.statut_paiement} onValueChange={value => handleChange('statut_paiement', value)}>
-                  <SelectTrigger className="mt-1.5 bg-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="non_paye">Non payé</SelectItem>
-                    <SelectItem value="recu">Reçu</SelectItem>
-                    <SelectItem value="paye">Payé</SelectItem>
-                  </SelectContent>
-                </Select>
+                <p className="text-[11px] text-teal-700">
+                  Chaque examen ajouté sera facturé unitairement et rattaché à la session active du patient en statut <em>"En attente"</em>.
+                </p>
               </div>
             </div>
           </div>

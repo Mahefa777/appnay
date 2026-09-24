@@ -39,7 +39,7 @@ const Sidebar = React.forwardRef(
         data-variant={variant}
         data-collapsible={collapsible}
         className={cn(
-          "relative h-screen w-64 flex-shrink-0 flex-col bg-white border-r border-gray-200 overflow-hidden",
+          "relative  h-screen w-64 flex-shrink-0 flex-col bg-white border-r border-gray-200 overflow-hidden",
           className
         )}
         {...props}

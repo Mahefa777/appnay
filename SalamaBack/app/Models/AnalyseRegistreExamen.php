@@ -17,6 +17,8 @@ class AnalyseRegistreExamen extends Model
     protected $fillable = [
         'analyse_registre_id',
         'nom_examen',
+        'service_code',
+        'statut_realisation',
         'resultat',
     ];
 
@@ -35,6 +37,8 @@ class AnalyseRegistreExamen extends Model
         return [
             'analyse_registre_id' => 'required|integer|exists:analyses_registre,id',
             'nom_examen' => 'required|string|max:200',
+            'service_code' => 'nullable|string|max:50',
+            'statut_realisation' => 'nullable|in:demande,en_cours,termine,annule',
             'resultat' => 'nullable|string',
         ];
     }
@@ -47,6 +51,8 @@ class AnalyseRegistreExamen extends Model
         return [
             'analyse_registre_id' => 'required|integer|exists:analyses_registre,id',
             'nom_examen' => 'required|string|max:200',
+            'service_code' => 'nullable|string|max:50',
+            'statut_realisation' => 'nullable|in:demande,en_cours,termine,annule',
             'resultat' => 'nullable|string',
         ];
     }
@@ -57,6 +63,14 @@ class AnalyseRegistreExamen extends Model
     public function analyseRegistre()
     {
         return $this->belongsTo(AnalyseRegistre::class, 'analyse_registre_id');
+    }
+
+    /**
+     * Relation avec les éléments facturables liés
+     */
+    public function billingItems()
+    {
+        return $this->morphMany(BillingItem::class, 'source');
     }
 }
 

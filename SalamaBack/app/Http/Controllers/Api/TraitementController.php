@@ -7,14 +7,21 @@ use App\Models\Patient;
 use App\Models\TraitementPatient;
 use App\Models\TraitementSigneVital;
 use App\Models\TraitementLigne;
+use App\Services\CareSessionService;
+use App\Services\BillableItemService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
 class TraitementController extends Controller
 {
+    public function __construct(
+        protected CareSessionService $sessionService,
+        protected BillableItemService $billableItemService
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
-        $query = TraitementPatient::with('traitements');
+        $query = TraitementPatient::with(['traitements', 'careSession', 'patient']);
 
         // ── Isolation par établissement ──
         $personnel = auth()->user() ?? $request->user();
@@ -112,6 +119,14 @@ class TraitementController extends Controller
                 $patientData['personnel_id'] = $personnel->id;
                 $patientData['etablissement_id'] = $personnel->etablissement_id ?? $request->header('X-Etablissement');
             }
+
+            // Auto-rattachement ou création de la session de soins
+            $session = $this->sessionService->getOrCreateActiveSession(
+                $patientMaster->id,
+                $personnel?->id,
+                $patientData['etablissement_id'] ?? null
+            );
+            $patientData['session_id'] = $session->id;
 
             $patient = TraitementPatient::create($patientData);
 

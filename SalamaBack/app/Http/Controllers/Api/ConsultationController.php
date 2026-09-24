@@ -5,11 +5,17 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Consultation;
 use App\Models\Etablissement;
+use App\Services\CareSessionService;
+use App\Services\BillableItemService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
 class ConsultationController extends Controller
 {
+    public function __construct(
+        protected CareSessionService $sessionService,
+        protected BillableItemService $billableItemService
+    ) {}
     public function index(Request $request): JsonResponse
     {
         try {
@@ -188,6 +194,14 @@ class ConsultationController extends Controller
 
             $validated['patient_id'] = $patient->id;
 
+            // ── Auto-rattachement ou création de session de soins ──
+            $session = $this->sessionService->getOrCreateActiveSession(
+                $patient->id,
+                $validated['personnel_id'] ?? null,
+                $validated['etablissement_id'] ?? null
+            );
+            $validated['session_id'] = $session->id;
+
         } catch (\Exception $e) {
             \Log::warning('Patient creation failed: ' . $e->getMessage());
             return response()->json([
@@ -197,11 +211,30 @@ class ConsultationController extends Controller
         }
 
         $consultation = Consultation::create($validated);
-        $consultation = Consultation::with(['patient', 'doctor', 'personnel'])->find($consultation->id);
+
+        // ── Enregistrement de la prestation facturable (snapshot de prix automatique côté serveur) ──
+        try {
+            $this->billableItemService->registerAct(
+                $session,
+                $consultation,
+                'Consultation générale',
+                'CONS-GEN',
+                1,
+                null,
+                null,
+                $validated['personnel_id'] ?? null
+            );
+        } catch (\Exception $e) {
+            \Log::warning('Billing item registration failed for consultation: ' . $e->getMessage());
+        }
+
+        $consultation = Consultation::with(['patient', 'doctor', 'personnel', 'careSession'])->find($consultation->id);
 
         return response()->json([
             'success' => true,
             'data'    => $consultation,
+            'session_id' => $session->id,
+            'session_number' => $session->session_number,
             'statut'  => $consultation->statut ?? 'consultation_generale',
             'patient' => [
                 'nom'        => $validated['nom']        ?? '',

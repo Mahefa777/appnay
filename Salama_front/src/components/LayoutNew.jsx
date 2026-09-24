@@ -141,6 +141,12 @@ const navigation = [
     roles: ROLES_MEDICAL,
   },
   {
+    name: 'Sessions de soins',
+    href: '/care-sessions',
+    icon: Clock,
+    roles: ROLES_PARAMEDICAL,
+  },
+  {
     name: 'Dashboard Finances',
     href: '/transactions/dashboard',
     icon: BarChart3,
@@ -148,11 +154,30 @@ const navigation = [
     roles: ROLES_ADMIN,
   },
   {
-    name: 'Mouvements',
+    name: 'Mouvements & Caisse',
     href: '/transactions',
     icon: CreditCard,
     module: 'billing',
     roles: ROLES_ADMIN,
+  },
+  {
+    name: 'Paiements & Reçus',
+    href: '/payments',
+    icon: DollarSign,
+    module: 'billing',
+    roles: ROLES_ADMIN,
+  },
+  {
+    name: 'Tarifs & Catalogue',
+    href: '/billing-catalog',
+    icon: Package,
+    roles: ['admin', 'gerant'],
+  },
+  {
+    name: 'Audit Financier',
+    href: '/financial-audit',
+    icon: Shield,
+    roles: ['admin', 'gerant'],
   },
   {
     name: 'Utilisateurs',
@@ -184,9 +209,24 @@ export default function LayoutNew() {
   const { nomCentre, logoUrl } = useSettings();
   const { isModuleAutorise } = useAbonnement();
   // Logo depuis SettingsContext ou EtablissementContext
-  const logoSrc = logoUrl || etablissement?.logo || null;
+  const [logoFailed, setLogoFailed] = useState(false);
+  const rawLogoSrc = logoUrl || etablissement?.logo || null;
+  const logoSrc = rawLogoSrc && (
+    rawLogoSrc.startsWith('http://') ||
+    rawLogoSrc.startsWith('https://') ||
+    rawLogoSrc.startsWith('data:') ||
+    rawLogoSrc.startsWith('blob:')
+  )
+    ? rawLogoSrc
+    : rawLogoSrc
+      ? `${(import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').replace(/\/api\/?$/, '')}/${rawLogoSrc.replace(/^\//, '')}`
+      : null;
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [logoSrc]);
 
   const handleLogout = async () => {
     try {
@@ -257,12 +297,12 @@ export default function LayoutNew() {
       `}>
         <div className="flex items-center justify-between h-16 px-6 flex-shrink-0" style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="flex items-center gap-2 min-w-0">
-            {logoSrc ? (
+            {logoSrc && !logoFailed ? (
               <img
                 src={logoSrc}
                 alt="Logo"
                 className="h-10 w-auto max-w-10 object-contain flex-shrink-0"
-                onError={(e) => { e.target.style.display = 'none'; }}
+                onError={() => setLogoFailed(true)}
               />
             ) : (
               <div className="h-10 w-10 rounded-full bg-teal-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
