@@ -162,8 +162,13 @@ function AppRouter() {
   const personnelCtx = usePersonnel();
   const location = useLocation();
 
-  if (!etablissementCtx || !personnelCtx) {
-    return <div className="min-h-screen flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" /></div>;
+  if (!etablissementCtx || !personnelCtx || etablissementCtx.loading || personnelCtx.loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600 mb-3" />
+        <p className="text-slate-500 text-xs font-medium">Chargement de votre session Salama...</p>
+      </div>
+    );
   }
 
   const { isAuthenticated: etablissementAuth } = etablissementCtx;

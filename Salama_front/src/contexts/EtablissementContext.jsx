@@ -113,8 +113,28 @@ export function EtablissementProvider({ children }) {
     }
   };
 
+  const forgetEtablissement = () => {
+    localStorage.removeItem('etablissement_token');
+    localStorage.removeItem('etablissement_data');
+    localStorage.removeItem('personnel_token');
+    localStorage.removeItem('personnel_data');
+    localStorage.removeItem('forced_logout_in_progress');
+    setEtablissement(null);
+    setIsAuthenticated(false);
+    window.dispatchEvent(new CustomEvent('personnel:reset'));
+  };
+
   return (
-    <EtablissementContext.Provider value={{ etablissement, isAuthenticated, loading, login, loginWithCode, updateEtablissement, reloadEtablissement }}>
+    <EtablissementContext.Provider value={{
+      etablissement,
+      isAuthenticated,
+      loading,
+      login,
+      loginWithCode,
+      updateEtablissement,
+      reloadEtablissement,
+      forgetEtablissement
+    }}>
       {children}
     </EtablissementContext.Provider>
   );

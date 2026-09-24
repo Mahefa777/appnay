@@ -14,12 +14,27 @@ class BillingServiceController extends Controller
         protected BillingCatalogService $catalogService
     ) {}
 
+    protected function resolveEtablissementId(Request $request): int
+    {
+        $user = $request->user() ?? auth()->user();
+        if ($user && !empty($user->etablissement_id)) {
+            return (int) $user->etablissement_id;
+        }
+
+        $headerId = $request->header('X-Etablissement-Id');
+        if (!empty($headerId)) {
+            return (int) $headerId;
+        }
+
+        return 1;
+    }
+
     /**
      * Liste complète des services et tarifs pour administration.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $etabId = auth()->user()->etablissement_id ?? 1;
+        $etabId = $this->resolveEtablissementId($request);
         $services = $this->catalogService->listCatalog($etabId);
 
         return response()->json([
@@ -33,7 +48,7 @@ class BillingServiceController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $etabId = auth()->user()->etablissement_id ?? 1;
+        $etabId = $this->resolveEtablissementId($request);
 
         $validated = $request->validate([
             'code' => 'required|string|max:50',

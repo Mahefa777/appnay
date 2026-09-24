@@ -204,7 +204,7 @@ export default function LayoutNew() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const { personnel, logout } = usePersonnel();
-  const { etablissement } = useEtablissement();
+  const { etablissement, forgetEtablissement } = useEtablissement();
   // Nom et logo depuis SettingsContext (parametres_centre)
   const { nomCentre, logoUrl } = useSettings();
   const { isModuleAutorise } = useAbonnement();
@@ -235,6 +235,18 @@ export default function LayoutNew() {
       navigate('/login');
     } catch (error) {
       toast.error('Erreur lors de la déconnexion');
+    }
+    setShowLogoutConfirm(false);
+  };
+
+  const handleFullDisconnect = async () => {
+    try {
+      await logout();
+      forgetEtablissement();
+      toast.success('Appareil dissocié avec succès');
+      navigate('/etablissement-login');
+    } catch (error) {
+      toast.error('Erreur lors de la dissociation');
     }
     setShowLogoutConfirm(false);
   };
@@ -426,18 +438,27 @@ export default function LayoutNew() {
               Êtes-vous sûr de vouloir vous déconnecter ?
             </p>
           </div>
-          <div className="mt-6 flex gap-3">
+          <div className="mt-6 flex flex-col gap-2">
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowLogoutConfirm(false)}
+                className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleLogout}
+                className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors shadow-sm cursor-pointer"
+              >
+                Se déconnecter
+              </button>
+            </div>
+
             <button
-              onClick={() => setShowLogoutConfirm(false)}
-              className="flex-1 px-4 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors"
+              onClick={handleFullDisconnect}
+              className="w-full mt-2 text-xs text-slate-500 hover:text-slate-800 hover:underline py-1 transition-colors cursor-pointer"
             >
-              Annuler
-            </button>
-            <button
-              onClick={handleLogout}
-              className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors"
-            >
-              Se déconnecter
+              Changer d'établissement sur cet appareil
             </button>
           </div>
         </div>

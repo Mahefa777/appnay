@@ -35,10 +35,37 @@ class AuthenticatePersonnel
         }
 
         // 2. Vérifier si c'est un token de personnel
-        $personnel = Personnel::where('api_token', $token)->where('is_active', true)->first();
+        $personnel = Personnel::with('etablissement')->where('api_token', $token)->first();
         if ($personnel) {
+            if (!$personnel->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'code'    => 'ACCOUNT_DISABLED',
+                    'message' => 'Votre compte a été désactivé par un administrateur'
+                ], 403);
+            }
+
             if ($personnel->api_token_expires_at && $personnel->api_token_expires_at->isPast()) {
-                return response()->json(['success' => false, 'message' => 'Token expiré'], 401);
+                return response()->json([
+                    'success' => false,
+                    'code'    => 'TOKEN_EXPIRED',
+                    'message' => 'Session expirée'
+                ], 401);
+            }
+
+            // Vérifier si l'établissement est actif
+            if ($personnel->etablissement && !$personnel->etablissement->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'code'    => 'ETABLISSEMENT_DISABLED',
+                    'message' => 'L\'établissement a été désactivé par un administrateur'
+                ], 403);
+            }
+
+            // Renouvellement glissant si expiration dans moins de 15 jours
+            if ($personnel->api_token_expires_at && $personnel->api_token_expires_at->diffInDays(now()) < 15) {
+                $personnel->api_token_expires_at = now()->addDays(30);
+                $personnel->save();
             }
 
             auth()->setUser($personnel);

@@ -318,9 +318,9 @@ export default function AdvancedConsultationModal({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="status">Statut</Label>
+                  <Label htmlFor="status">Statut médical</Label>
                   <Select value={formData.status} onValueChange={(value) => handleInputChange('status', value)}>
                     <SelectTrigger>
                       <SelectValue />
@@ -334,33 +334,6 @@ export default function AdvancedConsultationModal({
                 </div>
 
                 <div>
-                  <Label htmlFor="payment_status">Statut paiement</Label>
-                  <Select value={formData.payment_status} onValueChange={(value) => handleInputChange('payment_status', value)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="paid">Payée</SelectItem>
-                      <SelectItem value="pending">En attente</SelectItem>
-                      <SelectItem value="unpaid">Impayée</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="consultation_fee">Honoraires (Ar)</Label>
-                  <Input
-                    id="consultation_fee"
-                    type="number"
-                    value={formData.consultation_fee}
-                    onChange={(e) => handleInputChange('consultation_fee', e.target.value)}
-                    placeholder="0"
-                  />
-                </div>
-
-                <div>
                   <Label htmlFor="follow_up_date">Date de suivi</Label>
                   <Input
                     id="follow_up_date"
@@ -368,6 +341,18 @@ export default function AdvancedConsultationModal({
                     value={formData.follow_up_date}
                     onChange={(e) => handleInputChange('follow_up_date', e.target.value)}
                   />
+                </div>
+              </div>
+
+              <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 mt-2">
+                <div className="flex items-center gap-2 text-emerald-800 font-semibold text-sm mb-1">
+                  <CheckCircle className="h-4 w-4 text-emerald-600" />
+                  Facturation Médicale Automatique
+                </div>
+                <p className="text-xs text-emerald-700">
+                  Cette consultation est automatiquement rattachée au parcours de soins du patient en statut <strong>"En attente"</strong>. Le tarif en vigueur configuré dans les paramètres est appliqué côté serveur.
+                </p>
+              </div>
                 </div>
               </div>
             </TabsContent>

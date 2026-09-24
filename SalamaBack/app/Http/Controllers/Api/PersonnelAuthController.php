@@ -155,8 +155,10 @@ class PersonnelAuthController extends Controller
 
             $token = bin2hex(random_bytes(40));
             $personnel->api_token = $token;
-            $personnel->api_token_expires_at = now()->addDays(2); // Expiration en 2 jours
+            $personnel->api_token_expires_at = now()->addDays(30); // 30 jours de persistance
             $personnel->save();
+
+            $etablissement = $personnel->etablissement;
 
             return response()->json([
                 'success'   => true,
@@ -164,10 +166,22 @@ class PersonnelAuthController extends Controller
                 'expires_at'=> $personnel->api_token_expires_at->toISOString(),
                 'personnel' => [
                     'id'               => $personnel->id,
+                    'nom'              => $personnel->nom,
+                    'prenom'           => $personnel->prenom,
                     'nom_complet'      => $personnel->nom_complet,
+                    'email'            => $personnel->email,
                     'poste'            => $personnel->poste,
                     'etablissement_id' => $personnel->etablissement_id,
                 ],
+                'etablissement' => $etablissement ? [
+                    'id'        => $etablissement->id,
+                    'nom'       => $etablissement->nom,
+                    'email'     => $etablissement->email,
+                    'adresse'   => $etablissement->adresse,
+                    'telephone' => $etablissement->telephone,
+                    'ville'     => $etablissement->ville,
+                    'logo'      => $etablissement->logo,
+                ] : null,
                 'message' => 'Connexion réussie'
             ]);
 
@@ -186,6 +200,117 @@ class PersonnelAuthController extends Controller
         }
     }
 
+    /**
+     * Vérifie et restaure la session du personnel connecté.
+     * Le backend est la source de vérité : vérifie le token, l'état actif de l'utilisateur
+     * et l'état actif de son établissement.
+     */
+    public function me(Request $request)
+    {
+        $token = $request->bearerToken() ?? $request->header('X-Personnel-Token');
+        if (!$token) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'TOKEN_MISSING',
+                'message' => 'Token de session manquant'
+            ], 401);
+        }
+
+        $personnel = Personnel::with('etablissement')->where('api_token', $token)->first();
+        if (!$personnel) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'TOKEN_INVALID',
+                'message' => 'Session invalide ou expirée'
+            ], 401);
+        }
+
+        if (!$personnel->is_active) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'ACCOUNT_DISABLED',
+                'message' => 'Votre compte personnel a été désactivé par un administrateur'
+            ], 403);
+        }
+
+        if ($personnel->api_token_expires_at && $personnel->api_token_expires_at->isPast()) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'TOKEN_EXPIRED',
+                'message' => 'Votre session a expiré. Veuillez vous reconnecter.'
+            ], 401);
+        }
+
+        $etablissement = $personnel->etablissement;
+        if (!$etablissement) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'ETABLISSEMENT_NOT_FOUND',
+                'message' => 'Établissement associé introuvable'
+            ], 403);
+        }
+
+        if (!$etablissement->is_active) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'ETABLISSEMENT_DISABLED',
+                'message' => 'Votre établissement a été désactivé par un administrateur.'
+            ], 403);
+        }
+
+        // Vérification de cohérence avec l'ID d'établissement demandé (s'il y en a un)
+        $requestedEtabId = $request->header('X-Etablissement-Id');
+        if ($requestedEtabId && (int)$personnel->etablissement_id !== (int)$requestedEtabId && !in_array($personnel->poste, ['superadmin'])) {
+            return response()->json([
+                'success' => false,
+                'code'    => 'ETABLISSEMENT_MISMATCH',
+                'message' => 'Vous n\'appartenez pas à cet établissement'
+            ], 403);
+        }
+
+        // Renouvellement glissant si expiration dans moins de 15 jours
+        if ($personnel->api_token_expires_at && $personnel->api_token_expires_at->diffInDays(now()) < 15) {
+            $personnel->api_token_expires_at = now()->addDays(30);
+            $personnel->save();
+        }
+
+        $subscription = $etablissement->activeSubscription;
+
+        return response()->json([
+            'success'   => true,
+            'personnel' => [
+                'id'               => $personnel->id,
+                'nom'              => $personnel->nom,
+                'prenom'           => $personnel->prenom,
+                'nom_complet'      => $personnel->nom_complet,
+                'email'            => $personnel->email,
+                'poste'            => $personnel->poste,
+                'etablissement_id' => $personnel->etablissement_id,
+            ],
+            'etablissement' => [
+                'id'        => $etablissement->id,
+                'nom'       => $etablissement->nom,
+                'email'     => $etablissement->email,
+                'adresse'   => $etablissement->adresse,
+                'telephone' => $etablissement->telephone,
+                'ville'     => $etablissement->ville,
+                'logo'      => $etablissement->logo,
+            ],
+            'subscription' => $subscription ? [
+                'id'              => $subscription->id,
+                'status'          => $subscription->status,
+                'plan'            => $subscription->plan?->display_name,
+                'plan_id'         => $subscription->subscription_plan_id,
+                'is_trial'        => $subscription->isTrial(),
+                'trial_days_left' => $subscription->getDaysLeftOnTrial(),
+                'ends_at'         => $subscription->ends_at?->toDateString(),
+                'enabled_modules' => $subscription->plan?->getEnabledModules() ?? [],
+            ] : null,
+            'expires_at' => $personnel->api_token_expires_at?->toISOString(),
+            'message'    => 'Session vérifiée avec succès'
+        ]);
+    }
+
     public function refresh(Request $request)
     {
         $token = $request->bearerToken() ?? $request->header('X-Personnel-Token');
@@ -200,7 +325,7 @@ class PersonnelAuthController extends Controller
 
         $newToken = bin2hex(random_bytes(40));
         $personnel->api_token = $newToken;
-        $personnel->api_token_expires_at = now()->addDays(2);
+        $personnel->api_token_expires_at = now()->addDays(30);
         $personnel->save();
 
         return response()->json([
@@ -214,20 +339,16 @@ class PersonnelAuthController extends Controller
     public function logout(Request $request)
     {
         $token = $request->bearerToken() ?? $request->header('X-Personnel-Token');
-        if (!$token) {
-            return response()->json(['success' => false, 'message' => 'Token manquant'], 401);
+        if ($token) {
+            $personnel = Personnel::where('api_token', $token)->first();
+            if ($personnel) {
+                $personnel->api_token = null;
+                $personnel->api_token_expires_at = null;
+                $personnel->save();
+            }
         }
 
-        $personnel = Personnel::where('api_token', $token)->first();
-        if (!$personnel) {
-            return response()->json(['success' => false, 'message' => 'Token invalide'], 401);
-        }
-
-        $personnel->api_token = null;
-        $personnel->api_token_expires_at = null;
-        $personnel->save();
-
-        return response()->json(['success' => true, 'message' => 'Déconnecté']);
+        return response()->json(['success' => true, 'message' => 'Déconnecté avec succès']);
     }
 
     public function index(Request $request)

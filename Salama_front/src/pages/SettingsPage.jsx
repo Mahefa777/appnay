@@ -1,19 +1,26 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import {
   Save, Building2, CheckCircle2, Upload, Link2,
-  X, ImageIcon, Loader2, Headphones
+  X, ImageIcon, Loader2, Headphones, DollarSign,
+  Tag, Plus, Edit, RefreshCw, Search, Check, Layers
 } from 'lucide-react';
 import SupportContactModal from '../components/SupportContactModal.jsx';
 
 export default function SettingsPage() {
   const { settings, reload, updateSettings } = useSettings();
+  const [activeTab, setActiveTab] = useState('general'); // 'general' | 'tarifs'
+
+  // ── Formulaire Informations Générales ──
   const [form, setForm] = useState({
     nom_centre:        settings?.nom_centre || '',
     adresse:           settings?.adresse || '',
@@ -31,11 +38,29 @@ export default function SettingsPage() {
   const [showSupportModal, setShowSupportModal] = useState(false);
 
   // Logo
-  const [logoMode, setLogoMode]     = useState('url');   // 'url' | 'file'
-  const [logoFile, setLogoFile]     = useState(null);    // File object
+  const [logoMode, setLogoMode]     = useState('url');
+  const [logoFile, setLogoFile]     = useState(null);
   const [logoPreview, setLogoPreview] = useState(settings?.logo_url || null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const fileInputRef = useRef(null);
+
+  // ── État Onglet Tarifs des Prestations ──
+  const [services, setServices] = useState([]);
+  const [loadingServices, setLoadingServices] = useState(false);
+  const [serviceSearch, setServiceSearch] = useState('');
+  const [serviceCategoryFilter, setServiceCategoryFilter] = useState('');
+
+  // Modale d'ajout / modification de tarif
+  const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
+  const [editingService, setEditingService] = useState(null);
+  const [serviceFormData, setServiceFormData] = useState({
+    code: '',
+    name: '',
+    price: '',
+    category: 'Consultations',
+    description: '',
+    duration_minutes: '',
+  });
 
   // Synchronisation premier chargement
   useEffect(() => {
@@ -56,6 +81,27 @@ export default function SettingsPage() {
     }
   }, [settings]);
 
+  // Chargement du catalogue des tarifs
+  const fetchServices = useCallback(async () => {
+    setLoadingServices(true);
+    try {
+      const res = await apiService.getBillingCatalog();
+      if (res.success && res.data) {
+        setServices(res.data);
+      }
+    } catch (err) {
+      toast.error('Erreur lors du chargement des tarifs');
+    } finally {
+      setLoadingServices(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'tarifs') {
+      fetchServices();
+    }
+  }, [activeTab, fetchServices]);
+
   const handleChange = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
     setSaved(false);
@@ -63,12 +109,10 @@ export default function SettingsPage() {
     if (formErrors[field]) setFormErrors(prev => ({ ...prev, [field]: undefined }));
   };
 
-  // ── Sélection d'un fichier local ────────────────────────────────────
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
-    // Validation côté client
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/svg+xml', 'image/webp'];
     if (!allowed.includes(file.type)) {
       toast.error('Format non supporté. Utilisez JPG, PNG, GIF, SVG ou WebP.');
@@ -82,63 +126,30 @@ export default function SettingsPage() {
     setLogoFile(file);
     setSaved(false);
 
-    // Aperçu local immédiat (avant upload)
     const reader = new FileReader();
     reader.onload = (ev) => setLogoPreview(ev.target.result);
     reader.readAsDataURL(file);
   };
 
-  // ── Upload du fichier vers le serveur ───────────────────────────────
   const handleUploadFile = async () => {
     if (!logoFile) return;
     setUploadingLogo(true);
     try {
       const res = await apiService.uploadLogoParametres(logoFile);
-      
       if (res.success) {
-        // Gérer différents formats de réponse possibles
         let url = res.logo_url || res.data?.logo_url || res.data?.url || res.url;
-        
-        if (!url) {
-          console.error('Réponse upload sans URL:', res);
-          toast.error('Erreur: URL du logo non retournée par le serveur');
-          return null;
+        if (url) {
+          handleChange('logo_url', url);
+          return url;
         }
-        
-        // Convertir en URL absolue si c'est une URL relative
-        if (url.startsWith('/')) {
-          const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
-          url = apiBaseUrl + url;
-        }
-        
-        setForm(prev => ({ ...prev, logo_url: url }));
-        setLogoPreview(url);
-        setLogoFile(null);
-        // Mise à jour temps réel dans toute l'app
-        updateSettings({ logo_url: url });
-        toast.success('Logo uploadé avec succès');
-        return url;  // ✅ Retourner l'URL pour que handleSubmit puisse l'utiliser
-      } else {
-        toast.error(res.message || 'Erreur d\'upload');
-        return null;
       }
     } catch (error) {
-      console.error('Erreur upload logo:', error);
-      toast.error('Erreur lors de l\'upload du logo');
-      return null;
+      toast.error('Erreur lors de l\'upload');
     } finally {
       setUploadingLogo(false);
     }
   };
 
-  const removeLogo = () => {
-    setLogoFile(null);
-    setLogoPreview(null);
-    setForm(prev => ({ ...prev, logo_url: '' }));
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  // ── Sauvegarde globale ──────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -151,30 +162,22 @@ export default function SettingsPage() {
     }
     setFormErrors({});
 
-    // Si un fichier est en attente d'upload, l'uploader ET récupérer l'URL
     let finalLogoUrl = form.logo_url;
     if (logoFile) {
       const uploadedUrl = await handleUploadFile();
       if (uploadedUrl) {
-        finalLogoUrl = uploadedUrl;  // ✅ Utiliser l'URL fraîchement uploadée
+        finalLogoUrl = uploadedUrl;
       }
     }
 
-    // Payload finale avec la bonne logo_url
     const payload = { ...form, logo_url: finalLogoUrl };
 
     setSaving(true);
     try {
       const res = await apiService.updateParametresCentre(payload);
-      
       if (res.success) {
-        // Utiliser les données fraîches depuis la base de données (réponse du backend)
         const dbData = res.data;
-        
-        // Mise à jour temps réel dans SettingsContext avec les données de la base
         updateSettings(dbData);
-        
-        // Mettre à jour le formulaire avec les données de la base
         setForm({
           nom_centre:        dbData?.nom_centre || '',
           adresse:           dbData?.adresse || '',
@@ -185,24 +188,100 @@ export default function SettingsPage() {
           devise:            dbData?.devise || 'Ar',
           medecin_directeur: dbData?.medecin_directeur || '',
         });
-        
-        // Mettre à jour l'aperçu du logo
         setLogoPreview(dbData?.logo_url || null);
-        
         setSaved(true);
-        toast.success('Paramètres mis à jour — visibles immédiatement sur toute l\'application');
+        toast.success('Paramètres généraux mis à jour');
         reload();
         setTimeout(() => setSaved(false), 3000);
       } else {
         toast.error(res.message || 'Erreur de sauvegarde');
       }
     } catch (error) {
-      console.error('Erreur sauvegarde paramètres:', error);
       toast.error('Erreur de sauvegarde');
     } finally {
       setSaving(false);
     }
   };
+
+  // ── Gestion des Tarifs & Prestations ──
+  const handleOpenServiceModal = (service = null) => {
+    if (service) {
+      setEditingService(service);
+      setServiceFormData({
+        code: service.code || '',
+        name: service.name || '',
+        price: service.price || '',
+        category: service.category || 'Consultations',
+        description: service.description || '',
+        duration_minutes: service.duration_minutes || '',
+      });
+    } else {
+      setEditingService(null);
+      setServiceFormData({
+        code: '',
+        name: '',
+        price: '',
+        category: 'Consultations',
+        description: '',
+        duration_minutes: '15',
+      });
+    }
+    setIsServiceModalOpen(true);
+  };
+
+  const handleSaveService = async (e) => {
+    e.preventDefault();
+    if (!serviceFormData.code || !serviceFormData.name || serviceFormData.price === '') {
+      toast.error('Veuillez renseigner le code, le nom et le tarif.');
+      return;
+    }
+
+    try {
+      if (editingService) {
+        const res = await apiService.updateBillingService(editingService.id, serviceFormData);
+        if (res.success) {
+          toast.success('Tarif de la prestation mis à jour');
+          setIsServiceModalOpen(false);
+          fetchServices();
+        } else {
+          toast.error(res.message || 'Erreur');
+        }
+      } else {
+        const res = await apiService.createBillingService(serviceFormData);
+        if (res.success) {
+          toast.success('Nouvelle prestation enregistrée au tarif');
+          setIsServiceModalOpen(false);
+          fetchServices();
+        } else {
+          toast.error(res.message || 'Erreur');
+        }
+      }
+    } catch (err) {
+      toast.error('Erreur lors de la sauvegarde du tarif');
+    }
+  };
+
+  const handleToggleServiceStatus = async (id) => {
+    try {
+      const res = await apiService.toggleBillingServiceStatus(id);
+      if (res.success) {
+        toast.success('Statut du tarif modifié');
+        fetchServices();
+      }
+    } catch (err) {
+      toast.error('Erreur lors du changement de statut');
+    }
+  };
+
+  const filteredServices = services.filter((s) => {
+    const matchesSearch =
+      s.name?.toLowerCase().includes(serviceSearch.toLowerCase()) ||
+      s.code?.toLowerCase().includes(serviceSearch.toLowerCase());
+    const matchesCategory = serviceCategoryFilter ? s.category === serviceCategoryFilter : true;
+    return matchesSearch && matchesCategory;
+  });
+
+  const categories = Array.from(new Set(services.map((s) => s.category).filter(Boolean)));
 
   if (loading) {
     return (
@@ -213,13 +292,13 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {/* En-tête */}
+    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+      {/* En-tête principal */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Paramètres du centre</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Paramètres de l'établissement</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Les modifications sont appliquées immédiatement sur toute l'application
+            Configuration globale du centre, coordonnées et grille tarifaire des prestations médicales.
           </p>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -232,277 +311,444 @@ export default function SettingsPage() {
             <Headphones className="w-4 h-4 text-teal-600" />
             <span>Contacter le support</span>
           </Button>
-          {saved && (
-            <div className="flex items-center gap-2 text-green-600 text-sm font-medium animate-in fade-in duration-300">
-              <CheckCircle2 className="h-4 w-4" /> Appliqué en temps réel
-            </div>
-          )}
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-100">
-              <Building2 className="h-5 w-5 text-teal-600" />
+      {/* Onglets de navigation */}
+      <div className="flex border-b border-gray-200 bg-white rounded-t-xl px-2 pt-2 gap-2 shadow-2xs">
+        <button
+          onClick={() => setActiveTab('general')}
+          className={`px-4 py-2.5 text-sm font-semibold rounded-t-lg transition-colors inline-flex items-center gap-2 border-b-2 ${
+            activeTab === 'general'
+              ? 'border-teal-600 text-teal-700 bg-teal-50/50'
+              : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+          }`}
+        >
+          <Building2 className="w-4 h-4" />
+          Coordonnées & Centre
+        </button>
+        <button
+          onClick={() => setActiveTab('tarifs')}
+          className={`px-4 py-2.5 text-sm font-semibold rounded-t-lg transition-colors inline-flex items-center gap-2 border-b-2 ${
+            activeTab === 'tarifs'
+              ? 'border-emerald-600 text-emerald-700 bg-emerald-50/50'
+              : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+          }`}
+        >
+          <DollarSign className="w-4 h-4" />
+          Tarifs des Prestations & Actes
+        </button>
+      </div>
+
+      {/* ─────────────────────────────────────────────────────────────
+          ONGLET 1 : INFORMATIONS GÉNÉRALES
+         ───────────────────────────────────────────────────────────── */}
+      {activeTab === 'general' && (
+        <Card className="rounded-t-none border-t-0 shadow-xs">
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-100">
+                <Building2 className="h-5 w-5 text-teal-600" />
+              </div>
+              <div>
+                <CardTitle>Informations générales du centre</CardTitle>
+                <p className="text-sm text-gray-500">Ces informations apparaissent sur les ordonnances, factures et documents officiels.</p>
+              </div>
             </div>
-            <div>
-              <CardTitle>Informations générales</CardTitle>
-              <p className="text-sm text-gray-500">Ces informations apparaissent sur les documents et dans la barre latérale</p>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-              {/* Nom du centre */}
-              <div className="md:col-span-2">
-                <Label>
-                  Nom du centre médical <span className="text-red-500">*</span>
-                  <span className="ml-2 text-xs text-teal-600 font-normal">(visible dans la barre latérale)</span>
-                </Label>
-                <Input
-                  value={form.nom_centre}
-                  onChange={(e) => handleChange('nom_centre', e.target.value)}
-                  placeholder="Centre Médical Salama"
-                  className={formErrors.nom_centre ? 'border-red-500' : ''}
-                />
-                {formErrors.nom_centre && <p className="text-red-500 text-sm mt-1">{formErrors.nom_centre}</p>}
-              </div>
-
-              <div className="md:col-span-2">
-                <Label>Adresse</Label>
-                <Input
-                  value={form.adresse}
-                  onChange={(e) => handleChange('adresse', e.target.value)}
-                  placeholder="Rue Exemple, Antananarivo"
-                />
-              </div>
-
-              <div>
-                <Label>Téléphone</Label>
-                <Input
-                  value={form.telephone}
-                  onChange={(e) => handleChange('telephone', e.target.value)}
-                  placeholder="034 00 000 00"
-                />
-              </div>
-
-              <div>
-                <Label>Email</Label>
-                <Input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => handleChange('email', e.target.value)}
-                  placeholder="contact@centre.mg"
-                />
-              </div>
-
-              <div>
-                <Label>Ville</Label>
-                <Input
-                  value={form.ville}
-                  onChange={(e) => handleChange('ville', e.target.value)}
-                  placeholder="Antananarivo"
-                />
-              </div>
-
-              <div>
-                <Label>Médecin directeur</Label>
-                <Input
-                  value={form.medecin_directeur}
-                  onChange={(e) => handleChange('medecin_directeur', e.target.value)}
-                  placeholder="Dr. Nom du directeur"
-                />
-              </div>
-
-              <div>
-                <Label>Devise</Label>
-                <select
-                  value={form.devise}
-                  onChange={(e) => handleChange('devise', e.target.value)}
-                  className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                >
-                  <option value="Ar">Ar — Ariary</option>
-                  <option value="€">€ — Euro</option>
-                  <option value="$">$ — Dollar US</option>
-                  <option value="FCFA">FCFA — Franc CFA</option>
-                </select>
-              </div>
-
-              {/* ── Section Logo ── */}
-              <div className="md:col-span-2">
-                <Label>
-                  <span className="flex items-center gap-2">
-                    <ImageIcon className="h-4 w-4 text-gray-400" />
-                    Logo
-                    <span className="text-xs text-teal-600 font-normal">(visible dans la barre latérale)</span>
-                  </span>
-                </Label>
-
-                {/* Onglets Mode */}
-                <div className="flex mt-2 mb-3 rounded-lg border border-gray-200 overflow-hidden w-fit">
-                  <button
-                    type="button"
-                    onClick={() => setLogoMode('url')}
-                    className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
-                      logoMode === 'url'
-                        ? 'bg-teal-600 text-white'
-                        : 'bg-white text-gray-600 hover:bg-gray-50'
-                    }`}
-                  >
-                    <Link2 className="h-3.5 w-3.5" /> URL
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLogoMode('file')}
-                    className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors border-l border-gray-200 ${
-                      logoMode === 'file'
-                        ? 'bg-teal-600 text-white'
-                        : 'bg-white text-gray-600 hover:bg-gray-50'
-                    }`}
-                  >
-                    <Upload className="h-3.5 w-3.5" /> Fichier local
-                  </button>
+                {/* Nom du centre */}
+                <div className="md:col-span-2">
+                  <Label htmlFor="nom_centre" className="text-gray-700 font-medium">
+                    Nom du centre médical <span className="text-red-500">*</span>
+                  </Label>
+                  <Input
+                    id="nom_centre"
+                    value={form.nom_centre}
+                    onChange={(e) => handleChange('nom_centre', e.target.value)}
+                    placeholder="ex: Centre Médical Salama"
+                    className={`mt-1.5 ${formErrors.nom_centre ? 'border-red-400 focus:ring-red-300' : ''}`}
+                  />
+                  {formErrors.nom_centre && (
+                    <p className="text-xs text-red-500 mt-1">{formErrors.nom_centre}</p>
+                  )}
                 </div>
 
-                {/* Mode URL */}
-                {logoMode === 'url' && (
+                {/* Médecin Directeur */}
+                <div>
+                  <Label htmlFor="medecin_directeur" className="text-gray-700 font-medium">
+                    Médecin Directeur / Responsable
+                  </Label>
+                  <Input
+                    id="medecin_directeur"
+                    value={form.medecin_directeur}
+                    onChange={(e) => handleChange('medecin_directeur', e.target.value)}
+                    placeholder="ex: Dr. Rakoto"
+                    className="mt-1.5"
+                  />
+                </div>
+
+                {/* Devise */}
+                <div>
+                  <Label htmlFor="devise" className="text-gray-700 font-medium">
+                    Devise par défaut
+                  </Label>
+                  <Input
+                    id="devise"
+                    value={form.devise}
+                    onChange={(e) => handleChange('devise', e.target.value)}
+                    placeholder="Ar, FCFA, EUR, USD..."
+                    className="mt-1.5"
+                  />
+                </div>
+
+                {/* Adresse */}
+                <div>
+                  <Label htmlFor="adresse" className="text-gray-700 font-medium">Adresse</Label>
+                  <Input
+                    id="adresse"
+                    value={form.adresse}
+                    onChange={(e) => handleChange('adresse', e.target.value)}
+                    placeholder="ex: Lot II B 123 Rue Principale"
+                    className="mt-1.5"
+                  />
+                </div>
+
+                {/* Ville */}
+                <div>
+                  <Label htmlFor="ville" className="text-gray-700 font-medium">Ville</Label>
+                  <Input
+                    id="ville"
+                    value={form.ville}
+                    onChange={(e) => handleChange('ville', e.target.value)}
+                    placeholder="ex: Antananarivo"
+                    className="mt-1.5"
+                  />
+                </div>
+
+                {/* Téléphone */}
+                <div>
+                  <Label htmlFor="telephone" className="text-gray-700 font-medium">Téléphone</Label>
+                  <Input
+                    id="telephone"
+                    value={form.telephone}
+                    onChange={(e) => handleChange('telephone', e.target.value)}
+                    placeholder="ex: +261 34 00 000 00"
+                    className="mt-1.5"
+                  />
+                </div>
+
+                {/* Email */}
+                <div>
+                  <Label htmlFor="email" className="text-gray-700 font-medium">Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => handleChange('email', e.target.value)}
+                    placeholder="ex: contact@salama-sante.mg"
+                    className="mt-1.5"
+                  />
+                </div>
+              </div>
+
+              {/* Logo */}
+              <div className="pt-4 border-t border-gray-100">
+                <Label className="text-gray-700 font-medium block mb-2">Logo du centre</Label>
+                <div className="flex gap-2 mb-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={logoMode === 'url' ? 'default' : 'outline'}
+                    onClick={() => setLogoMode('url')}
+                    className={logoMode === 'url' ? 'bg-teal-600 text-white' : ''}
+                  >
+                    <Link2 className="w-3.5 h-3.5 mr-1.5" /> URL directe
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={logoMode === 'file' ? 'default' : 'outline'}
+                    onClick={() => setLogoMode('file')}
+                    className={logoMode === 'file' ? 'bg-teal-600 text-white' : ''}
+                  >
+                    <Upload className="w-3.5 h-3.5 mr-1.5" /> Importer une image
+                  </Button>
+                </div>
+
+                {logoMode === 'url' ? (
                   <Input
                     value={form.logo_url}
                     onChange={(e) => handleChange('logo_url', e.target.value)}
                     placeholder="https://exemple.com/logo.png"
                   />
-                )}
-
-                {/* Mode Fichier local */}
-                {logoMode === 'file' && (
-                  <div className="space-y-3">
-                    {/* Zone de dépôt */}
-                    <div
-                      onClick={() => fileInputRef.current?.click()}
-                      className="relative border-2 border-dashed border-gray-300 rounded-xl p-6 text-center cursor-pointer hover:border-teal-400 hover:bg-teal-50 transition-colors group"
-                    >
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/jpeg,image/jpg,image/png,image/gif,image/svg+xml,image/webp"
-                        onChange={handleFileChange}
-                        className="hidden"
-                      />
-                      <Upload className="h-8 w-8 text-gray-400 group-hover:text-teal-500 mx-auto mb-2 transition-colors" />
-                      <p className="text-sm font-medium text-gray-700 group-hover:text-teal-700">
-                        {logoFile ? logoFile.name : 'Cliquez pour choisir un fichier'}
-                      </p>
-                      <p className="text-xs text-gray-400 mt-1">
-                        JPG, PNG, GIF, SVG, WebP — max 2 Mo
-                      </p>
-                    </div>
-
-                    {/* Bouton upload immédiat */}
-                    {logoFile && (
-                      <div className="flex items-center gap-3">
-                        <Button
-                          type="button"
-                          onClick={handleUploadFile}
-                          loading={uploadingLogo}
-                          className="bg-teal-600 hover:bg-teal-700 text-white text-sm"
-                        >
-                          {uploadingLogo ? (
-                            <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Upload en cours...</>
-                          ) : (
-                            <><Upload className="h-4 w-4 mr-2" /> Uploader le logo</>
-                          )}
-                        </Button>
-                        <button
-                          type="button"
-                          onClick={removeLogo}
-                          className="text-sm text-red-500 hover:text-red-700 flex items-center gap-1"
-                        >
-                          <X className="h-3.5 w-3.5" /> Annuler
-                        </button>
-                      </div>
-                    )}
+                ) : (
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100"
+                    />
                   </div>
                 )}
 
-                {/* Aperçu du logo (commun aux deux modes) */}
                 {logoPreview && (
-                  <div className="mt-4 flex items-center gap-4 p-4 bg-gray-50 rounded-xl border border-gray-200">
-                    <div className="relative group">
-                      <img
-                        src={logoPreview}
-                        alt="Aperçu du logo"
-                        className="h-16 w-auto max-w-[120px] object-contain rounded-lg border bg-white p-1 shadow-sm"
-                        onError={(e) => { e.target.style.display = 'none'; }}
-                      />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-700">Aperçu du logo</p>
-                      <p className="text-xs text-gray-400 mt-0.5">
-                        {logoFile
-                          ? `Fichier local — ${(logoFile.size / 1024).toFixed(0)} Ko (non encore uploadé)`
-                          : 'URL externe ou logo uploadé'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={removeLogo}
-                      className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
-                      title="Supprimer le logo"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
+                  <div className="mt-3 flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                    <img src={logoPreview} alt="Aperçu logo" className="h-12 w-auto max-w-[120px] object-contain rounded" />
+                    <span className="text-xs text-gray-500">Aperçu du logo actuel</span>
                   </div>
                 )}
               </div>
-            </div>
 
-            {/* Aperçu sidebar en direct */}
-            <div className="rounded-xl border-2 border-dashed border-teal-200 bg-teal-50 p-4">
-              <p className="text-xs font-medium text-teal-700 mb-3 uppercase tracking-wide">
-                Aperçu barre latérale (temps réel)
-              </p>
-              <div className="flex items-center gap-3 bg-white rounded-lg px-4 py-3 shadow-sm border border-gray-200 max-w-xs">
-                {logoPreview ? (
-                  <img
-                    src={logoPreview}
-                    alt="Logo"
-                    className="h-8 w-auto object-contain flex-shrink-0"
-                    onError={(e) => { e.target.style.display = 'none'; }}
-                  />
-                ) : (
-                  <div className="h-8 w-8 rounded-full bg-teal-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
-                    {(form.nom_centre || 'C').charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <span className="text-sm font-semibold text-gray-800 truncate">
-                  {form.nom_centre || 'Centre Médical'}
-                </span>
+              <div className="flex justify-end pt-4 border-t border-gray-200">
+                <Button
+                  type="submit"
+                  disabled={saving || uploadingLogo}
+                  className="bg-teal-600 hover:bg-teal-700 text-white"
+                >
+                  <Save className="h-4 w-4 mr-2" />
+                  {saving ? 'Enregistrement...' : 'Enregistrer les coordonnées'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ─────────────────────────────────────────────────────────────
+          ONGLET 2 : TARIFS DES PRESTATIONS & ACTES (CENTRALISÉ)
+         ───────────────────────────────────────────────────────────── */}
+      {activeTab === 'tarifs' && (
+        <Card className="rounded-t-none border-t-0 shadow-xs space-y-6">
+          <CardHeader className="pb-2">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100">
+                  <DollarSign className="h-5 w-5 text-emerald-600" />
+                </div>
+                <div>
+                  <CardTitle>Grille Tarifaire des Activités Médicales</CardTitle>
+                  <p className="text-sm text-gray-500">
+                    Les tarifs saisis ici sont <strong>automatiquement appliqués</strong> lors de la création d'actes (Consultations, Analyses/Examens, Traitements, CPN/Écho).
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={fetchServices} disabled={loadingServices}>
+                  <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loadingServices ? 'animate-spin' : ''}`} />
+                  Actualiser
+                </Button>
+                <Button size="sm" onClick={() => handleOpenServiceModal()} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                  <Plus className="w-3.5 h-3.5 mr-1.5" />
+                  Ajouter un acte / tarif
+                </Button>
               </div>
             </div>
+          </CardHeader>
 
-            <div className="flex justify-end pt-4 border-t border-gray-200">
-              <Button
-                type="submit"
-                loading={saving || uploadingLogo}
-                className={`transition-all duration-300 text-white ${
-                  saved ? 'bg-green-600 hover:bg-green-700' : 'bg-teal-600 hover:bg-teal-700'
-                }`}
+          <CardContent className="space-y-4">
+            {/* Filtres et recherche */}
+            <div className="flex flex-wrap gap-3 items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  placeholder="Rechercher par code ou libellé..."
+                  value={serviceSearch}
+                  onChange={(e) => setServiceSearch(e.target.value)}
+                  className="pl-9 bg-white"
+                />
+              </div>
+              <select
+                value={serviceCategoryFilter}
+                onChange={(e) => setServiceCategoryFilter(e.target.value)}
+                className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               >
-                {saved ? (
-                  <><CheckCircle2 className="h-4 w-4 mr-2" /> Enregistré</>
-                ) : (
-                  <><Save className="h-4 w-4 mr-2" /> Enregistrer les paramètres</>
-                )}
-              </Button>
+                <option value="">Toutes les catégories ({services.length})</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
             </div>
-          </form>
-        </CardContent>
-      </Card>
 
-      {/* Carte Support & Assistance Technique */}
+            {/* Tableau des tarifs */}
+            <div className="border border-slate-200 rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader className="bg-slate-50">
+                  <TableRow>
+                    <TableHead className="w-32">Code Acte</TableHead>
+                    <TableHead>Libellé de l'acte médical</TableHead>
+                    <TableHead>Catégorie</TableHead>
+                    <TableHead className="text-right">Tarif unitaire</TableHead>
+                    <TableHead className="text-center">Statut</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingServices ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-8 text-slate-400">
+                        Chargement des tarifs en cours...
+                      </TableCell>
+                    </TableRow>
+                  ) : filteredServices.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-8 text-slate-400">
+                        Aucun acte trouvé dans le catalogue.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredServices.map((service) => (
+                      <TableRow key={service.id} className="hover:bg-slate-50/80">
+                        <TableCell className="font-mono text-xs font-bold text-slate-800">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                            {service.code || '-'}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-semibold text-slate-900">{service.name}</div>
+                          {service.description && (
+                            <div className="text-xs text-slate-400 mt-0.5 truncate max-w-sm">{service.description}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="bg-slate-50 text-slate-700 border-slate-200 text-xs">
+                            {service.category || 'Général'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-emerald-700 text-sm">
+                          {Number(service.price).toLocaleString('fr-FR')} {form.devise || 'Ar'}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleServiceStatus(service.id)}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                              service.is_active
+                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {service.is_active ? 'Actif' : 'Inactif'}
+                          </button>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="sm" onClick={() => handleOpenServiceModal(service)}>
+                            <Edit className="w-3.5 h-3.5 mr-1" />
+                            Modifier
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Modale d'ajout/modification de tarif */}
+      {isServiceModalOpen && (
+        <Modal isOpen={isServiceModalOpen} onClose={() => setIsServiceModalOpen(false)}>
+          <ModalHeader>
+            <h3 className="text-lg font-bold text-slate-900">
+              {editingService ? 'Modifier le tarif de l\'acte' : 'Ajouter un acte au catalogue'}
+            </h3>
+          </ModalHeader>
+          <form onSubmit={handleSaveService}>
+            <ModalBody className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="code" className="text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Code Prestation *
+                  </Label>
+                  <Input
+                    id="code"
+                    placeholder="ex: CONS-GEN, NFS, GLYC"
+                    value={serviceFormData.code}
+                    onChange={(e) => setServiceFormData({ ...serviceFormData, code: e.target.value.toUpperCase() })}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="category" className="text-xs font-semibold text-slate-700 uppercase mb-1">
+                    Catégorie
+                  </Label>
+                  <select
+                    id="category"
+                    value={serviceFormData.category}
+                    onChange={(e) => setServiceFormData({ ...serviceFormData, category: e.target.value })}
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value="Consultations">Consultations</option>
+                    <option value="Laboratoire">Laboratoire / Analyses</option>
+                    <option value="Soins & Traitements">Soins & Traitements</option>
+                    <option value="Échographie & Maternité">Échographie & Maternité</option>
+                    <option value="Pharmacie">Pharmacie / Produits</option>
+                    <option value="Autre">Autre</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="name" className="text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Nom / Libellé de l'acte *
+                </Label>
+                <Input
+                  id="name"
+                  placeholder="ex: Consultation de médecine générale"
+                  value={serviceFormData.name}
+                  onChange={(e) => setServiceFormData({ ...serviceFormData, name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="price" className="text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Tarif appliqué ({form.devise || 'Ar'}) *
+                </Label>
+                <Input
+                  id="price"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value={serviceFormData.price}
+                  onChange={(e) => setServiceFormData({ ...serviceFormData, price: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="description" className="text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Description / Remarques (optionnel)
+                </Label>
+                <Input
+                  id="description"
+                  placeholder="Détails ou indications sur l'acte"
+                  value={serviceFormData.description}
+                  onChange={(e) => setServiceFormData({ ...serviceFormData, description: e.target.value })}
+                />
+              </div>
+            </ModalBody>
+            <ModalFooter className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsServiceModalOpen(false)}>
+                Annuler
+              </Button>
+              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                {editingService ? 'Enregistrer le tarif' : 'Créer l\'acte'}
+              </Button>
+            </ModalFooter>
+          </form>
+        </Modal>
+      )}
+
+      {/* Carte Support */}
       <Card className="border-teal-100 bg-gradient-to-r from-teal-50/60 to-emerald-50/60">
         <CardContent className="p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -513,7 +759,7 @@ export default function SettingsPage() {
               <div>
                 <h3 className="text-sm font-bold text-gray-900">Support & Assistance Technique</h3>
                 <p className="text-xs text-gray-600 mt-0.5">
-                  Besoin d'aide pour configurer votre centre ou d'une assistance des superadministrateurs ?
+                  Besoin d'aide pour configurer la tarification ou les paramètres de votre centre ?
                 </p>
               </div>
             </div>
@@ -529,7 +775,6 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Modale d'informations de support */}
       <SupportContactModal
         isOpen={showSupportModal}
         onClose={() => setShowSupportModal(false)}

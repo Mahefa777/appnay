@@ -950,6 +950,28 @@ class ApiService {
     }
   }
 
+  async verifyPersonnelToken(token) {
+    try {
+      const config = token ? { headers: { 'Authorization': `Bearer ${token}` } } : {};
+      const response = await apiClient.get('/personnel/me', {
+        ...config,
+        validateStatus: (status) => status < 500
+      });
+      return response.data;
+    } catch (error) {
+      return { success: false, message: error.message || 'Erreur lors de la vérification de la session' };
+    }
+  }
+
+  async refreshPersonnelToken() {
+    try {
+      const response = await apiClient.post('/personnel/refresh');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   async logoutPersonnel() {
     try {
       const response = await apiClient.post('/personnel/logout');

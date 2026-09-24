@@ -227,7 +227,7 @@ Route::prefix('billing-items')->group(function () {
 });
 
 // ── CATALOGUE DE TARIFS (ADMIN / GÉRANT UNIQUEMENT) ──
-Route::prefix('billing/catalog')->middleware('role:admin,gerant')->group(function () {
+Route::prefix('billing/catalog')->middleware('personnel-role:admin,gerant,responsable')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\BillingServiceController::class, 'index']);
     Route::post('/', [App\Http\Controllers\Api\BillingServiceController::class, 'store']);
     Route::put('/{id}', [App\Http\Controllers\Api\BillingServiceController::class, 'update']);
@@ -253,7 +253,7 @@ Route::prefix('payments')->group(function () {
 });
 
 // ── JOURNAL D'AUDIT FINANCIER ──
-Route::get('/financial-audit-logs', [App\Http\Controllers\Api\FinancialAuditController::class, 'index'])->middleware('role:admin,gerant');
+Route::get('/financial-audit-logs', [App\Http\Controllers\Api\FinancialAuditController::class, 'index'])->middleware('personnel-role:admin,gerant,responsable');
 
 // Consultations (routes supplémentaires)
 Route::prefix('consultations')->group(function () {
@@ -611,10 +611,13 @@ Route::post('/etablissement/create', [EtablissementAuthController::class, 'creat
      ->middleware('throttle:5,1'); // max 5 créations par minute
 
 // ── Auth Personnel ──
-Route::post('/personnel/register', [PersonnelAuthController::class, 'register'])->middleware('throttle:5,10', 'limits:staff');
-Route::post('/personnel/login',    [PersonnelAuthController::class, 'login'])->middleware('throttle:10,1');
-Route::post('/personnel/logout',   [PersonnelAuthController::class, 'logout'])->middleware('personnel');
-Route::get('/personnel', [PersonnelAuthController::class, 'index'])->middleware('personnel');
+Route::post('/personnel/register',     [PersonnelAuthController::class, 'register'])->middleware('throttle:5,10', 'limits:staff');
+Route::post('/personnel/login',        [PersonnelAuthController::class, 'login'])->middleware('throttle:10,1');
+Route::get('/personnel/me',            [PersonnelAuthController::class, 'me']);
+Route::get('/personnel/verify-token',  [PersonnelAuthController::class, 'me']);
+Route::post('/personnel/refresh',      [PersonnelAuthController::class, 'refresh']);
+Route::post('/personnel/logout',       [PersonnelAuthController::class, 'logout']);
+Route::get('/personnel',               [PersonnelAuthController::class, 'index'])->middleware('personnel');
 
 // Authentication
 Route::prefix('auth')->group(function () {

@@ -948,66 +948,15 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                     />
                   </div>
 
-                  <div>
-                    <Label htmlFor="montant" className="text-sm font-medium text-gray-700">
-                      Montant (Ar)
-                    </Label>
-                    <Input
-                      id="montant"
-                      type="number"
-                      value={formData.montant}
-                      onChange={(e) => handleInputChange('montant', e.target.value)}
-                      placeholder="Ex: 25000"
-                      className={"mt-1" + (errors.montant ? ' border-red-500' : '')}
-                      disabled={loading}
-                    />
-                    {errors.montant && (
-                      <p className="mt-1 text-sm text-red-600">{errors.montant}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <Label htmlFor="statut_paiement" className="text-sm font-medium text-gray-700">
-                      Statut de paiement
-                    </Label>
-                    <Select
-                      value={formData.statut_paiement}
-                      onValueChange={(value) => handleInputChange('statut_paiement', value)}
-                      disabled={loading}
-                    >
-                      <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Sélectionner le statut" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PAYMENT_STATUS_OPTIONS.map((statut) => (
-                          <SelectItem key={statut.value} value={statut.value}>
-                            <div className="flex items-center gap-2">
-                              <div className={`w-2 h-2 rounded-full ${statut.color?.split(' ')[0] || 'bg-gray-500'}`}></div>
-                              {statut.label}
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {formData.montant && (
-                    <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                      <p className="text-sm font-medium text-gray-700 mb-2">Aperçu du paiement:</p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-600">Montant total:</span>
-                        <span className="text-lg font-bold text-gray-900">
-                          {Number(formData.montant || 0).toLocaleString() + ' ' + devise}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between mt-2">
-                        <span className="text-gray-600">Statut:</span>
-                        <Badge className={getPaymentStatusColor(formData.statut_paiement)}>
-                          {getPaymentStatusLabel(formData.statut_paiement)}
-                        </Badge>
-                      </div>
+                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
+                    <div className="flex items-center gap-2 text-emerald-800 font-semibold text-sm mb-1">
+                      <CheckCircle className="h-4 w-4 text-emerald-600" />
+                      Facturation Médicale Automatique
                     </div>
-                  )}
+                    <p className="text-xs text-emerald-700">
+                      Cette consultation est automatiquement rattachée au parcours de soins du patient en statut <strong>"En attente"</strong>. Le tarif en vigueur configuré dans les paramètres est appliqué côté serveur.
+                    </p>
+                  </div>
                 </div>
               </div>
             </form>

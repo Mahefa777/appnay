@@ -11,42 +11,79 @@ export function PersonnelProvider({ children }) {
   const [forceReload, setForceReload] = useState(0);
 
   useEffect(() => {
-    const cached = localStorage.getItem('personnel_data');
-    const token = localStorage.getItem('personnel_token');
-    const etablissementToken = localStorage.getItem('etablissement_token');
-    const fromEtablissementLogin = localStorage.getItem('from_etablissement_login') === 'true';
-    const currentPath = window.location.pathname;
-    
-    // Si vient de la connexion établissement, ne jamais charger les données personnelles
-    if (fromEtablissementLogin) {
-      localStorage.removeItem('from_etablissement_login');
-      localStorage.removeItem('personnel_data');
-      localStorage.removeItem('personnel_token');
-      setPersonnel(null);
-      setIsAuthenticated(false);
-      setLoading(false);
-      return;
-    }
-    
-    // Si on est sur la page de login, ne pas charger les données personnelles
-    // Cela permet d'afficher le formulaire de login personnel même si des données existent
-    if (currentPath === '/login' || currentPath === '/register') {
-      setLoading(false);
-      return;
-    }
-    
-    // Ne charger les données personnelles que si l'établissement est connecté
-    if (cached && token && etablissementToken) {
-      try {
-        setPersonnel(JSON.parse(cached));
-        setIsAuthenticated(true);
-      } catch {
+    const verifyPersonnelSession = async () => {
+      const token = localStorage.getItem('personnel_token');
+      const etablissementToken = localStorage.getItem('etablissement_token');
+      const fromEtablissementLogin = localStorage.getItem('from_etablissement_login') === 'true';
+
+      // Si vient juste de la connexion établissement, réinitialiser la session précédente
+      if (fromEtablissementLogin) {
+        localStorage.removeItem('from_etablissement_login');
         localStorage.removeItem('personnel_data');
         localStorage.removeItem('personnel_token');
+        setPersonnel(null);
+        setIsAuthenticated(false);
+        setLoading(false);
+        return;
       }
-    }
-    
-    setLoading(false);
+
+      if (!token || !etablissementToken) {
+        setPersonnel(null);
+        setIsAuthenticated(false);
+        setLoading(false);
+        return;
+      }
+
+      // Pré-charger le cache pour affichage instantané sans scintillement
+      const cached = localStorage.getItem('personnel_data');
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          setPersonnel(parsed);
+          setIsAuthenticated(true);
+        } catch {
+          // Ignorer erreur JSON
+        }
+      }
+
+      // Vérification obligatoire auprès du serveur (source de vérité)
+      try {
+        const res = await apiService.verifyPersonnelToken(token);
+        if (res?.success && res?.personnel) {
+          setPersonnel(res.personnel);
+          setIsAuthenticated(true);
+          localStorage.setItem('personnel_data', JSON.stringify(res.personnel));
+        } else {
+          // Token invalide, révoqué, expiré ou compte désactivé
+          localStorage.removeItem('personnel_token');
+          localStorage.removeItem('personnel_data');
+          setPersonnel(null);
+          setIsAuthenticated(false);
+
+          if (res?.code === 'ACCOUNT_DISABLED') {
+            window.dispatchEvent(new CustomEvent('account:disabled', {
+              detail: { message: res.message || 'Votre compte a été désactivé' }
+            }));
+          } else if (res?.code === 'ETABLISSEMENT_DISABLED') {
+            window.dispatchEvent(new CustomEvent('forcedLogout', {
+              detail: { reason: res.message || 'Votre établissement a été désactivé' }
+            }));
+          }
+        }
+      } catch (error) {
+        // En cas d'erreur 401/403 du serveur
+        if (error.response?.status === 401 || error.response?.status === 403) {
+          localStorage.removeItem('personnel_token');
+          localStorage.removeItem('personnel_data');
+          setPersonnel(null);
+          setIsAuthenticated(false);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    verifyPersonnelSession();
   }, [forceReload]);
 
   // Écouter l'événement de réinitialisation après connexion établissement
