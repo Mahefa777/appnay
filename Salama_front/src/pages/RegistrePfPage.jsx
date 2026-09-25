@@ -24,6 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../components/ui/Select.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import RegistrePfModal from '../components/RegistrePfModal.jsx';
+import StatCard from '../components/StatCard.jsx';
 import RegistrePfDetailsModal from '../components/RegistrePfDetailsModal.jsx';
 import { ExportButton } from '../components/ExportButton.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
@@ -273,54 +274,33 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
 
       {/* Statistiques */}
       {statistiques && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="card stat-card">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="stat-label">Total entrées</p>
-                <p className="stat-value">{statistiques.total}</p>
-              </div>
-              <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-foreground)' }}>
-                <Calendar className="h-5 w-5" />
-              </div>
-            </div>
-          </div>
-          
-          <div className="card stat-card">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="stat-label">RDV aujourd'hui</p>
-                <p className="stat-value" style={{ color: '#f97316' }}>{statistiques.rdv_aujourdhui}</p>
-              </div>
-              <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: '#fed7aa', color: '#ea580c' }}>
-                <Clock className="h-5 w-5" />
-              </div>
-            </div>
-          </div>
-          
-          <div className="card stat-card">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="stat-label">RDV à venir</p>
-                <p className="stat-value" style={{ color: 'var(--primary)' }}>{statistiques.rdv_avenir}</p>
-              </div>
-              <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--primary-fixed)', color: 'var(--primary)' }}>
-                <Calendar className="h-5 w-5" />
-              </div>
-            </div>
-          </div>
-          
-          <div className="card stat-card">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="stat-label">RDV en retard</p>
-                <p className="stat-value" style={{ color: 'var(--destructive)' }}>{statistiques.rdv_en_retard}</p>
-              </div>
-              <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: 'var(--destructive)', color: 'var(--destructive-foreground)' }}>
-                <AlertCircle className="h-5 w-5" />
-              </div>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            icon={Calendar}
+            label="Total entrées"
+            value={statistiques.total || 0}
+            color="teal"
+          />
+          <StatCard
+            icon={Clock}
+            label="RDV aujourd'hui"
+            value={statistiques.rdv_aujourdhui || 0}
+            color="orange"
+            valueClassName="text-orange-600"
+          />
+          <StatCard
+            icon={Calendar}
+            label="RDV à venir"
+            value={statistiques.rdv_avenir || 0}
+            color="blue"
+          />
+          <StatCard
+            icon={AlertCircle}
+            label="RDV en retard"
+            value={statistiques.rdv_en_retard || 0}
+            color="red"
+            valueClassName="text-red-600"
+          />
         </div>
       )}
 

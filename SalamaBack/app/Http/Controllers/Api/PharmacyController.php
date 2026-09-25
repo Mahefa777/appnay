@@ -62,10 +62,10 @@ class PharmacyController extends Controller
                 $request->merge(['pharmacien_id' => null]);
             }
 
-            // Gérer heures_ouverture avant validation
-            $heures = $request->get('heures_ouverture');
-            if (is_array($heures) || is_object($heures)) {
-                $request->merge(['heures_ouverture' => json_encode($heures)]);
+            // Gérer heures_ouverture avant validation (tableau JSON => chaîne JSON)
+            $heures = $this->normalizeHeuresOuverture($request->get('heures_ouverture'));
+            if (is_string($heures)) {
+                $request->merge(['heures_ouverture' => $heures]);
             }
 
             $validated = $request->validate(Pharmacy::validationRules());
@@ -154,9 +154,9 @@ class PharmacyController extends Controller
                 $request->merge(['pharmacien_id' => null]);
             }
 
-            $heures = $request->get('heures_ouverture');
-            if (is_array($heures) || is_object($heures)) {
-                $request->merge(['heures_ouverture' => json_encode($heures)]);
+            $heures = $this->normalizeHeuresOuverture($request->get('heures_ouverture'));
+            if (is_string($heures)) {
+                $request->merge(['heures_ouverture' => $heures]);
             }
 
             $validated = $request->validate(Pharmacy::validationRulesUpdate());
@@ -414,5 +414,48 @@ class PharmacyController extends Controller
                 'message' => 'Erreur lors de la récupération des médicaments: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Normalise les heures d'ouverture en chaîne JSON valide.
+     *
+     * Accepte un tableau/objet (JSON décodé par Laravel) ou une chaîne JSON
+     * et retourne toujours du JSON compact, prêt pour la colonne.
+     * Retourne null si la valeur est vide.
+     *
+     * @param  mixed  $heures
+     * @return string|null
+     */
+    private function normalizeHeuresOuverture($heures): ?string
+    {
+        if ($heures === null || $heures === '') {
+            return null;
+        }
+
+        if (is_string($heures)) {
+            $decoded = json_decode($heures, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                throw ValidationException::withMessages([
+                    'heures_ouverture' => 'Les heures d\'ouverture doivent être un JSON valide.',
+                ]);
+            }
+            $heures = $decoded;
+        }
+
+        if (!is_array($heures)) {
+            throw ValidationException::withMessages([
+                'heures_ouverture' => 'Format des heures d\'ouverture invalide.',
+            ]);
+        }
+
+        $encoded = json_encode($heures, JSON_UNESCAPED_UNICODE);
+
+        if ($encoded === false) {
+            throw ValidationException::withMessages([
+                'heures_ouverture' => 'Impossible d\'encoder les heures d\'ouverture.',
+            ]);
+        }
+
+        return $encoded;
     }
 }

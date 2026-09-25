@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../co
 import { Badge } from '../components/ui/Badge.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { DollarSign, TrendingUp, PieChart, BarChart3, CreditCard, FileText, ArrowUpCircle, AlertTriangle } from 'lucide-react';
+import StatCard from '../components/StatCard.jsx';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -221,45 +222,33 @@ export default function FinancialDashboardPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-teal-100"><DollarSign className="h-5 w-5 text-teal-700" /></div>
-            <div>
-              <p className="text-xs text-gray-500 font-medium">Revenu total</p>
-               <p className="text-lg font-bold text-gray-900">{stats?.total_revenue?.toLocaleString('fr-FR') || '0'} {devise}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-blue-100"><FileText className="h-5 w-5 text-blue-700" /></div>
-            <div>
-              <p className="text-xs text-gray-500 font-medium">Consultations payées</p>
-              <p className="text-lg font-bold text-gray-900">{stats?.consultations?.count_paye || 0}</p>
-               <p className="text-xs text-gray-400">{stats?.consultations?.paye?.toLocaleString('fr-FR') || '0'} {devise}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-amber-100"><ArrowUpCircle className="h-5 w-5 text-amber-700" /></div>
-            <div>
-              <p className="text-xs text-gray-500 font-medium">Impayés</p>
-              <p className="text-lg font-bold text-gray-900">{stats?.consultations?.count_impaye || 0}</p>
-               <p className="text-xs text-gray-400">{stats?.consultations?.impaye?.toLocaleString('fr-FR') || '0'} {devise}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-red-100"><AlertTriangle className="h-5 w-5 text-red-700" /></div>
-            <div>
-              <p className="text-xs text-gray-500 font-medium">Factures en retard</p>
-              <p className="text-lg font-bold text-gray-900">{stats?.overdue_invoices || 0}</p>
-               <p className="text-xs text-gray-400">{stats?.overdue_amount?.toLocaleString('fr-FR') || '0'} {devise}</p>
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard
+          icon={DollarSign}
+          label="Revenu total"
+          value={`${stats?.total_revenue?.toLocaleString('fr-FR') || '0'} ${devise}`}
+          color="teal"
+        />
+        <StatCard
+          icon={FileText}
+          label="Consultations payées"
+          value={stats?.consultations?.count_paye || 0}
+          sub={`${stats?.consultations?.paye?.toLocaleString('fr-FR') || '0'} ${devise}`}
+          color="blue"
+        />
+        <StatCard
+          icon={ArrowUpCircle}
+          label="Impayés"
+          value={stats?.consultations?.count_impaye || 0}
+          sub={`${stats?.consultations?.impaye?.toLocaleString('fr-FR') || '0'} ${devise}`}
+          color="amber"
+        />
+        <StatCard
+          icon={AlertTriangle}
+          label="Factures en retard"
+          value={stats?.overdue_invoices || 0}
+          sub={`${stats?.overdue_amount?.toLocaleString('fr-FR') || '0'} ${devise}`}
+          color="red"
+        />
       </div>
 
       {/* Charts Row 1 */}
