@@ -131,6 +131,8 @@ export default function AnalysesRegistrePage() {
       transferHandled.current = true;
       const p = transferData.patient || {};
       setDefaultValues({
+        patient_id:  p.id              || transferData.patient_id || '',
+        patient:     p,
         nom:         p.nom         || '',
         prenom:      p.prenom      || '',
         age:         p.age         || '',

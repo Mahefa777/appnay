@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Calendar, User, Phone, MapPin, FileText, DollarSign } from 'lucide-react';
+import { Calendar, User, Phone, MapPin, FileText, DollarSign, CheckCircle2 } from 'lucide-react';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import { Label } from './ui/Label.jsx';
@@ -7,10 +7,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.js
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/Select.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import apiService from '../services/apiService.js';
+import PatientSearchInput, { SelectedPatientBadge } from './PatientSearchInput.jsx';
 import { toast } from 'sonner';
 
 // ─── Valeurs initiales ────────────────────────────────────────────────────────
 const initialFormData = {
+  patient_id: '',
   date_analyse: new Date().toISOString().split('T')[0],
   nom: '',
   prenom: '',
@@ -34,6 +36,7 @@ export default function AnalyseRegistreModal({
 }) {
   const { devise } = useSettings();
   const [formData, setFormData] = useState(initialFormData);
+  const [selectedPatient, setSelectedPatient] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
@@ -41,9 +44,11 @@ export default function AnalyseRegistreModal({
   useEffect(() => {
     if (!isOpen) return;
     setErrors({});
+    setSelectedPatient(null);
 
     if (editingAnalyse) {
       setFormData({
+        patient_id: editingAnalyse.patient_id || '',
         date_analyse: editingAnalyse.date_analyse || new Date().toISOString().split('T')[0],
         nom: editingAnalyse.nom || '',
         prenom: editingAnalyse.prenom || '',
@@ -54,9 +59,13 @@ export default function AnalyseRegistreModal({
         montant: editingAnalyse.montant != null ? String(editingAnalyse.montant) : '',
         statut_paiement: editingAnalyse.statut_paiement || 'non_paye',
       });
+      if (editingAnalyse.patient_id && editingAnalyse.patient) {
+        setSelectedPatient(editingAnalyse.patient);
+      }
     } else if (defaultValues) {
       setFormData({
         ...initialFormData,
+        patient_id: defaultValues.patient_id || '',
         nom: defaultValues.nom || '',
         prenom: defaultValues.prenom || '',
         age: defaultValues.age || '',
@@ -65,10 +74,41 @@ export default function AnalyseRegistreModal({
         adresse: defaultValues.adresse || '',
         montant: defaultValues.montant != null ? String(defaultValues.montant) : '',
       });
+      if (defaultValues.patient_id && defaultValues.patient) {
+        setSelectedPatient(defaultValues.patient);
+      }
     } else {
       setFormData({ ...initialFormData });
     }
   }, [isOpen, editingAnalyse, defaultValues]);
+
+  // ── Sélection d'un patient déjà enregistré ───────────────────────────────────
+  const handlePatientSelect = (patient) => {
+    setSelectedPatient(patient);
+    setFormData(prev => ({
+      ...prev,
+      patient_id: patient.id,
+      nom:    patient.nom    || '',
+      prenom: patient.prenom || '',
+      age:    patient.age != null && patient.age !== '' ? patient.age : prev.age,
+      sexe:   patient.sexe || patient.gender || prev.sexe,
+      adresse: patient.adresse  || patient.address  || '',
+      telephone: patient.telephone || patient.phone || '',
+    }));
+  };
+
+  const handlePatientClear = () => {
+    setSelectedPatient(null);
+    setFormData(prev => ({
+      ...prev,
+      patient_id: '',
+      nom: '',
+      prenom: '',
+      age: '',
+      adresse: '',
+      telephone: '',
+    }));
+  };
 
   // ── Mise à jour d'un champ ───────────────────────────────────────────────────
   const handleChange = (field, value) => {
@@ -94,6 +134,7 @@ export default function AnalyseRegistreModal({
     setLoading(true);
     try {
       const payload = {
+        patient_id: formData.patient_id ? Number(formData.patient_id) : null,
         date_analyse: formData.date_analyse,
         nom: formData.nom.trim(),
         prenom: formData.prenom.trim(),
@@ -149,6 +190,24 @@ export default function AnalyseRegistreModal({
               <span>1. Informations Patient &amp; Prélèvement</span>
             </div>
 
+            {/* Recherche d'un patient déjà enregistré */}
+            <div className="space-y-3">
+              <PatientSearchInput
+                onPatientSelect={handlePatientSelect}
+                loading={loading}
+                label="Rechercher un patient existant (pré-remplit l'identité et les coordonnées)"
+                placeholder="Rechercher par nom, prénom ou téléphone..."
+              />
+              {selectedPatient && (
+                <SelectedPatientBadge
+                  patient={selectedPatient}
+                  onClear={handlePatientClear}
+                  loading={loading}
+                  hint="Patient existant lié à cette analyse"
+                />
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <div>
                 <Label htmlFor="date_analyse" className="text-xs font-semibold text-gray-700">
@@ -173,8 +232,9 @@ export default function AnalyseRegistreModal({
                   placeholder="Ex: HASIMALALA"
                   value={formData.nom}
                   onChange={e => handleChange('nom', e.target.value)}
+                  readOnly={!!selectedPatient}
                   disabled={loading}
-                  className={`mt-1.5 bg-white ${errors.nom ? 'border-red-500' : ''}`}
+                  className={`mt-1.5 bg-white ${errors.nom ? 'border-red-500' : ''} ${selectedPatient ? 'bg-gray-100' : ''}`}
                 />
                 {errors.nom && <p className="text-red-500 text-xs mt-1">{errors.nom}</p>}
               </div>
@@ -188,8 +248,9 @@ export default function AnalyseRegistreModal({
                   placeholder="Ex: Lovasoa Nicka"
                   value={formData.prenom}
                   onChange={e => handleChange('prenom', e.target.value)}
+                  readOnly={!!selectedPatient}
                   disabled={loading}
-                  className={`mt-1.5 bg-white ${errors.prenom ? 'border-red-500' : ''}`}
+                  className={`mt-1.5 bg-white ${errors.prenom ? 'border-red-500' : ''} ${selectedPatient ? 'bg-gray-100' : ''}`}
                 />
                 {errors.prenom && <p className="text-red-500 text-xs mt-1">{errors.prenom}</p>}
               </div>

@@ -7,6 +7,7 @@ import { CheckCircle2, Clock, PlayCircle, XCircle, Printer, Users } from 'lucide
 import { toast } from 'sonner';
 import apiService from '../services/apiService.js';
 import { useAuth } from '../contexts/AuthContext.jsx';
+import PatientSearchInput, { SelectedPatientBadge } from '../components/PatientSearchInput.jsx';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 
@@ -18,6 +19,7 @@ export default function WaitingQueuePage() {
   const [loading, setLoading] = useState(true);
   const [newVisitorName, setNewVisitorName] = useState('');
   const [newVisitorPriority, setNewVisitorPriority] = useState('normal');
+  const [queuePatient, setQueuePatient] = useState(null);
   const [isAddingVisitor, setIsAddingVisitor] = useState(false);
 
   const establishmentName = nomCentre || etablissement?.nom || user?.etablissement?.nom || 'Centre Médical';
@@ -57,16 +59,18 @@ export default function WaitingQueuePage() {
 
   const handleAddVisitor = async (e) => {
     e.preventDefault();
-    if (!newVisitorName.trim()) return;
+    if (!queuePatient && !newVisitorName.trim()) return;
     setIsAddingVisitor(true);
     try {
       const res = await apiService.addPatientToQueue({
-        visitor_name: newVisitorName,
+        patient_id: queuePatient?.id,
+        visitor_name: queuePatient ? null : newVisitorName,
         priority: newVisitorPriority
       });
       if (res.success) {
         toast.success(`Ajouté à la file d'attente (Ticket: ${res.data.ticket_number})`);
         setNewVisitorName('');
+        setQueuePatient(null);
         loadQueues();
       } else {
         toast.error(res.message || 'Erreur lors de l\'ajout');
@@ -206,30 +210,62 @@ export default function WaitingQueuePage() {
       </div>
 
       <Card className="bg-slate-50 border border-slate-200 mb-6">
-        <CardContent className="p-4 flex flex-col sm:flex-row items-center gap-4">
-          <div className="text-sm font-semibold text-slate-700 whitespace-nowrap">Ajout rapide (Visiteur) : <span className="text-red-500">*</span></div>
-          <form onSubmit={handleAddVisitor} className="flex-1 flex flex-col sm:flex-row gap-3 w-full">
-            <input 
-              type="text" 
-              placeholder="Prénom ou Nom du visiteur"
-              className="flex-1 border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-              value={newVisitorName}
-              onChange={(e) => setNewVisitorName(e.target.value)}
-              required
-            />
-            <select 
-              className="border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-              value={newVisitorPriority}
-              onChange={(e) => setNewVisitorPriority(e.target.value)}
-            >
-              <option value="normal">Normal</option>
-              <option value="urgence">Urgence</option>
-            </select>
-            <Button type="submit" disabled={isAddingVisitor} className="bg-teal-600 hover:bg-teal-700 text-white">
-              <Clock className="w-4 h-4 mr-2" />
-              Ajouter
-            </Button>
-          </form>
+        <CardContent className="p-4 space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Patient déjà enregistré */}
+            <div>
+              <PatientSearchInput
+                onPatientSelect={setQueuePatient}
+                loading={isAddingVisitor}
+                label="Patient déjà enregistré"
+                placeholder="Rechercher par nom, prénom ou téléphone..."
+              />
+              {queuePatient && (
+                <div className="mt-3">
+                  <SelectedPatientBadge
+                    patient={queuePatient}
+                    onClear={() => setQueuePatient(null)}
+                    loading={isAddingVisitor}
+                    actionLabel="Retirer"
+                    hint="Ticket rattaché à ce patient"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Visiteur non enregistré */}
+            <form onSubmit={handleAddVisitor} className="flex flex-col sm:flex-row gap-3 items-start">
+              <div className="flex-1">
+                <label className="text-sm text-gray-500 mb-1 block">
+                  Ou visiteur non enregistré
+                </label>
+                <input
+                  type="text"
+                  placeholder="Prénom ou Nom du visiteur"
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  value={newVisitorName}
+                  onChange={(e) => { setNewVisitorName(e.target.value); setQueuePatient(null); }}
+                  disabled={!!queuePatient}
+                />
+              </div>
+              <div>
+                <label className="text-sm text-gray-500 mb-1 block">Priorité</label>
+                <select
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  value={newVisitorPriority}
+                  onChange={(e) => setNewVisitorPriority(e.target.value)}
+                >
+                  <option value="normal">Normal</option>
+                  <option value="urgence">Urgence</option>
+                </select>
+              </div>
+              <Button type="submit" disabled={isAddingVisitor || (!queuePatient && !newVisitorName.trim())}
+                className="bg-teal-600 hover:bg-teal-700 text-white mt-6">
+                <Clock className="w-4 h-4 mr-2" />
+                Ajouter
+              </Button>
+            </form>
+          </div>
         </CardContent>
       </Card>
 

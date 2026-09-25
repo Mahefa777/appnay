@@ -159,6 +159,7 @@ export default function PatientSearchInput({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

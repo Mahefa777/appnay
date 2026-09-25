@@ -106,6 +106,8 @@ export default function TraitementsPage() {
       const p = transferData.patient || {};
       const sv = transferData.signes_vitaux || {};
       setDefaultValues({
+        patient_id:  p.id              || transferData.patient_id || '',
+        patient:     p,
         nom:         p.nom         || '',
         prenom:      p.prenom      || '',
         age:         p.age         || '',

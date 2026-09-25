@@ -7,9 +7,11 @@ import { Textarea } from './ui/Textarea.jsx';
 import { Label } from './ui/Label.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
 import registrePfService from '../services/registrePfService.js';
+import PatientSearchInput, { SelectedPatientBadge } from './PatientSearchInput.jsx';
 import { apiService } from '../services/api.js';
 
 const initialFormData = {
+  patient_id: '',
   date_registre: new Date().toISOString().split('T')[0], // Automatiquement la date du jour
   nom_et_prenom: '',
   age: '',
@@ -69,6 +71,7 @@ const getRdvStatusColor = (status) => {
 
 export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingRegistre, defaultValues, currentPersonnel }) {
   const [formData, setFormData] = useState(initialFormData);
+  const [selectedPatient, setSelectedPatient] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const [personnelList, setPersonnelList] = useState([]);
@@ -129,8 +132,10 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
   // Réinitialiser le formulaire quand la modal s'ouvre/se ferme
   useEffect(() => {
     if (isOpen) {
+      setSelectedPatient(null);
       if (editingRegistre) {
         setFormData({
+          patient_id: editingRegistre.patient_id || '',
           date_registre: editingRegistre.date_registre || new Date().toISOString().split('T')[0],
           nom_et_prenom: editingRegistre.nom_et_prenom || '',
           age: editingRegistre.age || '',
@@ -140,9 +145,14 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
           ddr_pourcent: editingRegistre.ddr_pourcent || '',
           rdv: editingRegistre.rdv || '',
         });
+        // Restaurer le patient déjà lié (édition d'une entrée rattachée)
+        if (editingRegistre.patient_id && editingRegistre.patient) {
+          setSelectedPatient(editingRegistre.patient);
+        }
       } else if (defaultValues) {
         setFormData(prev => ({
           ...prev,
+          patient_id: defaultValues.patient_id || '',
           date_registre: defaultValues.date_registre || new Date().toISOString().split('T')[0],
           nom_et_prenom: defaultValues.nom_et_prenom || '',
           age:           defaultValues.age           || '',
@@ -152,6 +162,16 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
           // Date du prochain RDV pré-remplie depuis la consultation
           rdv:           defaultValues.rdv           || defaultValues.prochain_rdv || defaultValues.follow_up_date || '',
         }));
+        // Patient transmis depuis la consultation
+        if (defaultValues.patient_id && defaultValues.patient) {
+          setSelectedPatient(defaultValues.patient);
+        } else if (defaultValues.patient_id) {
+          setSelectedPatient({
+            id: defaultValues.patient_id,
+            nom: defaultValues.patient?.nom || defaultValues.nom || '',
+            prenom: defaultValues.patient?.prenom || defaultValues.prenom || '',
+          });
+        }
       } else {
         setFormData({
           ...initialFormData,
@@ -163,6 +183,41 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
       setActiveSuggestionIndex(-1);
     }
   }, [isOpen, editingRegistre, defaultValues, currentPersonnel]);
+
+  // ⚠️ La colonne `age` est un INT en base : on envoie un entier pur.
+  // Extraire les chiffres évite les 500 sur les saisies du type "31 ans".
+  const toIntOrNull = (value) => {
+    if (value === null || value === undefined) return null;
+    const digits = String(value).replace(/\D/g, '');
+    if (digits === '') return null;
+    const n = parseInt(digits, 10);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  // Sélection d'un patient existant : pré-remplit les champs du registre
+  const handlePatientSelect = (patient) => {
+    setSelectedPatient(patient);
+    setFormData(prev => ({
+      ...prev,
+      patient_id: patient.id,
+      nom_et_prenom: [patient.nom, patient.prenom].filter(Boolean).join(' ').trim() || prev.nom_et_prenom,
+      age: toIntOrNull(patient.age) ?? prev.age,
+      add_tel_prof: [patient.adresse, patient.telephone, patient.profession]
+        .filter(Boolean)
+        .join(' / ') || prev.add_tel_prof,
+    }));
+  };
+
+  const handlePatientClear = () => {
+    setSelectedPatient(null);
+    setFormData(prev => ({
+      ...prev,
+      patient_id: '',
+      nom_et_prenom: '',
+      age: '',
+      add_tel_prof: '',
+    }));
+  };
 
   // Gérer les changements dans le formulaire
   const handleInputChange = (field, value) => {
@@ -233,11 +288,18 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
       // ── Payload strict : seulement les champs connus du modèle backend ──
       // Les chaînes vides sont converties en null pour les champs date/nullable
       const toNullIfEmpty = (v) => (v === '' || v === undefined ? null : v);
+      // `age` est un INT en base : une chaîne ("31 ans") provoquerait un 500
+      const toAgeOrNull = (v) => {
+        if (v === '' || v === null || v === undefined) return null;
+        const digits = String(v).replace(/\D/g, '');
+        return digits === '' ? null : parseInt(digits, 10);
+      };
 
       const dataToSubmit = {
+        patient_id:    toNullIfEmpty(formData.patient_id),
         date_registre: toNullIfEmpty(formData.date_registre) ?? new Date().toISOString().split('T')[0],
         nom_et_prenom: formData.nom_et_prenom || '',
-        age:           toNullIfEmpty(formData.age) !== null ? String(formData.age) : null,
+        age:           toAgeOrNull(formData.age),
         add_tel_prof:  toNullIfEmpty(formData.add_tel_prof),
         agent_sante:   toNullIfEmpty(formData.agent_sante),
         produit_ddr:   toNullIfEmpty(formData.produit_ddr),
@@ -301,6 +363,25 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Informations principales */}
           <div className="space-y-4">
+            {/* Recherche d'un patient déjà enregistré */}
+            <div>
+              <PatientSearchInput
+                onPatientSelect={handlePatientSelect}
+                loading={loading}
+                label="Rechercher un patient existant (pré-remplit le nom, l'âge et le contact)"
+                placeholder="Rechercher par nom, prénom ou téléphone..."
+              />
+            </div>
+
+            {selectedPatient ? (
+              <SelectedPatientBadge
+                patient={selectedPatient}
+                onClear={handlePatientClear}
+                loading={loading}
+                hint="Patient existant lié à cette entrée"
+              />
+            ) : null}
+
             <div>
               <Label htmlFor="nom_et_prenom" className="text-sm font-medium text-gray-700">
                 Nom et Prénom <span className="text-red-500">*</span>
@@ -310,7 +391,8 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
                 value={formData.nom_et_prenom}
                 onChange={(e) => handleInputChange('nom_et_prenom', e.target.value)}
                 placeholder="Ex: MARIETTE F"
-                className={"mt-1" + (errors.nom_et_prenom ? ' border-red-500' : '')}
+                readOnly={!!selectedPatient}
+                className={"mt-1" + (errors.nom_et_prenom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
                 disabled={loading}
               />
               {errors.nom_et_prenom && (
@@ -327,7 +409,8 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
                   id="age"
                   value={formData.age}
                   onChange={(e) => handleInputChange('age', e.target.value)}
-                  placeholder="Ex: 31 ans"
+                  placeholder="Ex: 31"
+                  inputMode="numeric"
                   className="mt-1"
                   disabled={loading}
                 />

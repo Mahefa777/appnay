@@ -38,6 +38,15 @@ class RegistrePf extends Model
     ];
 
     /**
+     * Relation vers le patient sélectionné dans le formulaire.
+     * Nullable : les anciennes entrées saisies en texte libre n'ont pas de patient_id.
+     */
+    public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Patient::class, 'patient_id');
+    }
+
+    /**
      * Règles de validation pour la création
      */
     public static function validationRules(): array
@@ -48,7 +57,8 @@ class RegistrePf extends Model
             // Pas de contrainte before_or_equal:today (décalage UTC possible)
             'date_registre'    => 'nullable|date',
             'nom_et_prenom'    => 'required|string|max:150',
-            'age'              => 'nullable|string|max:10',
+            // La colonne `age` est un INT : on valide un entier, pas "31 ans"
+            'age'              => 'nullable|integer|min:0|max:150',
             'add_tel_prof'     => 'nullable|string|max:255',
             'agent_sante'      => 'nullable|string|max:150',
             'produit_ddr'      => 'nullable|string|max:100',
@@ -68,22 +78,14 @@ class RegistrePf extends Model
             'patient_id'       => 'nullable|integer|exists:patients,id',
             'date_registre'    => 'required|date',
             'nom_et_prenom'    => 'required|string|max:150',
-            'age'              => 'nullable|string|max:10',
+            // La colonne `age` est un INT : on valide un entier, pas "31 ans"
+            'age'              => 'nullable|integer|min:0|max:150',
             'add_tel_prof'     => 'nullable|string|max:255',
             'agent_sante'      => 'nullable|string|max:150',
             'produit_ddr'      => 'nullable|string|max:100',
             'ddr_pourcent'     => 'nullable|string|max:100',
             'rdv'              => 'nullable|date',
         ];
-    }
-
-    /**
-     * Relation vers le patient sélectionné dans le formulaire.
-     * Nullable : les anciennes entrées saisies en texte libre n'ont pas de patient_id.
-     */
-    public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(\App\Models\Patient::class, 'patient_id');
     }
 
     /**

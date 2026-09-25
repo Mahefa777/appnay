@@ -912,9 +912,14 @@ class PatientController extends Controller
                     'nom'         => $p->nom         ?? '',
                     'prenom'      => $p->prenom       ?? '',
                     'phone'       => $p->phone        ?? '',
+                    // Alias `telephone` : consommé par PatientSearchInput et les
+                    // formulaires de saisie. Sans lui le champ téléphone
+                    // s'affiche vide malgré une valeur en base.
+                    'telephone'   => $p->phone        ?? '',
                     'age'         => $p->age          ?? '',
                     'sexe'        => $p->sexe         ?? '',
                     'adresse'     => $p->adresse      ?? '',
+                    'address'     => $p->adresse      ?? '',
                     'profession'  => $p->profession   ?? '',
                     'nom_complet' => trim(($p->prenom ?? '') . ' ' . ($p->nom ?? '')),
                 ])

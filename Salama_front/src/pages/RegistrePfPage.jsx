@@ -132,6 +132,8 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
       // Le champ PF combine adresse, téléphone et profession
       const addTelProf = [addr, tel, prof].filter(Boolean).join(' / ');
       setDefaultValues({
+        patient_id:      p.id              || transferData.patient_id || '',
+        patient:         p,
         nom_et_prenom: `${p.prenom || ''} ${p.nom || ''}`.trim(),
         age:           p.age || '',
         add_tel_prof:  addTelProf || tel,

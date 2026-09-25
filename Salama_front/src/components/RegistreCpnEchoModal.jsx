@@ -7,18 +7,21 @@ import { Label } from './ui/Label.jsx';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/Select.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.jsx';
 import apiService from '../services/apiService.js';
+import PatientSearchInput, { SelectedPatientBadge } from './PatientSearchInput.jsx';
 import { toast } from 'sonner';
 
 // ─── Valeurs initiales ────────────────────────────────────────────────────────
 const today = () => new Date().toISOString().split('T')[0];
 
 const initialCpn = {
+  patient_id: '',
   date_registre: today(), nom: '', prenom: '', age: '', telephone: '',
   adresse: '', profession: '', type: 'CPN', rdv_cpn: '', ddr: '', dpa: '',
   gestite: '', parite: '', avortement: '', sa: '', observations: '',
 };
 
 const initialEcho = {
+  patient_id: '',
   date_registre: today(), nom: '', prenom: '', age: '', telephone: '',
   adresse: '', profession: '', type: 'Échographie', rdv_echo: '', ddr: '', dpa_echo: '',
   gestite: '', parite: '', avortement: '', sa: '', presentation: '',
@@ -54,6 +57,7 @@ export default function RegistreCpnEchoModal({
 }) {
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [formData, setFormData] = useState(initialCpn);
+  const [selectedPatient, setSelectedPatient] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
@@ -68,6 +72,7 @@ export default function RegistreCpnEchoModal({
   const buildFormData = (tab, entry) => {
     const defaults = tab === 'cpn' ? initialCpn : initialEcho;
     const base = {
+      patient_id:  entry?.patient_id  || defaults.patient_id || '',
       date_registre: cleanDate(entry?.date_registre) || defaults.date_registre,
       nom:        entry?.nom        || defaults.nom,
       prenom:     entry?.prenom     || defaults.prenom,
@@ -104,6 +109,7 @@ export default function RegistreCpnEchoModal({
   useEffect(() => {
     if (!isOpen) return;
     setErrors({});
+    setSelectedPatient(null);
 
     if (editingEntry) {
       const entryTab = editingEntry.type === 'Échographie' ? 'echo' : 'cpn';
@@ -111,10 +117,14 @@ export default function RegistreCpnEchoModal({
         setActiveTab(entryTab);
       }
       setFormData(buildFormData(entryTab, editingEntry));
+      if (editingEntry.patient_id && editingEntry.patient) {
+        setSelectedPatient(editingEntry.patient);
+      }
     } else if (defaultValues) {
       setFormData({
         ...(activeTab === 'echo' ? initialEcho : initialCpn),
         date_registre: new Date().toISOString().split('T')[0],
+        patient_id:  defaultValues.patient_id  || '',
         nom:        defaultValues.nom        || '',
         prenom:     defaultValues.prenom     || '',
         age:        defaultValues.age         || '',
@@ -123,10 +133,42 @@ export default function RegistreCpnEchoModal({
         profession: defaultValues.profession || '',
         type:       activeTab === 'echo' ? 'Échographie' : 'CPN',
       });
+      if (defaultValues.patient_id && defaultValues.patient) {
+        setSelectedPatient(defaultValues.patient);
+      }
     } else {
       setFormData(activeTab === 'cpn' ? { ...initialCpn } : { ...initialEcho });
     }
   }, [isOpen, editingEntry, activeTab, defaultValues]);
+
+  // ── Sélection d'un patient existant ─────────────────────────────────────────
+  const handlePatientSelect = (patient) => {
+    setSelectedPatient(patient);
+    setFormData(prev => ({
+      ...prev,
+      patient_id: patient.id,
+      nom:        patient.nom    || '',
+      prenom:     patient.prenom || '',
+      age:        patient.age   != null && patient.age !== '' ? patient.age : prev.age,
+      telephone:  patient.telephone || patient.phone || '',
+      adresse:    patient.adresse   || patient.address  || '',
+      profession: patient.profession || '',
+    }));
+  };
+
+  const handlePatientClear = () => {
+    setSelectedPatient(null);
+    setFormData(prev => ({
+      ...prev,
+      patient_id: '',
+      nom: '',
+      prenom: '',
+      age: '',
+      telephone: '',
+      adresse: '',
+      profession: '',
+    }));
+  };
 
   // ── Changement d'onglet ─────────────────────────────────────────────────────
   const handleTabChange = (tab) => {
@@ -166,6 +208,7 @@ export default function RegistreCpnEchoModal({
     try {
       // Champs communs
       const base = {
+        patient_id:  formData.patient_id ? Number(formData.patient_id) : null,
         date_registre: formData.date_registre,
         nom:        formData.nom.trim(),
         prenom:     formData.prenom.trim(),
@@ -272,6 +315,24 @@ export default function RegistreCpnEchoModal({
               <User className="h-4 w-4" /> Informations patient
             </h3>
 
+            {/* Recherche d'un patient déjà enregistré */}
+            <div className="space-y-3">
+              <PatientSearchInput
+                onPatientSelect={handlePatientSelect}
+                loading={loading}
+                label="Rechercher un patient existant (pré-remplit l'identité et les coordonnées)"
+                placeholder="Rechercher par nom, prénom ou téléphone..."
+              />
+              {selectedPatient && (
+                <SelectedPatientBadge
+                  patient={selectedPatient}
+                  onClear={handlePatientClear}
+                  loading={loading}
+                  hint="Patient existant lié à cette entrée"
+                />
+              )}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
               {/* Date registre */}
@@ -310,9 +371,10 @@ export default function RegistreCpnEchoModal({
               {/* Nom */}
               <div>
                 <Label htmlFor="nom">Nom<RequiredStar /></Label>
-                <Input id="nom" placeholder="Ex: RAKOTO" className={"mt-1" + (errors.nom ? ' border-red-500' : '')}
+                <Input id="nom" placeholder="Ex: RAKOTO" className={"mt-1" + (errors.nom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
                   value={formData.nom}
                   onChange={e => handleChange('nom', e.target.value)}
+                  readOnly={!!selectedPatient}
                   disabled={loading} />
                 {errors.nom && <p className="text-red-500 text-xs mt-1">{errors.nom}</p>}
               </div>
@@ -320,9 +382,10 @@ export default function RegistreCpnEchoModal({
               {/* Prénom */}
               <div>
                 <Label htmlFor="prenom">Prénom<RequiredStar /></Label>
-                <Input id="prenom" placeholder="Ex: Jeanne" className={"mt-1" + (errors.prenom ? ' border-red-500' : '')}
+                <Input id="prenom" placeholder="Ex: Jeanne" className={"mt-1" + (errors.prenom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
                   value={formData.prenom}
                   onChange={e => handleChange('prenom', e.target.value)}
+                  readOnly={!!selectedPatient}
                   disabled={loading} />
                 {errors.prenom && <p className="text-red-500 text-xs mt-1">{errors.prenom}</p>}
               </div>

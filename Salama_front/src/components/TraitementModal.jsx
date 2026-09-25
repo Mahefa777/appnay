@@ -12,9 +12,11 @@ import {
   ajouterJourSuivant,
 } from '../utils/traitementUtils.js';
 import apiService from '../services/apiService.js';
+import PatientSearchInput, { SelectedPatientBadge } from './PatientSearchInput.jsx';
 import { toast } from 'sonner';
 
 const initialFormData = {
+  patient_id: '',
   nom: '', prenom: '', age: '', sexe: '',
   adresse: '', profession: '', telephone: '', ta: '',
   temperature: '', spo2: '', fc: '', glycemie: '',
@@ -41,6 +43,7 @@ function nouveauMedicament() {
 export default function TraitementModal({ isOpen, onClose, onSuccess, editingEntry, defaultValues, statut: statutProp }) {
   const [formData, setFormData] = useState(initialFormData);
   const [jours, setJours] = useState([creerPremierJour()]);
+  const [selectedPatient, setSelectedPatient] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
@@ -48,6 +51,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
     if (!isOpen) {
       setFormData(initialFormData);
       setJours([creerPremierJour()]);
+      setSelectedPatient(null);
       setErrors({});
     }
   }, [isOpen]);
@@ -121,6 +125,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         .map(j => ({ ...j, medicaments: j.medicaments.map(m => ({ ...m, administrations: m.administrations || [] })) }));
 
       setFormData({
+        patient_id:   editingEntry.patient_id   || '',
         nom:         editingEntry.nom         || '',
         prenom:      editingEntry.prenom      || '',
         age:         editingEntry.age         || '',
@@ -135,9 +140,13 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         glycemie:    editingEntry.glycemie    || '',
         statut:      editingEntry.statut      || 'traitement_continue',
       });
+      if (editingEntry.patient_id && editingEntry.patient) {
+        setSelectedPatient(editingEntry.patient);
+      }
       setJours(joursReconstruits.length > 0 ? joursReconstruits : [creerPremierJour()]);
     } else if (defaultValues) {
       setFormData({
+        patient_id:   defaultValues.patient_id   || '',
         nom:         defaultValues.nom         || '',
         prenom:      defaultValues.prenom      || '',
         age:         defaultValues.age         || '',
@@ -152,12 +161,50 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
         glycemie:    defaultValues.glycemie    || '',
         statut:      defaultValues.statut      || 'traitement_continue',
       });
+      if (defaultValues.patient_id && defaultValues.patient) {
+        setSelectedPatient(defaultValues.patient);
+      }
       setJours([creerPremierJour()]);
     } else {
       setFormData({ ...initialFormData, statut: 'traitement_continue' });
       setJours([creerPremierJour()]);
     }
   }, [isOpen, editingEntry, defaultValues]);
+
+  // Sélection d'un patient existant : pré-remplit la fiche du dossier
+  const handlePatientSelect = (patient) => {
+    setSelectedPatient(patient);
+    setFormData(prev => ({
+      ...prev,
+      patient_id: patient.id,
+      nom:    patient.nom    || '',
+      prenom: patient.prenom || '',
+      age:    patient.age != null && patient.age !== '' ? patient.age : prev.age,
+      sexe:   patient.sexe || patient.gender || prev.sexe,
+      adresse: patient.adresse || patient.address || '',
+      profession: patient.profession || '',
+      telephone: patient.telephone || patient.phone || '',
+      ta:          patient.tension    || prev.ta,
+      temperature: patient.temperature || prev.temperature,
+      spo2:        patient.spo2       || prev.spo2,
+      fc:          patient.fc         || prev.fc,
+      glycemie:    patient.glycemie   || prev.glycemie,
+    }));
+  };
+
+  const handlePatientClear = () => {
+    setSelectedPatient(null);
+    setFormData(prev => ({
+      ...prev,
+      patient_id: '',
+      nom: '',
+      prenom: '',
+      age: '',
+      adresse: '',
+      profession: '',
+      telephone: '',
+    }));
+  };
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -209,6 +256,12 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
     setLoading(true);
     try {
       const s = (v) => (v !== null && v !== undefined ? String(v) : '');
+      // `age` est un INT en base : extraire les chiffres évite les 500
+      const age = (v) => {
+        if (v === null || v === undefined || v === '') return null;
+        const digits = String(v).replace(/\D/g, '');
+        return digits === '' ? null : parseInt(digits, 10);
+      };
 
       // Le statut vient de: prop explicite (nouvelle création) > formData.statut (édition existante) > fallback
       const statutFinal = statutProp || formData.statut || 'traitement_continue';
@@ -260,9 +313,10 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
 
 
       const payload = {
+        patient_id:  formData.patient_id ? Number(formData.patient_id) : null,
         nom:        s(formData.nom).trim(),
         prenom:     s(formData.prenom).trim(),
-        age:        s(formData.age).trim(),
+        age:        age(formData.age),
         sexe:       s(formData.sexe).trim()       || null,
         adresse:    s(formData.adresse).trim()    || null,
         profession: s(formData.profession).trim() || null,
@@ -330,22 +384,43 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
             <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider border-b pb-1">
               Informations Patient
             </h3>
+
+            {/* Recherche d'un patient déjà enregistré */}
+            <div className="space-y-3">
+              <PatientSearchInput
+                onPatientSelect={handlePatientSelect}
+                loading={loading}
+                label="Rechercher un patient existant (pré-remplit l'identité, les contacts et les signes vitaux)"
+                placeholder="Rechercher par nom, prénom ou téléphone..."
+              />
+              {selectedPatient && (
+                <SelectedPatientBadge
+                  patient={selectedPatient}
+                  onClear={handlePatientClear}
+                  loading={loading}
+                  hint="Patient existant rattaché à ce dossier"
+                />
+              )}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <Label htmlFor="nom">Nom <span className="text-red-500">*</span></Label>
-                <Input id="nom" placeholder="ANDRIANANDRASANA" className={"mt-1" + (errors.nom ? ' border-red-500' : '')}
-                  value={formData.nom} onChange={e => handleInputChange('nom', e.target.value)} disabled={loading} />
+                <Input id="nom" placeholder="ANDRIANANDRASANA" className={"mt-1" + (errors.nom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
+                  value={formData.nom} onChange={e => handleInputChange('nom', e.target.value)}
+                  readOnly={!!selectedPatient} disabled={loading} />
                 {errors.nom && <p className="text-red-500 text-xs mt-1">{errors.nom}</p>}
               </div>
               <div>
                 <Label htmlFor="prenom">Prénom <span className="text-red-500">*</span></Label>
-                <Input id="prenom" placeholder="Jean Claude" className={"mt-1" + (errors.prenom ? ' border-red-500' : '')}
-                  value={formData.prenom} onChange={e => handleInputChange('prenom', e.target.value)} disabled={loading} />
+                <Input id="prenom" placeholder="Jean Claude" className={"mt-1" + (errors.prenom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
+                  value={formData.prenom} onChange={e => handleInputChange('prenom', e.target.value)}
+                  readOnly={!!selectedPatient} disabled={loading} />
                 {errors.prenom && <p className="text-red-500 text-xs mt-1">{errors.prenom}</p>}
               </div>
               <div>
                 <Label htmlFor="age">Âge</Label>
-                <Input id="age" placeholder="18 ans" className="mt-1"
+                <Input id="age" placeholder="18" inputMode="numeric" className="mt-1"
                   value={formData.age} onChange={e => handleInputChange('age', e.target.value)} disabled={loading} />
               </div>
               <div>

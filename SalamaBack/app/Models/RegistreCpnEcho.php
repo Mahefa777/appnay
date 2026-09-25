@@ -17,6 +17,7 @@ class RegistreCpnEcho extends Model
 
     protected $fillable = [
         'etablissement_id',
+        'patient_id',
         'date_registre',
         'nom',
         'prenom',
@@ -43,6 +44,7 @@ class RegistreCpnEcho extends Model
     ];
 
     protected $casts = [
+        'patient_id' => 'integer',
         'date_registre' => 'date',
         'rdv_cpn' => 'date',
         'ddr' => 'date',
@@ -55,12 +57,22 @@ class RegistreCpnEcho extends Model
     ];
 
     /**
+     * Relation vers le patient sélectionné dans le formulaire.
+     * Nullable : les anciennes entrées saisies en texte libre n'ont pas de patient_id.
+     */
+    public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Patient::class, 'patient_id');
+    }
+
+    /**
      * Règles de validation pour la création
      */
     public static function validationRules(): array
     {
         return [
             'etablissement_id' => 'nullable|integer|exists:etablissements,id',
+            'patient_id' => 'nullable|integer|exists:patients,id',
             'date_registre' => 'nullable|date',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',
@@ -94,6 +106,7 @@ class RegistreCpnEcho extends Model
     {
         return [
             'etablissement_id' => 'nullable|integer|exists:etablissements,id',
+            'patient_id' => 'nullable|integer|exists:patients,id',
             'date_registre' => 'required|date',
             'nom' => 'required|string|max:100',
             'prenom' => 'required|string|max:100',

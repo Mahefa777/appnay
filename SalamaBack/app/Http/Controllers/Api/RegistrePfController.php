@@ -15,7 +15,7 @@ class RegistrePfController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = RegistrePf::query();
+        $query = RegistrePf::with('patient');
 
         // ── Isolation par établissement ──
         $personnel = auth()->user() ?? $request->user();
@@ -133,7 +133,7 @@ class RegistrePfController extends Controller
      */
     public function show($id): JsonResponse
     {
-        $registre = RegistrePf::findOrFail($id);
+        $registre = RegistrePf::with('patient')->findOrFail($id);
         
         // Ajouter le statut RDV calculé
         $registre->rdv_status = $registre->rdv_status;

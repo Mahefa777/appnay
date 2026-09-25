@@ -15,7 +15,7 @@ class RegistreCpnEchoController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = RegistreCpnEcho::query();
+        $query = RegistreCpnEcho::with('patient');
 
         // ── Isolation par établissement ──
         $personnel = auth()->user() ?? $request->user();
@@ -144,7 +144,7 @@ class RegistreCpnEchoController extends Controller
      */
     public function show($id): JsonResponse
     {
-        $registre = RegistreCpnEcho::findOrFail($id);
+        $registre = RegistreCpnEcho::with('patient')->findOrFail($id);
         
         // Ajouter les statuts RDV calculés
         $registre->rdv_cpn_status = $registre->rdv_cpn_status;

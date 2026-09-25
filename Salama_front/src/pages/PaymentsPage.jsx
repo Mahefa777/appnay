@@ -10,6 +10,7 @@ import { ExportButton } from '../components/ExportButton.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import { Plus, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import PatientSearchInput, { SelectedPatientBadge } from '../components/PatientSearchInput.jsx';
 
 const STATUS_LABELS = { completed: 'Complété', pending: 'En attente', failed: 'Échoué', refunded: 'Remboursé' };
 const STATUS_VARIANTS = { completed: 'success', pending: 'warning', failed: 'destructive', refunded: 'info' };
@@ -35,6 +36,7 @@ export default function PaymentsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(initialForm);
+  const [selectedPatient, setSelectedPatient] = useState(null);
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -80,6 +82,27 @@ export default function PaymentsPage() {
     if (formErrors[field]) setFormErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
+  // Sélection d'un patient existant
+  const handlePatientSelect = (patient) => {
+    setSelectedPatient(patient);
+    setForm((prev) => ({ ...prev, patient_id: patient.id }));
+  };
+
+  const handlePatientClear = () => {
+    setSelectedPatient(null);
+    setForm((prev) => ({ ...prev, patient_id: '' }));
+  };
+
+  // La facture détermine le patient : on aligne le patient sélectionné dessus
+  const handleInvoiceChange = (invoiceId) => {
+    const invoice = invoices.find((inv) => String(inv.id) === String(invoiceId));
+    handleChange('invoice_id', invoiceId);
+    if (invoice?.patient_id) {
+      setForm((prev) => ({ ...prev, patient_id: invoice.patient_id }));
+      setSelectedPatient(invoice.patient || null);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = {};
@@ -101,6 +124,7 @@ export default function PaymentsPage() {
         toast.success('Paiement enregistré');
         setShowModal(false);
         setForm(initialForm);
+        setSelectedPatient(null);
         fetchPayments();
       } else {
         toast.error(res.message || 'Erreur');
@@ -124,6 +148,7 @@ export default function PaymentsPage() {
   const openCreate = () => {
     setForm(initialForm);
     setFormErrors({});
+    setSelectedPatient(null);
     setShowModal(true);
   };
 
@@ -233,7 +258,7 @@ export default function PaymentsPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <Label>Facture <span className="text-red-500">*</span></Label>
-                <select value={form.invoice_id} onChange={(e) => handleChange('invoice_id', e.target.value)}
+                <select value={form.invoice_id} onChange={(e) => handleInvoiceChange(e.target.value)}
                   className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (formErrors.invoice_id ? ' border-red-500' : ' border-gray-300')}>
                   <option value="">Sélectionner une facture</option>
                   {invoices.map((inv) => (
@@ -241,6 +266,26 @@ export default function PaymentsPage() {
                   ))}
                 </select>
                 {formErrors.invoice_id && <p className="text-red-500 text-sm mt-1">{formErrors.invoice_id}</p>}
+              </div>
+              <div className="col-span-2">
+                <PatientSearchInput
+                  onPatientSelect={handlePatientSelect}
+                  onPatientClear={handlePatientClear}
+                  loading={submitting}
+                  label="Rechercher un patient existant"
+                  placeholder="Rechercher par nom, prénom ou téléphone..."
+                />
+                {selectedPatient && (
+                  <div className="mt-3">
+                    <SelectedPatientBadge
+                      patient={selectedPatient}
+                      onClear={handlePatientClear}
+                      loading={submitting}
+                      hint="Patient rattaché à ce paiement"
+                    />
+                  </div>
+                )}
+                {formErrors.patient_id && <p className="text-red-500 text-sm mt-1">{formErrors.patient_id}</p>}
               </div>
               <div>
                 <Label>Patient ID <span className="text-red-500">*</span></Label>

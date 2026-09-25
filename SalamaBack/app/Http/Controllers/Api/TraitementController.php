@@ -64,6 +64,7 @@ class TraitementController extends Controller
     public function store(Request $request): JsonResponse
     {
         $request->validate([
+            'patient_id'   => 'nullable|integer|exists:patients,id',
             'nom'          => 'required|string|max:100',
             'prenom'       => 'required|string|max:100',
             'age'          => 'nullable|string|max:10',
@@ -91,22 +92,30 @@ class TraitementController extends Controller
             $personnel = $request->user();
 
             // 1. Find or create patient in the `patients` table (FK target)
-            $patientMaster = Patient::firstOrCreate(
-                ['nom' => $request->nom, 'prenom' => $request->prenom],
-                [
-                    'nom'        => $request->nom,
-                    'prenom'     => $request->prenom,
-                    'sexe'       => $request->sexe ?? 'M',
-                    'age'        => $request->age,
-                    'phone'      => $request->telephone,
-                    'address'    => $request->adresse,
-                    'profession' => $request->profession,
-                    'tension'    => $request->ta,
-                    'temperature'=> $request->temperature,
-                    'spo2'       => $request->spo2,
-                    'fc'         => $request->fc,
-                ]
-            );
+            //    Si un patient_id est fourni (sélection d'un patient existant côté UI),
+            //    on le réutilise tel quel au lieu de dupliquer la fiche.
+            if (!empty($request->patient_id)) {
+                $patientMaster = Patient::find($request->patient_id);
+            }
+
+            if (!$patientMaster) {
+                $patientMaster = Patient::firstOrCreate(
+                    ['nom' => $request->nom, 'prenom' => $request->prenom],
+                    [
+                        'nom'        => $request->nom,
+                        'prenom'     => $request->prenom,
+                        'sexe'       => $request->sexe ?? 'M',
+                        'age'        => $request->age,
+                        'phone'      => $request->telephone,
+                        'address'    => $request->adresse,
+                        'profession' => $request->profession,
+                        'tension'    => $request->ta,
+                        'temperature'=> $request->temperature,
+                        'spo2'       => $request->spo2,
+                        'fc'         => $request->fc,
+                    ]
+                );
+            }
 
             // 2. Create TraitementPatient (dossier de traitement)
             $patientData = $request->only([
@@ -230,6 +239,7 @@ class TraitementController extends Controller
         $dossier = TraitementPatient::findOrFail($id);
 
         $request->validate([
+            'patient_id'   => 'nullable|integer|exists:patients,id',
             'nom'          => 'required|string|max:100',
             'prenom'       => 'required|string|max:100',
             'age'          => 'nullable|string|max:10',
@@ -258,6 +268,15 @@ class TraitementController extends Controller
                 'nom','prenom','age','sexe','adresse','profession','telephone',
                 'ta','temperature','spo2','fc','glycemie','statut'
             ]));
+
+            // Rattacher le dossier à un patient existant s'il a été sélectionné
+            if (!empty($request->patient_id)) {
+                $patientMaster = Patient::find($request->patient_id);
+                if ($patientMaster) {
+                    $dossier->patient_id = $patientMaster->id;
+                    $dossier->save();
+                }
+            }
 
             // Check if vital signs were updated/provided, and log them to history
             if ($request->filled('ta') || $request->filled('temperature') || $request->filled('spo2') || $request->filled('fc') || $request->filled('glycemie')) {

@@ -137,6 +137,8 @@ export default function RegistreCpnEchoPfPage() {
       const prof = p.profession || '';
       const addTelProf = [addr, tel, prof].filter(Boolean).join(' / ');
       setDefaultValues({
+        patient_id:  p.id              || transferData.patient_id || '',
+        patient:     p,
         nom:         p.nom         || '',
         prenom:      p.prenom      || '',
         nom_et_prenom: `${p.prenom || ''} ${p.nom || ''}`.trim(),

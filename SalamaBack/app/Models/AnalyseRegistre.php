@@ -36,6 +36,7 @@ class AnalyseRegistre extends Model
     protected $casts = [
         'date_analyse' => 'date',
         'age' => 'integer',
+        'patient_id' => 'integer',
         'montant' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -49,6 +50,7 @@ class AnalyseRegistre extends Model
     {
         return [
             'date_analyse' => 'nullable|date|before_or_equal:today',
+            'patient_id' => 'nullable|integer|exists:patients,id',
             'nom' => 'required|string|max:150',
             'prenom' => 'required|string|max:150',
             'age' => 'nullable|integer|min:0|max:150',
@@ -75,6 +77,7 @@ class AnalyseRegistre extends Model
     {
         return [
             'date_analyse' => 'required|date',
+            'patient_id' => 'nullable|integer|exists:patients,id',
             'nom' => 'required|string|max:150',
             'prenom' => 'required|string|max:150',
             'age' => 'nullable|integer|min:0|max:150',
