@@ -62,7 +62,6 @@ import PaymentsPage from './pages/PaymentsPage';
 import InsurancesPage from './pages/InsurancesPage';
 import FinancialDashboardPage from './pages/FinancialDashboardPage';
 import CareSessionsPage from './pages/CareSessionsPage';
-import BillingCatalogSettingsPage from './pages/BillingCatalogSettingsPage';
 import FinancialAuditPage from './pages/FinancialAuditPage';
 
 const EchoCpnPage = () => (
@@ -424,12 +423,16 @@ function AppRouter() {
 
             <Route
               path="/billing-catalog"
-              element={<BillingCatalogSettingsPage />}
+              element={<Navigate to="/settings?onglet=tarifs" replace />}
             />
 
             <Route
               path="/financial-audit"
-              element={<FinancialAuditPage />}
+              element={
+                <ModuleGuard module="billing">
+                  <FinancialAuditPage />
+                </ModuleGuard>
+              }
             />
 
             <Route

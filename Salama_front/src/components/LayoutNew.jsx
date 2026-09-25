@@ -147,10 +147,10 @@ const navigation = [
     roles: ROLES_PARAMEDICAL,
   },
   {
-    name: 'Dashboard Finances',
+    name: 'Dashboard financier',
     href: '/transactions/dashboard',
     icon: BarChart3,
-    module: 'financial_dashboard',
+    module: 'billing',
     roles: ROLES_ADMIN,
   },
   {
@@ -168,16 +168,18 @@ const navigation = [
     roles: ROLES_ADMIN,
   },
   {
-    name: 'Tarifs & Catalogue',
-    href: '/billing-catalog',
-    icon: Package,
-    roles: ['admin', 'gerant'],
+    name: 'Assurances',
+    href: '/assurances',
+    icon: Shield,
+    module: 'billing',
+    roles: ROLES_ADMIN,
   },
   {
     name: 'Audit Financier',
     href: '/financial-audit',
     icon: Shield,
-    roles: ['admin', 'gerant'],
+    module: 'billing',
+    roles: ROLES_ADMIN,
   },
   {
     name: 'Utilisateurs',

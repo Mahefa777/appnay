@@ -6,7 +6,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { toast } from 'sonner';
-import { Eye, EyeOff, Building2, LogOut } from 'lucide-react';
+import { Eye, EyeOff, LogOut } from 'lucide-react';
 
 export default function PersonnelLoginPage() {
   const { login } = usePersonnel();
@@ -67,15 +67,11 @@ export default function PersonnelLoginPage() {
       <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sm:p-8 w-full max-w-md">
         <div className="text-center mb-6">
           <div className="inline-flex p-3 rounded-2xl bg-teal-50 text-teal-600 mb-3 shadow-inner">
-            <Building2 className="h-8 w-8" />
+            <img src="/logo.png" alt="Logo Salama" className="h-8 w-8 object-contain" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             {etablissement ? etablissement.nom : 'Centre Médical'}
           </h1>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-medium mt-2">
-            <span className="w-2 h-2 rounded-full bg-teal-500"></span>
-            Poste mémorisé pour cet établissement
-          </div>
         </div>
 
         {error && (
@@ -90,7 +86,7 @@ export default function PersonnelLoginPage() {
             <Input
               value={nomComplet}
               onChange={e => { setNomComplet(e.target.value); setError(''); if (fieldErrors.nomComplet) setFieldErrors(prev => ({ ...prev, nomComplet: undefined })); }}
-              placeholder="ex: Jean RAKOTO ou email@example.com"
+              placeholder="ex: Jean RAKOTO ou email@salama.mg"
               className={"mt-1 " + (fieldErrors.nomComplet ? 'border-red-500 ring-1 ring-red-500' : '')}
               disabled={loading}
               autoFocus

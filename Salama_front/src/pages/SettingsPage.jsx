@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -18,7 +19,19 @@ import SupportContactModal from '../components/SupportContactModal.jsx';
 
 export default function SettingsPage() {
   const { settings, reload, updateSettings } = useSettings();
-  const [activeTab, setActiveTab] = useState('general'); // 'general' | 'tarifs'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(
+    searchParams.get('onglet') === 'tarifs' ? 'tarifs' : 'general'
+  );
+
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    if (tab === 'tarifs') {
+      setSearchParams({ onglet: 'tarifs' }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  };
 
   // ── Formulaire Informations Générales ──
   const [form, setForm] = useState({
@@ -317,7 +330,7 @@ export default function SettingsPage() {
       {/* Onglets de navigation */}
       <div className="flex border-b border-gray-200 bg-white rounded-t-xl px-2 pt-2 gap-2 shadow-2xs">
         <button
-          onClick={() => setActiveTab('general')}
+          onClick={() => handleTabChange('general')}
           className={`px-4 py-2.5 text-sm font-semibold rounded-t-lg transition-colors inline-flex items-center gap-2 border-b-2 ${
             activeTab === 'general'
               ? 'border-teal-600 text-teal-700 bg-teal-50/50'
@@ -328,7 +341,7 @@ export default function SettingsPage() {
           Coordonnées & Centre
         </button>
         <button
-          onClick={() => setActiveTab('tarifs')}
+          onClick={() => handleTabChange('tarifs')}
           className={`px-4 py-2.5 text-sm font-semibold rounded-t-lg transition-colors inline-flex items-center gap-2 border-b-2 ${
             activeTab === 'tarifs'
               ? 'border-emerald-600 text-emerald-700 bg-emerald-50/50'

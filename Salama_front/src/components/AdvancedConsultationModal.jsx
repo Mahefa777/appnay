@@ -344,15 +344,6 @@ export default function AdvancedConsultationModal({
                 </div>
               </div>
 
-              <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 mt-2">
-                <div className="flex items-center gap-2 text-emerald-800 font-semibold text-sm mb-1">
-                  <CheckCircle className="h-4 w-4 text-emerald-600" />
-                  Facturation Médicale Automatique
-                </div>
-                <p className="text-xs text-emerald-700">
-                  Cette consultation est automatiquement rattachée au parcours de soins du patient en statut <strong>"En attente"</strong>. Le tarif en vigueur configuré dans les paramètres est appliqué côté serveur.
-                </p>
-              </div>
                 </div>
               </div>
             </TabsContent>
