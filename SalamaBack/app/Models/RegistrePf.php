@@ -18,6 +18,7 @@ class RegistrePf extends Model
 
     protected $fillable = [
         'etablissement_id',
+        'patient_id',
         'date_registre',
         'nom_et_prenom',
         'age',
@@ -29,6 +30,7 @@ class RegistrePf extends Model
     ];
 
     protected $casts = [
+        'patient_id' => 'integer',
         'date_registre' => 'date',
         'rdv' => 'date',
         'created_at' => 'datetime',
@@ -42,6 +44,7 @@ class RegistrePf extends Model
     {
         return [
             'etablissement_id' => 'nullable|integer|exists:etablissements,id',
+            'patient_id'       => 'nullable|integer|exists:patients,id',
             // Pas de contrainte before_or_equal:today (décalage UTC possible)
             'date_registre'    => 'nullable|date',
             'nom_et_prenom'    => 'required|string|max:150',
@@ -62,6 +65,7 @@ class RegistrePf extends Model
     {
         return [
             'etablissement_id' => 'nullable|integer|exists:etablissements,id',
+            'patient_id'       => 'nullable|integer|exists:patients,id',
             'date_registre'    => 'required|date',
             'nom_et_prenom'    => 'required|string|max:150',
             'age'              => 'nullable|string|max:10',
@@ -71,6 +75,15 @@ class RegistrePf extends Model
             'ddr_pourcent'     => 'nullable|string|max:100',
             'rdv'              => 'nullable|date',
         ];
+    }
+
+    /**
+     * Relation vers le patient sélectionné dans le formulaire.
+     * Nullable : les anciennes entrées saisies en texte libre n'ont pas de patient_id.
+     */
+    public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Patient::class, 'patient_id');
     }
 
     /**
