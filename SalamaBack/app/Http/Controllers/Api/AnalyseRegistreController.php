@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\CleansPatientAttributes;
 use App\Models\AnalyseRegistre;
 use App\Models\AnalyseRegistreExamen;
 use App\Models\Patient;
@@ -13,6 +14,8 @@ use Illuminate\Http\JsonResponse;
 
 class AnalyseRegistreController extends Controller
 {
+    use CleansPatientAttributes;
+
     public function __construct(
         protected CareSessionService $sessionService,
         protected BillableItemService $billableItemService
@@ -78,6 +81,10 @@ class AnalyseRegistreController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        // Montant / âge saisis « à la française » ("1 500,50") : conversion avant
+        // la validation `numeric`.
+        $this->normalizeNumericRequestInput($request, ['age', 'montant']);
+
         $validated = $request->validate(AnalyseRegistre::validationRules());
 
         try {
@@ -92,14 +99,44 @@ class AnalyseRegistreController extends Controller
                 $validated['date_analyse'] = \Carbon\Carbon::today()->format('Y-m-d');
             }
 
-            // Statut de paiement 'non_paye' par défaut
-            $validated['statut_paiement'] = 'non_paye';
-            $validated['montant'] = 0.00;
+            // Statut de paiement 'non_paye' et montant 0 par défaut : ces valeurs ne
+            // sont appliquées que si le formulaire ne les a pas fournies (le modal
+            // « AnalyseRegistreModal » envoie le montant et le statut saisis).
+            if (!isset($validated['statut_paiement']) || $validated['statut_paiement'] === '') {
+                $validated['statut_paiement'] = 'non_paye';
+            }
+            if (!isset($validated['montant']) || $validated['montant'] === '') {
+                $validated['montant'] = 0.00;
+            }
 
             // ── Résolution / Rattachement Patient & Session de soins ──
             $patient = null;
             if (!empty($validated['patient_id'])) {
                 $patient = Patient::find($validated['patient_id']);
+
+                // La fiche du patient sélectionné reste modifiable dans le formulaire :
+                // on repercute les corrections sur le dossier patient (les valeurs
+                // vides sont ignorées afin de ne rien écraser).
+                if ($patient) {
+                    $corrections = $this->cleanPatientAttributes([
+                        'nom'    => $validated['nom']       ?? null,
+                        'prenom' => $validated['prenom']    ?? null,
+                        'age'    => $validated['age']       ?? null,
+                        'sexe'   => $validated['sexe']      ?? null,
+                        'phone'  => $validated['telephone'] ?? null,
+                        'address'=> $validated['adresse']   ?? null,
+                    ]);
+
+                    if (!empty($corrections)) {
+                        try {
+                            $patient->update($corrections);
+                        } catch (\Exception $e) {
+                            // Une correction de fiche patient ne doit jamais bloquer
+                            // l'enregistrement de l'analyse.
+                            \Log::warning('Patient correction failed: ' . $e->getMessage());
+                        }
+                    }
+                }
             }
             if (!$patient && !empty($validated['nom']) && !empty($validated['prenom'])) {
                 $patient = Patient::where('nom', $validated['nom'])
@@ -107,7 +144,7 @@ class AnalyseRegistreController extends Controller
                     ->first();
 
                 if (!$patient) {
-                    $patient = Patient::create([
+                    $patient = Patient::create($this->cleanPatientAttributes([
                         'nom' => $validated['nom'],
                         'prenom' => $validated['prenom'],
                         'age' => $validated['age'] ?? null,
@@ -115,7 +152,7 @@ class AnalyseRegistreController extends Controller
                         'address' => $validated['adresse'] ?? null,
                         'phone' => $validated['telephone'] ?? null,
                         'etablissement_id' => $validated['etablissement_id'] ?? 1,
-                    ]);
+                    ]));
                 }
             }
 
@@ -130,7 +167,7 @@ class AnalyseRegistreController extends Controller
                 $validated['session_id'] = $session->id;
             }
 
-            $analyse = AnalyseRegistre::create($validated);
+            $analyse = AnalyseRegistre::create($this->normalizeNumericAttributes($validated, ['age', 'montant']));
 
             // Ajouter les examens et enregistrer les prestations unitaires
             if ($request->has('examens') && is_array($request->get('examens'))) {
@@ -206,6 +243,10 @@ class AnalyseRegistreController extends Controller
     {
         $analyse = AnalyseRegistre::findOrFail($id);
         
+        // Montant / âge saisis « à la française » ("1 500,50") : conversion avant
+        // la validation `numeric`.
+        $this->normalizeNumericRequestInput($request, ['age', 'montant']);
+
         // Utiliser des règles de validation différentes selon les champs présents
         $hasResultFields = $request->hasAny(['medecin_prescripteur', 'renseignement_clinique', 'type_analyse', 'technicien', 'conclusion', 'examens']);
         $hasPatientFields = $request->hasAny(['date_analyse', 'nom', 'prenom', 'statut_paiement']);
@@ -219,7 +260,7 @@ class AnalyseRegistreController extends Controller
         }
 
         try {
-            $analyse->update($validated);
+            $analyse->update($this->normalizeNumericAttributes($validated, ['age', 'montant']));
 
             // Gestion des examens (sync)
             $analyse->examens()->delete();
