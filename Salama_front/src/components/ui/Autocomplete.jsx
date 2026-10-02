@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { Spinner } from './Spinner.jsx';
 
 export default function Autocomplete({ 
   value, 
@@ -160,7 +161,7 @@ export default function Autocomplete({
         
         <div className="absolute inset-y-0 right-0 flex items-center">
           {loading ? (
-            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-teal-500 mr-3"></div>
+            <Spinner size={16} className="mr-3" />
           ) : searchQuery ? (
             <button
               type="button"

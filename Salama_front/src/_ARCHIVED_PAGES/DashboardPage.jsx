@@ -234,10 +234,8 @@ export default function DashboardPage() {
   const formatRevenue = (revenue) => {
     if (revenue >= 1000000) {
       return `${(revenue / 1000000).toFixed(1)}M Ar`;
-    } else if (revenue >= 1000) {
-      return `${(revenue / 1000).toFixed(0)}k Ar`;
     }
-    return `${revenue} Ar`;
+    return `${Number(revenue).toLocaleString('fr-FR')} Ar`;
   };
 
   const getStatusColor = (status) => {

@@ -13,7 +13,7 @@ import {
   Stethoscope
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatTime } from '../lib/utils.js';
-import { getPaymentStatusLabel, getPaymentStatusColor, PAYMENT_STATUS_OPTIONS } from '../lib/statusUtils.js';
+import { getPaymentStatusLabel, getPaymentStatusColor } from '../lib/statusUtils.js';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import { Textarea } from './ui/Textarea.jsx';
@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.js
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { apiService } from '../services/apiService.js';
 import { toast } from 'sonner';
@@ -104,6 +105,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
   const { personnel } = usePersonnel();
   const { etablissement } = useEtablissement();
   const { devise } = useSettings();
+  const { isAdmin } = useAuth();
   const etablissementId = (etablissement && etablissement.id) || (localStorage.getItem('etablissement_data') ? JSON.parse(localStorage.getItem('etablissement_data')).id : null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -444,17 +446,20 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                     Informations du patient <span className="text-red-500">*</span>
                   </Label>
 
-                  {/* Recherche patient existant pour pré-remplissage */}
+                  {/* Recherche patient existant pour pré-remplissage (le libellé est porté par le composant) */}
                   {!editingConsultation && (
                     <div className="mb-4">
-                      <Label className="text-sm text-gray-500 mb-1 block">
-                        Rechercher un patient existant (pré-remplit automatiquement)
-                      </Label>
-                      <PatientSearchInput onPatientSelect={handlePatientSelect} loading={loading} />
+                      <PatientSearchInput
+                        onPatientSelect={handlePatientSelect}
+                        loading={loading}
+                        label="Rechercher un patient existant (pré-remplit automatiquement)"
+                        placeholder="Rechercher un patient par nom, téléphone..."
+                      />
                     </div>
                   )}
-                  
-                  {formData.patient_id ? (
+
+                  {/* Bandeau du patient sélectionné — les champs restent modifiables en dessous */}
+                  {formData.patient_id && !editingConsultation && (
                     <div className="bg-teal-50 border border-teal-200 rounded-lg p-4 flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-teal-100 rounded-full flex items-center justify-center">
@@ -500,8 +505,10 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         </Button>
                       )}
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  )}
+
+                  {/* Champs patient toujours saisissables (nouveau patient ou patient existant à corriger) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <Label htmlFor="nom" className="text-sm font-medium text-gray-700">
                         Nom <span className="text-red-500">*</span>
@@ -813,8 +820,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                         </div>
                       </div>
                     </div>
-                    </div>
-                  )}
+                  </div>
                 </div>
 
                 {/* Section Consultation */}
@@ -948,15 +954,62 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                     />
                   </div>
 
-                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
-                    <div className="flex items-center gap-2 text-emerald-800 font-semibold text-sm mb-1">
-                      <CheckCircle className="h-4 w-4 text-emerald-600" />
-                      Facturation Médicale Automatique
-                    </div>
-                    <p className="text-xs text-emerald-700">
-                      Cette consultation est automatiquement rattachée au parcours de soins du patient en statut <strong>"En attente"</strong>. Le tarif en vigueur configuré dans les paramètres est appliqué côté serveur.
-                    </p>
+                  <div>
+                    <Label htmlFor="statut_paiement" className="text-sm font-medium text-gray-700">
+                      Statut de paiement
+                    </Label>
+                    <Select
+                      value={formData.statut_paiement}
+                      onValueChange={(value) => handleInputChange('statut_paiement', value)}
+                      disabled={loading}
+                    >
+                      <SelectTrigger id="statut_paiement" className="mt-1">
+                        <SelectValue placeholder="Sélectionner le statut" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="paye">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                            Payé
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="pending">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-yellow-500"></div>
+                            En attente
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="impaye">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-red-500"></div>
+                            Impayé
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {errors.statut_paiement && (
+                      <p className="mt-1 text-sm text-red-600">{errors.statut_paiement}</p>
+                    )}
                   </div>
+
+                  {/* Aperçu du statut de paiement (réservé à l'administrateur) */}
+                  {isAdmin() && (
+                    <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                      <p className="text-sm font-medium text-gray-700 mb-2">Aperçu du paiement :</p>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Montant :</span>
+                        <span className="text-sm font-semibold text-gray-800">
+                          {formData.montant ? `${Number(formData.montant).toLocaleString()} ${devise}` : `Tarif automatique (${devise})`}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between mt-2">
+                        <span className="text-sm text-gray-600">Statut :</span>
+                        <Badge className={getPaymentStatusColor(formData.statut_paiement)}>
+                          {getPaymentStatusLabel(formData.statut_paiement)}
+                        </Badge>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </form>

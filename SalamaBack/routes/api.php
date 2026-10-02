@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\TraitementController;
 use App\Http\Controllers\Api\MedicineController;
 use App\Http\Controllers\Api\EtablissementAuthController;
 use App\Http\Controllers\Api\PersonnelAuthController;
+use App\Support\Roles;
 
 // API routes for medical center management
 
@@ -48,7 +49,13 @@ Route::middleware('module:consultations')->group(function () {
 
 // Patients — module patients (core, toujours disponible)
 Route::middleware('module:patients')->group(function () {
+    // Routes statiques AVANT /patients/{id} : déclarées après, « export » et
+    // « statistics » seraient rattrapés par /{id} et renverraient un 404
+    // « Patient introuvable » au lieu des données attendues.
     Route::get('/patients/search', [App\Http\Controllers\Api\PatientController::class, 'search']);
+    Route::get('/patients/statistics', [App\Http\Controllers\Api\PatientController::class, 'statistics']);
+    Route::get('/patients/export', [App\Http\Controllers\Api\PatientController::class, 'export']);
+    Route::post('/patients/bulk-update', [App\Http\Controllers\Api\PatientController::class, 'bulkUpdate']);
     Route::get('/patients',        [App\Http\Controllers\Api\PatientController::class, 'index']);
     Route::post('/patients',       [App\Http\Controllers\Api\PatientController::class, 'store']);
     Route::get('/patients/{id}',   [App\Http\Controllers\Api\PatientController::class, 'show']);
@@ -117,11 +124,9 @@ Route::get('/search/global',           [App\Http\Controllers\Api\GlobalSearchCon
 // Patients (routes supplémentaires)
 Route::prefix('patients')->group(function () {
     Route::post('/', [App\Http\Controllers\Api\PatientController::class, 'store'])->middleware('limits:patients');
-    // Routes statiques AVANT /{id}
-    Route::get('/search', [App\Http\Controllers\Api\PatientController::class, 'search']);
-    Route::post('/bulk-update', [App\Http\Controllers\Api\PatientController::class, 'bulkUpdate']);
-    Route::get('/export', [App\Http\Controllers\Api\PatientController::class, 'export']);
-    Route::get('/statistics', [App\Http\Controllers\Api\PatientController::class, 'statistics']);
+    // Les routes statiques (search / statistics / export / bulk-update) sont
+    // déclarées dans le groupe « module:patients » plus haut : ici elles
+    // arriveraient après /patients/{id} et ne seraient jamais atteintes.
     Route::put('/{id}/toggle-urgence', [App\Http\Controllers\Api\PatientController::class, 'toggleUrgence']);
     Route::get('/{id}/appointments', [App\Http\Controllers\Api\PatientController::class, 'upcomingAppointments']);
     Route::get('/{id}/medical-summary', [App\Http\Controllers\Api\PatientController::class, 'medicalSummary']);
@@ -161,7 +166,7 @@ Route::prefix('rdv')->group(function () {
 Route::get('/utilisateurs/liste', function () {
     try {
         $medecins = \App\Models\Personnel::select('id', 'nom', 'prenom', 'poste')
-            ->whereIn('poste', ['medecin', 'docteur'])
+            ->whereIn('poste', [Roles::MEDECIN, Roles::SAGEFEMME])
             ->where('is_active', true)
             ->orderBy('prenom')
             ->get()
@@ -227,10 +232,11 @@ Route::prefix('billing-items')->group(function () {
 });
 
 // ── CATALOGUE DE TARIFS (ADMIN / GÉRANT UNIQUEMENT) ──
-Route::prefix('billing/catalog')->middleware('personnel-role:admin,gerant,responsable')->group(function () {
+Route::prefix('billing/catalog')->middleware('personnel-role:' . Roles::ADMIN)->group(function () {
     Route::get('/', [App\Http\Controllers\Api\BillingServiceController::class, 'index']);
     Route::post('/', [App\Http\Controllers\Api\BillingServiceController::class, 'store']);
     Route::put('/{id}', [App\Http\Controllers\Api\BillingServiceController::class, 'update']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\BillingServiceController::class, 'destroy']);
     Route::patch('/{id}/price', [App\Http\Controllers\Api\BillingServiceController::class, 'updatePrice']);
     Route::patch('/{id}/status', [App\Http\Controllers\Api\BillingServiceController::class, 'toggleStatus']);
 });
@@ -253,7 +259,7 @@ Route::prefix('payments')->group(function () {
 });
 
 // ── JOURNAL D'AUDIT FINANCIER ──
-Route::get('/financial-audit-logs', [App\Http\Controllers\Api\FinancialAuditController::class, 'index'])->middleware('personnel-role:admin,gerant,responsable');
+Route::get('/financial-audit-logs', [App\Http\Controllers\Api\FinancialAuditController::class, 'index'])->middleware('personnel-role:' . Roles::ADMIN);
 
 // Consultations (routes supplémentaires)
 Route::prefix('consultations')->group(function () {
@@ -287,6 +293,10 @@ Route::middleware('module:treatments')->group(function () {
     Route::put('/traitements/{id}/fait', [\App\Http\Controllers\Api\TraitementController::class, 'markAsFait']);
     Route::get('/traitements/{id}/signes-vitaux', [TraitementController::class, 'getSignesVitauxHistory']);
     Route::post('/traitements/{id}/signes-vitaux', [TraitementController::class, 'addSignesVitaux']);
+    // Une prise peut être corrigée ou annulée après coup (changement d'heure de
+    // mesure, erreur de saisie) : l'historique garde une ligne par test.
+    Route::put('/traitements/{id}/signes-vitaux/{signeId}', [TraitementController::class, 'updateSignesVitaux']);
+    Route::delete('/traitements/{id}/signes-vitaux/{signeId}', [TraitementController::class, 'destroySignesVitaux']);
 });
 
 
@@ -695,7 +705,7 @@ Route::prefix('admin')->group(function () {
     });
 
     // ── Gestion de l'établissement (Admin / Gérant de l'établissement) ──
-    Route::middleware('personnel-role:admin,gerant,responsable,directeur,comptable,medecin')->group(function () {
+    Route::middleware('personnel-role:' . Roles::ADMIN . ',' . Roles::MEDECIN)->group(function () {
         // Gestion du personnel de l'établissement (filtré par etablissement_id)
         Route::get('utilisateurs',                      [App\Http\Controllers\Api\PersonnelManagerController::class, 'index']);
         Route::post('utilisateurs',                     [App\Http\Controllers\Api\PersonnelManagerController::class, 'store'])->middleware('limits:staff');

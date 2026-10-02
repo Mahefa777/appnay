@@ -44,7 +44,7 @@ export function exportAnalyseToWord(analyse, settings = {}) {
   const medecinPrescripteur = analyse.medecin_prescripteur || 'Dr RAKOTOZAFY Morin';
   const renseignementClinique = analyse.renseignement_clinique || '';
   const typeAnalyse = (analyse.type_analyse || 'MICROBIOLOGIE').toUpperCase();
-  const technicien = analyse.technicien || 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE';
+  const technicien = analyse.technicien || 'TITRE OU POSTE';
   const conclusion = analyse.conclusion || '';
 
   // Formatage des examens et leurs résultats détaillés

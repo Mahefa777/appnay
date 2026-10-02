@@ -55,9 +55,10 @@ export function AbonnementProvider({ children }) {
   const pollTimer = useRef(null);
 
   const forceLogout = () => {
-    // Nettoyer tous les tokens et rediriger vers la page de login
-    localStorage.removeItem('etablissement_token');
-    localStorage.removeItem('etablissement_data');
+    // Abonnement expire : c'est une barriere commerciale, pas une fin de session
+    // d'authentification. On ferme la session personnel, mais l'appareil reste
+    // lie a son etablissement pour que la reprise ne repasse par le choix de
+    // l'etablissement.
     localStorage.removeItem('personnel_token');
     localStorage.removeItem('personnel_data');
     sessionStorage.removeItem(SESSION_BLOCKED_KEY);

@@ -1,15 +1,4 @@
-import { 
-  Users, 
-  Calendar, 
-  CreditCard, 
-  BarChart3, 
-  Plus,
-  TrendingUp,
-  DollarSign,
-  Clock,
-  AlertCircle,
-  Package
-} from 'lucide-react';
+import { Users, Calendar, CreditCard, BarChart3, Plus, TrendingUp, DollarSign, Clock, AlertCircle, Package } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
@@ -33,6 +22,7 @@ import {
   Tooltip,
   Filler
 } from 'chart.js';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Filler);
 
@@ -133,7 +123,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
         beginAtZero: true,
         grid: { color: 'rgba(0,0,0,0.05)' },
         ticks: {
-          callback: (v) => v >= 1000000 ? (v/1000000).toFixed(1)+'M' : v >= 1000 ? (v/1000).toFixed(0)+'k' : v
+          callback: (v) => v >= 1000000 ? (v/1000000).toFixed(1)+'M' : v.toLocaleString('fr-FR')
         }
       },
       x: { grid: { display: false } }
@@ -191,10 +181,8 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
   const formatRevenue = (revenue) => {
     if (revenue >= 1000000) {
       return `${(revenue / 1000000).toFixed(1)}M ${devise}`;
-    } else if (revenue >= 1000) {
-      return `${(revenue / 1000).toFixed(0)}k ${devise}`;
     }
-    return `${revenue} ${devise}`;
+    return `${Number(revenue).toLocaleString('fr-FR')} ${devise}`;
   };
 
   const getStatusColor = (status) => {
@@ -218,7 +206,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600"></div>
+        <Spinner size={32} />
       </div>
     );
   }
@@ -240,7 +228,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Tableau de bord</h1>
           <p className="text-sm sm:text-base text-gray-600">Bienvenue {etablissement?.nom ? `à ${etablissement.nom}` : 'au Centre Médical Salama'}</p>
         </div>
-        <div className="flex gap-3">
+        {/* <div className="flex gap-3">
           <Button 
             size="sm" 
             className="bg-teal-600 hover:bg-teal-700" 
@@ -251,7 +239,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
             <Plus className="mr-2 h-4 w-4" /> 
             Nouvelle Consultation
           </Button>
-        </div>
+        </div> */}
       </div>
 
       {/* Stats Cards */}
@@ -301,7 +289,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
           </CardContent>
         </Card>
 
-        <Card>
+        {/* <Card>
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
@@ -311,6 +299,26 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
               </div>
               <div className="p-3 bg-purple-100 rounded-lg">
                 <CreditCard className="h-6 w-6 text-purple-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card> */}
+
+        {/* Montants automatiques : tarifés au catalogue, en attente de facturation */}
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">À facturer</p>
+                <p className="text-2xl font-bold text-gray-900">{formatRevenue(stats?.montant_a_facturer || 0)}</p>
+                <p className="text-xs text-gray-500">
+                  {stats?.prestations_a_facturer || 0} prestation(s) · facturé{' '}
+                  {formatRevenue(stats?.montant_facture || 0)} · encaissé{' '}
+                  {formatRevenue(stats?.montant_encaisse || 0)}
+                </p>
+              </div>
+              <div className="p-3 bg-amber-100 rounded-lg">
+                <Clock className="h-6 w-6 text-amber-600" />
               </div>
             </div>
           </CardContent>
@@ -324,7 +332,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
+            <Clock className="h-5 w-4 text-emerald-500" />
             Consultations récentes
           </CardTitle>
           <CardDescription>Les 5 dernières consultations</CardDescription>
@@ -354,7 +362,7 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
                         {consultation.created_at ? new Date(consultation.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : consultation.heure || '--:--'}
                       </span>
                       <span className="flex items-center gap-1">
-                        <DollarSign className="h-4 w-4" />
+                        {/* <DollarSign className="h-4 w-4" /> */}
                         {formatRevenue(consultation.montant || 0)}
                       </span>
                     </div>

@@ -284,6 +284,7 @@ h3 {
   font-family: 'Public Sans', sans-serif;
   font-size: 36px;
   font-weight: 700;
+
   color: var(--foreground);
 }
 
@@ -313,4 +314,71 @@ h3 {
 
 .transition-transform {
   transition: transform 0.2s ease;
+}
+
+
+/* ── Spinner « ligne de vie » (chargement données / page) ── */
+.pulse-spinner {
+  --uib-size: 45px;
+  --uib-color: currentColor;
+  --uib-speed: 1.75s;
+  --uib-bg-opacity: 0.1;
+  width: var(--uib-size);
+  height: calc(var(--uib-size) * 0.625);
+  transform-origin: center;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.pulse-spinner .pulse-spinner__car {
+  stroke: var(--uib-color);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation:
+    pulse-spinner-travel var(--uib-speed) ease-in-out infinite,
+    pulse-spinner-fade var(--uib-speed) ease-out infinite;
+  will-change: stroke-dasharray, stroke-dashoffset;
+  transition: stroke 0.5s ease;
+}
+
+.pulse-spinner .pulse-spinner__track {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: var(--uib-color);
+  opacity: var(--uib-bg-opacity);
+}
+
+@keyframes pulse-spinner-travel {
+  0% {
+    stroke-dashoffset: 100;
+  }
+
+  75% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pulse-spinner-fade {
+  0% {
+    opacity: 0;
+  }
+
+  20%,
+  55% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-spinner .pulse-spinner__car {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
 }

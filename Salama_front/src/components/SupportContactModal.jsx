@@ -236,7 +236,7 @@ export default function SupportContactModal({ isOpen, onClose }) {
                 </div>
                 <div className="truncate">
                   <p className="text-xs font-medium text-indigo-700">Page Facebook officielle</p>
-                  <p className="text-sm font-semibold text-slate-900 truncate">Salama Médical Cloud</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">Nomerika</p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0 ml-2">

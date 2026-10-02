@@ -1,19 +1,4 @@
-import { 
-  Users, 
-  Calendar, 
-  CreditCard, 
-  Plus,
-  X,
-  CheckCircle,
-  AlertCircle,
-  Search,
-  Clock,
-  DollarSign,
-  FileText,
-  User,
-  Stethoscope,
-  Activity
-} from 'lucide-react';
+import { Users, Calendar, CreditCard, Plus, X, CheckCircle, AlertCircle, Search, Clock, DollarSign, FileText, User, Stethoscope, Activity } from 'lucide-react';
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import { Textarea } from './ui/Textarea.jsx';
@@ -26,6 +11,7 @@ import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { getSexeLabel } from '../lib/statusUtils.js';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Spinner } from './ui/Spinner.jsx';
 
 // Options statiques (déplacées hors des hooks)
 const MOTIFS_CONSULTATION = [
@@ -39,9 +25,9 @@ const MOTIFS_CONSULTATION = [
 ];
 
 const STATUTS_PAIEMENT = [
-  { value: 'paye', label: 'Payé', color: 'bg-green-100 text-green-800' },
-  { value: 'pending', label: 'En attente', color: 'bg-yellow-100 text-yellow-800' },
-  { value: 'non_paye', label: 'Impayé', color: 'bg-red-100 text-red-800' }
+  { value: 'paye', label: 'Payé', color: 'bg-green-100 text-green-800', dot: 'bg-green-500' },
+  { value: 'pending', label: 'En attente', color: 'bg-yellow-100 text-yellow-800', dot: 'bg-yellow-500' },
+  { value: 'impaye', label: 'Impayé', color: 'bg-red-100 text-red-800', dot: 'bg-red-500' }
 ];
 
 const ONGLETS = [
@@ -138,7 +124,7 @@ const PatientSearchInput = ({ onPatientSelect, loading }) => {
       
       {isSearching && (
         <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-4 text-center">
-          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-teal-600 mx-auto"></div>
+          <Spinner size={24} className="mx-auto" />
         </div>
       )}
     </div>
@@ -146,7 +132,7 @@ const PatientSearchInput = ({ onPatientSelect, loading }) => {
 };
 
 export default function OptimizedConsultationModal({ isOpen, onClose, onSuccess, editingConsultation }) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { devise } = useSettings();
   const [loading, setLoading] = useState(false);
   const [activeOnglet, setActiveOnglet] = useState('patient');
@@ -243,10 +229,15 @@ export default function OptimizedConsultationModal({ isOpen, onClose, onSuccess,
 
     setLoading(true);
     try {
+      const { montant, ...restFormData } = formData;
       const consultationData = {
-        ...formData,
+        ...restFormData,
         patient_id: selectedPatient?.id || formData.patient_id,
-        montant: formData.montant ? Number(formData.montant) : 0
+        // Le montant reste automatique (tarif en vigueur côté serveur) :
+        // on ne l'envoie que lorsqu'une valeur est réellement connue
+        ...(montant !== '' && montant != null && !isNaN(Number(montant))
+          ? { montant: Number(montant) }
+          : {})
       };
 
       let response;
@@ -552,15 +543,56 @@ export default function OptimizedConsultationModal({ isOpen, onClose, onSuccess,
           {/* Onglet Paiement */}
           {activeOnglet === 'paiement' && (
             <div className="p-6 space-y-6">
-              <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-5">
-                <div className="flex items-center gap-2 text-emerald-800 font-semibold text-sm mb-1">
-                  <CheckCircle className="h-4 w-4 text-emerald-600" />
-                  Facturation Médicale Automatique
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="statut_paiement" className="text-sm font-medium text-gray-700">
+                    Statut de paiement
+                  </Label>
+                  <Select
+                    value={formData.statut_paiement}
+                    onValueChange={(value) => handleInputChange('statut_paiement', value)}
+                    disabled={loading}
+                  >
+                    <SelectTrigger id="statut_paiement" className="mt-1">
+                      <SelectValue placeholder="Sélectionner le statut" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STATUTS_PAIEMENT.map((statut) => (
+                        <SelectItem key={statut.value} value={statut.value}>
+                          <div className="flex items-center gap-2">
+                            <div className={`w-2 h-2 rounded-full ${statut.dot}`}></div>
+                            {statut.label}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <p className="text-xs text-emerald-700">
-                  Cette consultation est automatiquement rattachée au parcours de soins du patient en statut <strong>"En attente"</strong>. Le tarif en vigueur configuré dans les paramètres est appliqué côté serveur.
-                </p>
+                <div className="flex items-end">
+                  <p className="text-xs text-gray-500">
+                    Le montant est calculé automatiquement à partir du tarif en vigueur (Paramètres → Tarifs).
+                  </p>
+                </div>
               </div>
+
+              {/* Aperçu du paiement (réservé à l'administrateur) */}
+              {formData.statut_paiement && isAdmin() && (
+                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                  <p className="text-sm font-medium text-gray-700 mb-2">Aperçu du paiement:</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600">Montant (automatique):</span>
+                    <span className="text-lg font-bold text-gray-900">
+                      {formData.montant ? montantTotal : `Tarif automatique (${devise})`}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between mt-2">
+                    <span className="text-gray-600">Statut:</span>
+                    <Badge className={STATUTS_PAIEMENT.find(s => s.value === formData.statut_paiement)?.color}>
+                      {STATUTS_PAIEMENT.find(s => s.value === formData.statut_paiement)?.label}
+                    </Badge>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

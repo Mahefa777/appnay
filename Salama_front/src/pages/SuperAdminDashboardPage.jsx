@@ -13,6 +13,7 @@ import {
   Building2, Users, Settings, ArrowLeft, Hash, Activity,
   Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard, LogOut
 } from 'lucide-react';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 const initialEtabForm = {
   nom: '', email: '', telephone: '', adresse: '', ville: '',
@@ -360,7 +361,7 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                   {loadingEtab ? (
                     <tr><td colSpan={7} className="text-center py-12">
                       <div className="flex items-center justify-center gap-2 text-gray-500">
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-teal-600" />
+                        <Spinner size={20} />
                         Chargement...
                       </div>
                     </td></tr>

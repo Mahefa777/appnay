@@ -1,19 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ConfirmModal, Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal.jsx';
-import { 
-  Plus, 
-  Edit, 
-  Trash2, 
-  Search, 
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  FileText,
-  Calendar,
-  Clock,
-  Pill,
-  RefreshCw
-} from 'lucide-react';
+import { Plus, Edit, Trash2, Search, ChevronLeft, ChevronRight, Eye, FileText, Calendar, Clock, Pill, RefreshCw, ClipboardList } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -21,14 +9,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import TraitementModal from '../components/TraitementModal.jsx';
 import TraitementDetailModal from '../components/TraitementDetailModal.jsx';
-import TraitementPlanView from '../components/traitement/TraitementPlanView.jsx';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { ExportButton } from '../components/ExportButton.jsx';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 export default function TraitementsPage() {
   const { transferData, clearTransfer } = usePatientTransfer();
+  const navigate = useNavigate();
   const transferHandled = useRef(false);
   // États
   const [data, setData] = useState([]);
@@ -46,8 +35,6 @@ export default function TraitementsPage() {
   const [viewingEntry, setViewingEntry] = useState(null);
   const [defaultValues, setDefaultValues] = useState(null);
   const [stats, setStats] = useState({ total: 0, ce_mois: 0, cette_semaine: 0 });
-  const [planPatient, setPlanPatient] = useState(null);
-  const [isSavingPlan, setIsSavingPlan] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState({ isOpen: false, id: null });
   const [isTypeModalOpen, setIsTypeModalOpen] = useState(false);
 
@@ -155,207 +142,16 @@ export default function TraitementsPage() {
     setViewingEntry(entry);
   };
 
+  // Le plan de traitement a sa propre page : édition du plan et suivi des
+  // constantes s'y font sans quitter le module.
   const handleViewPlan = (entry) => {
-    const traitements = entry.traitements || [];
-    const joursMap = {};
-
-    traitements.forEach((t, idx) => {
-      // Rebuild administrations: support legacy single `date`/`qte` and `date_1..date_5` / `dose_1..dose_5`
-      const administrations = [];
-
-      for (let i = 1; i <= 5; i += 1) {
-        const dateField = t[`date_${i}`];
-        const doseField = t[`dose_${i}`];
-        if (dateField || (doseField !== undefined && doseField !== null && doseField !== '')) {
-          administrations.push({
-            id: `adm-${t.id || idx}-${i}`,
-            date: dateField ? String(dateField).split('T')[0] : null,
-            dose: doseField != null && doseField !== '' ? String(doseField) : '',
-            heure: t.heure_prise || '',
-            index: i - 1,
-          });
-        }
-      }
-
-      // Fallback when no administrations but some metadata exists
-      if (administrations.length === 0 && (t.qte != null || t.heure_prise)) {
-        administrations.push({
-          id: `adm-${t.id || idx}-fallback`,
-          date: t.date ? String(t.date).split('T')[0] : new Date().toISOString().split('T')[0],
-          dose: t.qte != null ? String(t.qte) : '',
-          heure: t.heure_prise || '',
-          index: 0,
-        });
-      }
-
-      administrations.forEach((adm) => {
-        const dateStr = adm.date ? adm.date : new Date().toISOString().split('T')[0];
-        if (!joursMap[dateStr]) {
-          const jourNum = Object.keys(joursMap).length + 1;
-          joursMap[dateStr] = {
-            id: `jour-${jourNum}-${entry.id}`,
-            numero: jourNum,
-            date: dateStr,
-            medicaments: [],
-          };
-        }
-
-        const jour = joursMap[dateStr];
-        let med = jour.medicaments.find(m => m.nom === (t.medicament || ''));
-        if (!med) {
-          med = { id: `med-${t.id || idx}`, nom: t.medicament || 'Médicament', administrations: [] };
-          jour.medicaments.push(med);
-        }
-
-        med.administrations[adm.index] = {
-          id: adm.id,
-          heure: adm.heure || '',
-          dose: adm.dose || '',
-        };
-      });
-    });
-
-    const jours = Object.values(joursMap).sort((a, b) => a.date.localeCompare(b.date));
-
-    setPlanPatient({
-      patient: {
-        id: entry.id,
-        nom: entry.nom,
-        prenom: entry.prenom,
-        age: entry.age,
-        sexe: entry.sexe,
-        adresse: entry.adresse,
-        profession: entry.profession,
-        telephone: entry.telephone,
-        ta: entry.ta,
-        temperature: entry.temperature,
-        spo2: entry.spo2,
-        fc: entry.fc,
-        glycemie: entry.glycemie,
-        statut: entry.statut,
-      },
-      jours: jours.length > 0 ? jours : [{
-        id: 'jour-1',
-        numero: 1,
-        date: new Date().toISOString().split('T')[0],
-        medicaments: [],
-      }],
-    });
+    navigate(`/traitements/${entry.id}/plan`);
   };
 
   const handleModalSuccess = () => {
     setIsModalOpen(false);
     setEditingEntry(null);
     loadData();
-  };
-
-  const handleSavePlan = async (patientPlan) => {
-    if (!patientPlan?.patient?.id) return;
-
-    // Vérifier le stock des médicaments avant la soumission
-    const stockErrors = [];
-    patientPlan.jours.forEach((jour) => {
-      jour.medicaments.forEach((med) => {
-        const medicineData = med._medicineData;
-        if (!medicineData) return;
-        const stockQty = medicineData.quantite ?? medicineData.stock_quantity;
-        if (stockQty === undefined) return;
-        if (stockQty <= 0) {
-          stockErrors.push('"' + med.nom + '" est en rupture de stock');
-        } else {
-          const seuil = medicineData.seuil_alerte ?? medicineData.min_stock_level ?? 0;
-          if (stockQty <= seuil) {
-            stockErrors.push('"' + med.nom + '" a un stock faible (' + stockQty + ' restant' + (seuil > 0 ? ', seuil: ' + seuil : '') + ')');
-          }
-        }
-      });
-    });
-
-    if (stockErrors.length > 0) {
-      toast.error('Stock insuffisant :\n' + stockErrors.join('\n'), { duration: 6000 });
-      setIsSavingPlan(false);
-      return;
-    }
-
-    setIsSavingPlan(true);
-    try {
-      const traitements = [];
-      const isHospitalise = patientPlan.patient.statut === 'hospitalise';
-
-      patientPlan.jours.forEach((jour) => {
-        jour.medicaments.forEach((med) => {
-          const nomMed = (med.nom || '').trim();
-          if (!nomMed) return;
-
-          if (!isHospitalise) {
-            // Mode ambulatoire : on doit envoyer exactement 3 administrations (Matin, Midi, Soir) pour préserver les colonnes
-            for (let i = 0; i < 3; i++) {
-              const adm = med.administrations[i];
-              const dose = adm && adm.dose !== undefined && adm.dose !== null ? String(adm.dose).trim() : '';
-              traitements.push({
-                medicament: nomMed,
-                date: jour.date,
-                qte: dose !== '' ? parseInt(dose, 10) || null : null,
-                heure_prise: adm && adm.heure ? adm.heure : null,
-                type_traitement: 'normal',
-                nbr_jours: med.nbr_jours ?? 1,
-              });
-            }
-          } else if (Array.isArray(med.administrations) && med.administrations.length > 0) {
-            med.administrations.forEach((adm) => {
-              const dose = adm.dose !== undefined && adm.dose !== null ? String(adm.dose).trim() : '';
-              traitements.push({
-                medicament: nomMed,
-                date: jour.date,
-                qte: dose !== '' ? parseInt(dose, 10) || null : null,
-                heure_prise: adm.heure || null,
-                type_traitement: 'normal',
-                nbr_jours: med.nbr_jours ?? 1,
-              });
-            });
-          } else {
-            traitements.push({
-              medicament: nomMed,
-              date: jour.date,
-              qte: null,
-              heure_prise: null,
-              type_traitement: 'normal',
-              nbr_jours: med.nbr_jours ?? 1,
-            });
-          }
-        });
-      });
-
-      const payload = {
-        nom: patientPlan.patient.nom || '',
-        prenom: patientPlan.patient.prenom || '',
-        age: patientPlan.patient.age || '',
-        sexe: patientPlan.patient.sexe || '',
-        adresse: patientPlan.patient.adresse || '',
-        profession: patientPlan.patient.profession || '',
-        telephone: patientPlan.patient.telephone || '',
-        ta: patientPlan.patient.ta || '',
-        temperature: patientPlan.patient.temperature || '',
-        spo2: patientPlan.patient.spo2 || '',
-        fc: patientPlan.patient.fc || '',
-        glycemie: patientPlan.patient.glycemie || '',
-        traitements,
-      };
-
-      const res = await apiService.updateTraitement(patientPlan.patient.id, payload);
-      if (res.success) {
-        toast.success('Plan de traitement mis à jour');
-        setPlanPatient(null);
-        loadData();
-      } else {
-        toast.error(res.message || 'Erreur lors de la sauvegarde du plan');
-      }
-    } catch (err) {
-      console.error('Erreur sauvegarde plan:', err);
-      toast.error('Erreur de connexion au serveur');
-    } finally {
-      setIsSavingPlan(false);
-    }
   };
 
   // Suppression
@@ -395,25 +191,6 @@ export default function TraitementsPage() {
   useEffect(() => {
     setPage(1);
   }, [search, dateDebut, dateFin]);
-
-  // Si on consulte le plan de traitement
-  if (planPatient) {
-    return (
-      <div className="max-w-7xl mx-auto px-6 py-6">
-        <TraitementPlanView
-          patient={planPatient.patient}
-          joursExistants={planPatient.jours}
-          onRetour={() => {
-            setPlanPatient(null);
-            loadData();
-          }}
-          onSave={handleSavePlan}
-          saving={isSavingPlan}
-          statut={transferData?.statut || planPatient.patient?.statut || 'ambulatoire'}
-        />
-      </div>
-    );
-  }
 
   const resetFilters = () => {
     setSearch('');
@@ -539,7 +316,7 @@ export default function TraitementsPage() {
         <CardContent className="p-4 sm:p-6">
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
+              <Spinner size={32} className="mx-auto" />
               <p className="text-gray-600 mt-2">Chargement...</p>
             </div>
           ) : error ? (
@@ -556,7 +333,7 @@ export default function TraitementsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="hidden sm:table-cell">#</TableHead>
+                    {/* <TableHead className="hidden sm:table-cell">#</TableHead> */}
                     <TableHead>Nom</TableHead>
                     <TableHead className="hidden sm:table-cell">Prénom</TableHead>
                     <TableHead>Type</TableHead>
@@ -575,7 +352,7 @@ export default function TraitementsPage() {
                 <TableBody>
                   {data.map((entry, index) => (
                     <TableRow key={entry.id}>
-                      <TableCell className="hidden sm:table-cell">{((page - 1) * 15) + index + 1}</TableCell>
+                      {/* <TableCell className="hidden sm:table-cell">{((page - 1) * 15) + index + 1}</TableCell> */}
                       <TableCell className="font-medium">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-1">
                           <span>{entry.nom}</span>
@@ -585,13 +362,13 @@ export default function TraitementsPage() {
                       <TableCell className="hidden sm:table-cell">{entry.prenom}</TableCell>
                       <TableCell>
                         {entry.statut === 'hospitalise' ? (
-                          <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs">🏥 Hospitalisé</Badge>
+                          <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs">Hospitalisé</Badge>
                         ) : entry.statut === 'observation' ? (
-                          <Badge className="bg-orange-100 text-orange-700 border-orange-200 text-xs">👁 Observation</Badge>
+                          <Badge className="bg-orange-100 text-orange-700 border-orange-200 text-xs">Observation</Badge>
                         ) : entry.statut === 'echographie' ? (
-                          <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-xs">🔬 Échographie</Badge>
+                          <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-xs">Échographie</Badge>
                         ) : (
-                          <Badge className="bg-teal-100 text-teal-700 border-teal-200 text-xs">💊 Continu</Badge>
+                          <Badge className="bg-teal-100 text-teal-700 border-teal-200 text-xs">Continu</Badge>
                         )}
                       </TableCell>
                       <TableCell className="hidden md:table-cell">{entry.age || '-'}</TableCell>
@@ -608,26 +385,39 @@ export default function TraitementsPage() {
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">{formatDate(entry.created_at)}</TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1 flex-wrap">
+                        <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleViewDetails(entry)}
                             className="flex items-center gap-1"
+                            title="Voir les détails"
                           >
                             <Eye className="h-3 w-3" />
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
+                            onClick={() => handleViewPlan(entry)}
+                            title="Ouvrir le plan de traitement et le suivi des constantes"
+                            className="flex items-center gap-1 text-teal-700 hover:bg-teal-50"
+                          >
+                            <ClipboardList className="h-3 w-3" />
+                            {/* <span className="hidden xl:inline">Plan de traitement</span> */}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
                             onClick={() => handleEditEntry(entry)}
                             className="flex items-center gap-1"
+                            title="Modifier"
                           >
                             <Edit className="h-3 w-3" />
                           </Button>
                           <Button
                             variant="outline"
                             size="sm"
+                            title="Supprimer"
                             onClick={() => handleDeleteClick(entry.id)}
                             className="flex items-center gap-1 text-red-600 hover:text-red-700"
                           >

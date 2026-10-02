@@ -48,8 +48,23 @@ class BillableItemService
                 return $existing;
             }
 
-            // Snapshot du prix : depuis le catalogue ou customUnitPrice si fourni (ex: pharmacie)
-            $service = $serviceCode ? $this->catalogService->findService($serviceCode, $etabId) : null;
+            // Snapshot du prix : tarif du catalogue (par code, sinon par libellé)
+            // ou customUnitPrice si fourni (ex: pharmacie).
+            $service = null;
+            if ($customUnitPrice === null && $serviceCode !== null && $serviceCode !== '') {
+                $service = $this->catalogService->findService($serviceCode, $etabId)
+                    ?: $this->catalogService->findServiceByLabel($serviceCode, $etabId);
+            }
+
+            if ($service === null && $customUnitPrice === null) {
+                // Sans tarif, la prestation était enregistrée « facturée » à 0 :
+                // on trace le cas pour qu'il soit visible dans les journaux.
+                \Log::warning(
+                    "Prestation « {$label} » sans tarif : « {$serviceCode} » introuvable "
+                    . "au catalogue de l'établissement #{$etabId} (montant enregistré à 0)."
+                );
+            }
+
             $unitPrice = $customUnitPrice ?? ($service ? (float) $service->price : 0.0);
             $totalAmount = round($unitPrice * max(1, $quantity), 2);
 

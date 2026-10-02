@@ -25,7 +25,7 @@ return new class extends Migration
                 $table->string('type_analyse', 150)->nullable()->default('MICROBIOLOGIE')->after('renseignement_clinique');
             }
             if (!Schema::hasColumn('analyses_registre', 'technicien')) {
-                $table->string('technicien', 150)->nullable()->default('TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE')->after('type_analyse');
+                $table->string('technicien', 150)->nullable()->default('TITRE OU POSTE')->after('type_analyse');
             }
             if (!Schema::hasColumn('analyses_registre', 'conclusion')) {
                 $table->text('conclusion')->nullable()->after('technicien');

@@ -1,6 +1,16 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import apiService from '../services/apiService.js';
 import authService from '../services/authService.js';
+import {
+  normalizeRole,
+  roleLabel,
+  ROLE_ADMIN,
+  ROLE_MEDECIN,
+  ROLE_INFIRMIER,
+  ROLE_SAGEFEMME,
+  ROLE_PHARMACIEN,
+  ROLES_SOIGNANTS,
+} from '../constants/roles.js';
 
 const PersonnelContext = createContext(null);
 
@@ -136,19 +146,53 @@ export function PersonnelProvider({ children }) {
     return permissions.includes('*') || permissions.includes(permission);
   };
 
+  /** Rôle canonique du personnel connecté (null si non connecté / rôle inconnu). */
+  const currentRole = () => (personnel ? normalizeRole(personnel.poste) : null);
+
+  /**
+   * Vérifie si le personnel connecté détient exactement ce rôle.
+   * La comparaison est normalisée, ce qui rend la fonction tolérante aux
+   * anciennes valeurs de poste (docteur, infirmiere, gerant...).
+   * Le rôle admin reste à vérifier via `isAdmin()`.
+   */
   const hasRole = (role) => {
     if (!personnel) return false;
-    return personnel.poste === role || personnel.poste === 'admin';
+    const normalized = normalizeRole(role);
+    return currentRole() === normalized;
   };
 
-  const isAdmin = () => hasRole('admin') || hasRole('gerant');
-  const isMedecin = () => hasRole('medecin') || hasRole('docteur');
-  const isInfirmier = () => hasRole('infirmiere');
-  const isSecretaire = () => hasRole('secretaire');
-  const isLaborantin = () => hasRole('laborantin');
+  const isAdmin = () => hasRole(ROLE_ADMIN);
+  const isMedecin = () => hasRole(ROLE_MEDECIN);
+  const isInfirmier = () => hasRole(ROLE_INFIRMIER);
+  const isSageFemme = () => hasRole(ROLE_SAGEFEMME);
+  const isPharmacien = () => hasRole(ROLE_PHARMACIEN);
+
+  /** Soignant (médecin, infirmier ou sage-femme). */
+  const isSoignant = () => ROLES_SOIGNANTS.includes(currentRole());
+
+  /** Libellé lisible du poste du personnel connecté. */
+  const posteLibelle = () => roleLabel(personnel?.poste);
 
   return (
-    <PersonnelContext.Provider value={{ personnel, isAuthenticated, loading, login, logout, hasPermission, hasRole, isAdmin, isMedecin, isInfirmier, isSecretaire, isLaborantin }}>
+    <PersonnelContext.Provider
+      value={{
+        personnel,
+        isAuthenticated,
+        loading,
+        login,
+        logout,
+        hasPermission,
+        hasRole,
+        currentRole,
+        posteLibelle,
+        isAdmin,
+        isMedecin,
+        isInfirmier,
+        isSageFemme,
+        isPharmacien,
+        isSoignant,
+      }}
+    >
       {children}
     </PersonnelContext.Provider>
   );

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use App\Support\Roles;
 
 /**
  * Gestion CRUD du personnel par l'administrateur de l'établissement.
@@ -29,12 +30,12 @@ class PersonnelManagerController extends Controller
         if ($user instanceof \App\Models\User) {
             return true;
         }
-        return $user instanceof \App\Models\Personnel && $user->poste === 'admin';
+        return $user instanceof \App\Models\Personnel && $user->isAdmin();
     }
 
     private function isAdminAccount(Request $request, \App\Models\Personnel $personnel): bool
     {
-        return $personnel->poste === 'admin' && !$this->canManageAdmin($request);
+        return $personnel->isAdmin() && !$this->canManageAdmin($request);
     }
 
     // ── Liste paginée ─────────────────────────────────────────────────────
@@ -83,7 +84,7 @@ class PersonnelManagerController extends Controller
     {
         $etabId = $this->getEtabId($request);
 
-        if ($request->input('poste') === 'admin' && !$this->canManageAdmin($request)) {
+        if (Roles::normalize($request->input('poste')) === Roles::ADMIN && !$this->canManageAdmin($request)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Seul un administrateur peut créer un compte administrateur',
@@ -94,7 +95,7 @@ class PersonnelManagerController extends Controller
             'nom'      => 'required|string|max:100',
             'prenom'   => 'required|string|max:100',
             'email'    => 'nullable|email|unique:personnel,email',
-            'poste'    => 'required|in:admin,gerant,medecin,docteur,infirmiere,pharmacien,responsable',
+            'poste'    => 'required|in:' . Roles::validationRule(),
             'password' => 'required|string|min:6|confirmed',
             'is_active'=> 'boolean',
         ]);
@@ -162,7 +163,7 @@ class PersonnelManagerController extends Controller
                 'nom'      => 'sometimes|string|max:100',
                 'prenom'   => 'sometimes|string|max:100',
                 'email'    => 'sometimes|nullable|email|unique:personnel,email,' . $id,
-                'poste'    => 'sometimes|in:admin,gerant,medecin,docteur,infirmiere,pharmacien,responsable',
+                'poste'    => 'sometimes|in:' . Roles::validationRule(),
                 'is_active'=> 'sometimes|boolean',
                 'actif'    => 'sometimes|boolean',
             ]);
@@ -175,7 +176,7 @@ class PersonnelManagerController extends Controller
                 ], 422);
             }
 
-            if ($request->input('poste') === 'admin' && !$this->canManageAdmin($request)) {
+            if (Roles::normalize($request->input('poste')) === Roles::ADMIN && !$this->canManageAdmin($request)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Seul un administrateur peut attribuer le rôle administrateur',

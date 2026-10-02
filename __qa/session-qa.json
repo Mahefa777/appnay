@@ -1,0 +1,8 @@
+{
+  "etab_token": "8a4319ddb12b7e0157e140d69cd12c063a5662b24eb88a35cfddc2a4e88b2ed97a13c211aa85e938",
+  "pers_token": "93d5e9d09cb186031a0a43f08bed63a443972728a2f03e5700e19652c711a507e6cddd51dbcabef7",
+  "etab_data": "{\"id\":9,\"nom\":\"AUDIT QA\",\"email\":\"audit.qa@salama.mg\",\"adresse\":\"Test\",\"telephone\":\"0340000000\",\"ville\":\"Antananarivo\",\"logo\":null}",
+  "pers_data": "{\"id\":23,\"nom\":\"QA\",\"prenom\":\"Admin\",\"nom_complet\":\"Admin QA\",\"email\":\"qa.admin@salama.mg\",\"poste\":\"admin\",\"etablissement_id\":9}",
+  "bound": "true",
+  "savedAt": "2026-09-29T16:19:18.972Z"
+}

@@ -35,7 +35,7 @@ export default function ConsultationModal({
     type_consultation: 'generale',
     observations: '',
     montant: '',
-    statut_paiement: 'non_paye'
+    statut_paiement: 'pending'
   });
 
   const [errors, setErrors] = useState({});
@@ -51,7 +51,7 @@ export default function ConsultationModal({
         type_consultation: editingConsultation.type_consultation || 'generale',
         observations: editingConsultation.observations || '',
         montant: editingConsultation.montant || '',
-        statut_paiement: editingConsultation.statut_paiement || 'non_paye'
+        statut_paiement: editingConsultation.statut_paiement || editingConsultation.payment_status || 'pending'
       });
     } else {
       resetForm();
@@ -67,7 +67,7 @@ export default function ConsultationModal({
       type_consultation: 'generale',
       observations: '',
       montant: '',
-      statut_paiement: 'non_paye'
+      statut_paiement: 'pending'
     });
     setErrors({});
     setActiveTab('patient');
@@ -345,15 +345,42 @@ export default function ConsultationModal({
             {/* Admin Tab */}
             {activeTab === 'admin' && (
               <div className="space-y-4">
-                <div className="bg-emerald-50/60 rounded-xl p-5 border border-emerald-200">
-                  <div className="flex items-center gap-2 text-emerald-800 font-semibold mb-1">
-                    <CheckCircle className="h-5 w-5 text-emerald-600" />
-                    Facturation Médicale Automatique
-                  </div>
-                  <p className="text-sm text-emerald-700">
-                    Cette consultation sera automatiquement rattachée à la session de soins du patient avec le statut <strong>"En attente"</strong>. Le tarif en vigueur défini par l'administration est appliqué côté serveur.
-                  </p>
+                <div>
+                  <Label htmlFor="statut_paiement" className="text-sm font-medium text-gray-700">
+                    Statut de paiement
+                  </Label>
+                  <Select
+                    value={formData.statut_paiement}
+                    onValueChange={(value) => handleSelectChange('statut_paiement', value)}
+                  >
+                    <SelectTrigger id="statut_paiement">
+                      <SelectValue placeholder="Sélectionner un statut" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="paye">Payé</SelectItem>
+                      <SelectItem value="pending">En attente</SelectItem>
+                      <SelectItem value="impaye">Impayé</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {errors.statut_paiement && (
+                    <p className="mt-1 text-sm text-red-600">{errors.statut_paiement}</p>
+                  )}
                 </div>
+
+                {/* Payment Status Preview */}
+                {formData.statut_paiement && (
+                  <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                    <p className="text-sm font-medium text-gray-700 mb-2">Aperçu du statut:</p>
+                    <Badge className={
+                      formData.statut_paiement === 'paye' ? 'bg-green-100 text-green-800' :
+                      formData.statut_paiement === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                      'bg-red-100 text-red-800'
+                    }>
+                      {formData.statut_paiement === 'paye' ? 'Payé' :
+                       formData.statut_paiement === 'pending' ? 'En attente' : 'Impayé'}
+                    </Badge>
+                  </div>
+                )}
               </div>
             )}
 

@@ -7,6 +7,7 @@ use App\Models\Etablissement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use App\Support\Roles;
 
 class PersonnelAuthController extends Controller
 {
@@ -14,8 +15,9 @@ class PersonnelAuthController extends Controller
     {
         $existingCount = \App\Models\Personnel::where('etablissement_id', $request->etablissement_id)->count();
 
-        // Admin non autorisé via l'inscription publique
-        $allowedPostes = ['gerant', 'medecin', 'docteur', 'infirmiere', 'pharmacien', 'responsable'];
+        // Le rôle « admin » (gérant) est réservé : il est créé par un super admin,
+        // jamais via l'inscription publique.
+        $allowedPostes = Roles::values();
 
         $request->validate([
             'etablissement_id' => 'required|exists:etablissements,id',

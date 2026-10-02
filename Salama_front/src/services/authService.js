@@ -1,5 +1,13 @@
 import axios from 'axios';
 import { dispatchRedirectToLogin } from './authEvents';
+import {
+  normalizeRole,
+  ROLE_ADMIN,
+  ROLE_MEDECIN,
+  ROLE_INFIRMIER,
+  ROLE_SAGEFEMME,
+  ROLE_PHARMACIEN,
+} from '../constants/roles.js';
 
 // Configuration de base pour Axios
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
@@ -350,32 +358,33 @@ class AuthService {
   // Vérifier si l'utilisateur a un rôle spécifique
   hasRole(role) {
     const user = this.getUser();
-    return user?.role === role || user?.role === 'admin';
+    if (!user) return false;
+    return normalizeRole(user.role) === normalizeRole(role);
   }
 
-  // Vérifier si l'utilisateur est admin
+  // Vérifier si l'utilisateur est gérant/administrateur
   isAdmin() {
-    return this.hasRole('admin');
+    return this.hasRole(ROLE_ADMIN);
   }
 
   // Vérifier si l'utilisateur est médecin
   isMedecin() {
-    return this.hasRole('medecin');
+    return this.hasRole(ROLE_MEDECIN);
   }
 
   // Vérifier si l'utilisateur est infirmier
   isInfirmier() {
-    return this.hasRole('infirmier');
+    return this.hasRole(ROLE_INFIRMIER);
   }
 
-  // Vérifier si l'utilisateur est secrétaire
-  isSecretaire() {
-    return this.hasRole('secretaire');
+  // Vérifier si l'utilisateur est sage-femme
+  isSageFemme() {
+    return this.hasRole(ROLE_SAGEFEMME);
   }
 
-  // Vérifier si l'utilisateur est laborantin
-  isLaborantin() {
-    return this.hasRole('laborantin');
+  // Vérifier si l'utilisateur est pharmacien
+  isPharmacien() {
+    return this.hasRole(ROLE_PHARMACIEN);
   }
 
   // Vérifier si l'utilisateur a une permission spécifique
@@ -384,8 +393,8 @@ class AuthService {
     
     if (!user) return false;
     
-    // Les admins ont toutes les permissions
-    if (user.role === 'admin') return true;
+    // Le gérant/admin dispose de toutes les permissions
+    if (normalizeRole(user.role) === ROLE_ADMIN) return true;
     
     // Vérifier les permissions de l'utilisateur
     const permissions = user.permissions || [];

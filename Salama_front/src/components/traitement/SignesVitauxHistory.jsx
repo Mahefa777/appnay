@@ -1,16 +1,32 @@
 import { useState, useEffect } from 'react';
-import { Activity, Plus, Clock, User, Save, RefreshCw } from 'lucide-react';
+import { Activity, Plus, Clock, User, Save, RefreshCw, Pencil, Trash2, X, Check } from 'lucide-react';
 import { Button } from '../ui/Button.jsx';
 import { Input } from '../ui/Input.jsx';
 import { Label } from '../ui/Label.jsx';
 import apiService from '../../services/apiService.js';
 import { toast } from 'sonner';
 
-export default function SignesVitauxHistory({ traitementId, readOnly = false }) {
+/**
+ * Convertit une date en valeur acceptée par <input type="datetime-local">,
+ * c'est-à-dire l'heure locale du poste (et non UTC : une prise faite à 09 h
+ * ne doit pas être enregistrée à 06 h).
+ */
+function versDateTimeLocal(valeur) {
+  const date = valeur instanceof Date ? valeur : new Date(valeur);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+export default function SignesVitauxHistory({ traitementId, readOnly = false, onChange }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Prise en cours de correction (l'historique garde une ligne par test)
+  const [editingId, setEditingId] = useState(null);
+  const [editData, setEditData] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   const [formData, setFormData] = useState({
     ta: '',
@@ -18,7 +34,7 @@ export default function SignesVitauxHistory({ traitementId, readOnly = false }) 
     spo2: '',
     fc: '',
     glycemie: '',
-    measured_at: new Date().toISOString().slice(0, 16)
+    measured_at: versDateTimeLocal(new Date())
   });
 
   const fetchHistory = async () => {
@@ -50,13 +66,62 @@ export default function SignesVitauxHistory({ traitementId, readOnly = false }) 
       setShowAddForm(false);
       setFormData({
         ta: '', temperature: '', spo2: '', fc: '', glycemie: '',
-        measured_at: new Date().toISOString().slice(0, 16)
+        measured_at: versDateTimeLocal(new Date())
       });
       fetchHistory();
+      if (onChange) onChange();
     } else {
       toast.error(response.message || 'Erreur lors de l\'enregistrement');
     }
     setSaving(false);
+  };
+
+  // ── Correction d'une prise déjà enregistrée ────────────────────────────────
+  const demarrerEdition = (entry) => {
+    setEditingId(entry.id);
+    setConfirmDeleteId(null);
+    setEditData({
+      ta: entry.ta ?? '',
+      temperature: entry.temperature ?? '',
+      spo2: entry.spo2 ?? '',
+      fc: entry.fc ?? '',
+      glycemie: entry.glycemie ?? '',
+      measured_at: versDateTimeLocal(entry.measured_at)
+    });
+  };
+
+  const annulerEdition = () => {
+    setEditingId(null);
+    setEditData(null);
+  };
+
+  const enregistrerEdition = async () => {
+    if (!editingId || !editData) return;
+    setSavingEdit(true);
+    const response = await apiService.updateTraitementSigneVital(traitementId, editingId, editData);
+    if (response.success) {
+      toast.success('Prise de constantes mise à jour');
+      setEditingId(null);
+      setEditData(null);
+      await fetchHistory();
+      if (onChange) onChange();
+    } else {
+      toast.error(response.message || 'Erreur lors de la mise à jour');
+    }
+    setSavingEdit(false);
+  };
+
+  const supprimerPrise = async (entry) => {
+    const response = await apiService.deleteTraitementSigneVital(traitementId, entry.id);
+    setConfirmDeleteId(null);
+    if (response.success) {
+      toast.success('Prise de constantes supprimée');
+      if (editingId === entry.id) annulerEdition();
+      await fetchHistory();
+      if (onChange) onChange();
+    } else {
+      toast.error(response.message || 'Erreur lors de la suppression');
+    }
   };
 
   const formatDate = (dateString) => {
@@ -190,33 +255,88 @@ export default function SignesVitauxHistory({ traitementId, readOnly = false }) 
                 <th className="px-4 py-3">FC</th>
                 <th className="px-4 py-3">Glycémie</th>
                 <th className="px-4 py-3"><User className="h-4 w-4 inline-block mr-1" /> Auteur</th>
+                {!readOnly && <th className="px-4 py-3 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {history.map((entry) => (
-                <tr key={entry.id} className="hover:bg-gray-50 transition-colors">
+              {history.map((entry) => {
+                const enEdition = editingId === entry.id;
+                return (
+                <tr key={entry.id} className={`transition-colors ${enEdition ? 'bg-teal-50/60' : 'hover:bg-gray-50'}`}>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    <span className="font-semibold text-gray-800">{formatTime(entry.measured_at)}</span>
-                    <span className="text-gray-400 text-xs ml-2">{formatDate(entry.measured_at)}</span>
+                    {enEdition ? (
+                      <Input
+                        type="datetime-local"
+                        value={editData?.measured_at || ''}
+                        onChange={e => setEditData(prev => ({ ...prev, measured_at: e.target.value }))}
+                        className="h-8 text-sm"
+                      />
+                    ) : (
+                      <>
+                        <span className="font-semibold text-gray-800">{formatTime(entry.measured_at)}</span>
+                        <span className="text-gray-400 text-xs ml-2">{formatDate(entry.measured_at)}</span>
+                      </>
+                    )}
                   </td>
-                  <td className="px-4 py-3 font-medium text-gray-700">{entry.ta || '-'}</td>
-                  <td className="px-4 py-3 font-medium text-gray-700">
-                    {entry.temperature ? `${entry.temperature} °C` : '-'}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-gray-700">
-                    {entry.spo2 ? `${entry.spo2} %` : '-'}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-gray-700">
-                    {entry.fc ? `${entry.fc} bpm` : '-'}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-gray-700">
-                    {entry.glycemie || '-'}
-                  </td>
+                  {[
+                    { champ: 'ta', suffixe: '' },
+                    { champ: 'temperature', suffixe: ' °C' },
+                    { champ: 'spo2', suffixe: ' %' },
+                    { champ: 'fc', suffixe: ' bpm' },
+                    { champ: 'glycemie', suffixe: '' },
+                  ].map(({ champ, suffixe }) => (
+                    <td key={champ} className="px-4 py-3 font-medium text-gray-700">
+                      {enEdition ? (
+                        <Input
+                          value={editData?.[champ] ?? ''}
+                          onChange={e => setEditData(prev => ({ ...prev, [champ]: e.target.value }))}
+                          className="h-8 text-sm"
+                        />
+                      ) : (
+                        entry[champ] ? `${entry[champ]}${suffixe}` : '-'
+                      )}
+                    </td>
+                  ))}
                   <td className="px-4 py-3 text-gray-500">
                     {entry.personnel ? `${entry.personnel.prenom} ${entry.personnel.nom}` : '-'}
                   </td>
+                  {!readOnly && (
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {confirmDeleteId === entry.id ? (
+                        <div className="flex items-center justify-end gap-1">
+                          <span className="text-xs text-gray-500 mr-1">Supprimer ?</span>
+                          <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteId(null)}>Annuler</Button>
+                          <Button size="sm" onClick={() => supprimerPrise(entry)} className="text-red-600 hover:text-red-700">
+                            <Check className="h-3 w-3" /> Confirmer
+                          </Button>
+                        </div>
+                      ) : enEdition ? (
+                        <div className="flex items-center justify-end gap-1">
+                          <Button size="sm" variant="ghost" onClick={annulerEdition} title="Annuler">
+                            <X className="h-3 w-3" />
+                          </Button>
+                          <Button size="sm" onClick={enregistrerEdition} disabled={savingEdit}
+                            loading={savingEdit} title="Enregistrer la correction">
+                            <Save className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-end gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => demarrerEdition(entry)}
+                            title="Corriger cette prise (valeurs et heure)">
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteId(entry.id)}
+                            title="Supprimer cette prise" className="text-red-600 hover:text-red-700">
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      )}
+                    </td>
+                  )}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

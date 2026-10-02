@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CareSession;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Exception;
 
@@ -19,7 +20,14 @@ class CareSessionService
     public function getOrCreateActiveSession(int $patientId, ?int $personnelId = null, ?int $etablissementId = null): CareSession
     {
         $user = auth()->user();
-        $etabId = $etablissementId ?? ($user->etablissement_id ?? 1);
+        // Repli sur l'établissement de la requête (en-tête) avant la valeur 1 :
+        // une session créée pour la mauvaise structure produit des montants
+        // automatiques introuvables.
+        $etabId = $etablissementId
+            ?? ($user->etablissement_id ?? null)
+            ?? request()->header('X-Etablissement-Id')
+            ?? request()->header('X-Etablissement')
+            ?? 1;
         $userId = $personnelId ?? ($user ? $user->id : null);
 
         return DB::transaction(function () use ($patientId, $etabId, $userId) {
@@ -35,27 +43,42 @@ class CareSessionService
                 return $activeSession;
             }
 
-            // Générer un numéro de session unique (format SES-YYYYMMDD-XXXX)
+            // Générer un numéro de session unique (format SES-YYYYMMDD-XXXX).
+            // L'index unique de `session_number` est mondial alors que le modèle porte
+            // un global scope établissement : compter et tester WITHOUT Global Scopes,
+            // sinon deux établissements créeraient le même SES-YYYYMMDD-0001 et
+            // l'insertion échouerait (erreur 1062) — ce qui bloquerait le soin.
             $datePrefix = date('Ymd');
-            $countToday = CareSession::where('etablissement_id', $etabId)
-                ->whereDate('created_at', today())
-                ->count() + 1;
-            $sessionNumber = sprintf('SES-%s-%04d', $datePrefix, $countToday);
 
-            // S'assurer de l'unicité
-            while (CareSession::where('session_number', $sessionNumber)->exists()) {
-                $countToday++;
+            $session = null;
+            for ($attempt = 0; $attempt < 5 && !$session; $attempt++) {
+                $countToday = CareSession::withoutGlobalScopes()
+                    ->whereDate('created_at', today())
+                    ->count() + 1 + $attempt;
                 $sessionNumber = sprintf('SES-%s-%04d', $datePrefix, $countToday);
-            }
 
-            $session = CareSession::create([
-                'session_number' => $sessionNumber,
-                'etablissement_id' => $etabId,
-                'patient_id' => $patientId,
-                'opened_by' => $userId,
-                'status' => 'open',
-                'opened_at' => now(),
-            ]);
+                // S'assurer de l'unicité, tous établissements confondus
+                while (CareSession::withoutGlobalScopes()->where('session_number', $sessionNumber)->exists()) {
+                    $countToday++;
+                    $sessionNumber = sprintf('SES-%s-%04d', $datePrefix, $countToday);
+                }
+
+                try {
+                    $session = CareSession::create([
+                        'session_number' => $sessionNumber,
+                        'etablissement_id' => $etabId,
+                        'patient_id' => $patientId,
+                        'opened_by' => $userId,
+                        'status' => 'open',
+                        'opened_at' => now(),
+                    ]);
+                } catch (QueryException $e) {
+                    // Numéro pris entre-temps par une requête concurrente : on réessaie
+                    if (! $e->errorInfo || ($e->errorInfo[1] ?? null) != 1062 || $attempt === 4) {
+                        throw $e;
+                    }
+                }
+            }
 
             $this->auditService->log(
                 'care_session.created',

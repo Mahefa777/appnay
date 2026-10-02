@@ -391,8 +391,7 @@ export default function RegistrePfModal({ isOpen, onClose, onSuccess, editingReg
                 value={formData.nom_et_prenom}
                 onChange={(e) => handleInputChange('nom_et_prenom', e.target.value)}
                 placeholder="Ex: MARIETTE F"
-                readOnly={!!selectedPatient}
-                className={"mt-1" + (errors.nom_et_prenom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
+                className={"mt-1" + (errors.nom_et_prenom ? ' border-red-500' : '')}
                 disabled={loading}
               />
               {errors.nom_et_prenom && (

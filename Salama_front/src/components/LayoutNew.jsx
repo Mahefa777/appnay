@@ -36,11 +36,16 @@ import GlobalSearchInput from './GlobalSearchInput.jsx';
 import { useAbonnement } from '../contexts/AbonnementContext.jsx';
 import SubscriptionAlert from './SubscriptionAlert.jsx';
 import { toast } from 'sonner';
+import { normalizeRole, ROLE_ADMIN, ROLE_MEDECIN, ROLE_PHARMACIEN } from '../constants/roles.js';
 
-const ROLES_ADMIN = ['admin', 'gerant', 'responsable'];
-const ROLES_MEDICAL = [...ROLES_ADMIN, 'medecin', 'docteur'];
-const ROLES_PARAMEDICAL = [...ROLES_MEDICAL, 'infirmiere'];
-const ROLES_ACCUEIL = [...ROLES_PARAMEDICAL, 'secretaire', 'receptionniste'];
+// Familles de rôles utilisées par la navigation (cf. constants/roles.js)
+const ROLES_ADMIN = [ROLE_ADMIN];
+// Personnel autorisé à établir un diagnostic / prescrire
+const ROLES_MEDICAL = [ROLE_ADMIN, ROLE_MEDECIN, 'sagefemme'];
+// Tout le personnel soignant (hors pharmacien)
+const ROLES_PARAMEDICAL = [ROLE_ADMIN, ROLE_MEDECIN, 'infirmier', 'sagefemme'];
+// Accès complet à l'application
+const ROLES_ACCUEIL = [...ROLES_PARAMEDICAL, ROLE_PHARMACIEN];
 
 const navigation = [
   {
@@ -54,7 +59,7 @@ const navigation = [
     href: '/patients',
     icon: Users,
     module: 'patients',
-    roles: [...ROLES_ACCUEIL, 'laborantin'],
+    roles: ROLES_ACCUEIL,
   },
   {
     name: 'File d\'attente',
@@ -82,7 +87,7 @@ const navigation = [
     href: '/analyses',
     icon: Microscope,
     module: 'laboratory',
-    roles: [...ROLES_MEDICAL, 'laborantin'],
+    roles: [...ROLES_MEDICAL, ROLE_PHARMACIEN],
   },
   {
     name: 'Traitements',
@@ -91,13 +96,13 @@ const navigation = [
     module: 'treatments',
     roles: [...ROLES_PARAMEDICAL, 'pharmacien'],
   },
-  {
-    name: 'Pharmacies',
-    href: '/pharmacies',
-    icon: Building2,
-    module: 'pharmacy',
-    roles: [...ROLES_MEDICAL, 'pharmacien'],
-  },
+  // {
+  //   name: 'Pharmacies',
+  //   href: '/pharmacies',
+  //   icon: Building2,
+  //   module: 'pharmacy',
+  //   roles: [...ROLES_MEDICAL, 'pharmacien'],
+  // },
   {
     name: 'Médicaments',
     href: '/medicaments',
@@ -160,20 +165,13 @@ const navigation = [
     module: 'billing',
     roles: ROLES_ADMIN,
   },
-  {
-    name: 'Paiements & Reçus',
-    href: '/payments',
-    icon: DollarSign,
-    module: 'billing',
-    roles: ROLES_ADMIN,
-  },
-  {
-    name: 'Assurances',
-    href: '/assurances',
-    icon: Shield,
-    module: 'billing',
-    roles: ROLES_ADMIN,
-  },
+  // {
+  //   name: 'Paiements & Reçus',
+  //   href: '/payments',
+  //   icon: DollarSign,
+  //   module: 'billing',
+  //   roles: ROLES_ADMIN,
+  // },
   {
     name: 'Audit Financier',
     href: '/financial-audit',
@@ -185,13 +183,13 @@ const navigation = [
     name: 'Utilisateurs',
     href: '/users',
     icon: UserCog,
-    roles: ['admin', 'gerant'],
+    roles: ROLES_ADMIN,
   },
   {
     name: 'Paramètres',
     href: '/settings',
     icon: Settings,
-    roles: ['admin', 'gerant'],
+    roles: ROLES_ADMIN,
   },
   {
     name: 'Mon abonnement',
@@ -276,11 +274,12 @@ export default function LayoutNew() {
     // 1. Vérifier l'accès par module (selon le plan d'abonnement)
     if (item.module && !isModuleAutorise(item.module)) return false;
     
-    // 2. Vérifier le poste du personnel connecté
-    const userPoste = (personnel?.poste || '').toLowerCase().trim();
-    
-    // Si l'utilisateur est admin ou gérant, il a accès à tous les modules activés
-    if (userPoste === 'admin' || userPoste === 'gerant') {
+    // Le poste est normalisé : les anciennes valeurs (gerant, docteur,
+    // infirmiere...) sont reconnues comme leur rôle canonique.
+    const userPoste = normalizeRole(personnel?.poste);
+
+    // Le gérant/admin a accès à tous les modules activés
+    if (userPoste === ROLE_ADMIN) {
       return true;
     }
 

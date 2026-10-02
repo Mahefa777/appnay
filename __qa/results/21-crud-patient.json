@@ -1,0 +1,44 @@
+{
+  "title": "CRUD Patient (interface)",
+  "summary": {
+    "total": 4,
+    "PASS": 3,
+    "FAIL": 0,
+    "PARTIAL": 1,
+    "SKIP": 0
+  },
+  "rows": [
+    {
+      "id": "UC1",
+      "scenario": "Création patient via l'interface",
+      "expected": "Créé et visible dans la liste",
+      "actual": "Créé et listé",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC2",
+      "scenario": "Contrôle en base du patient créé",
+      "expected": "Fiche retrouvée",
+      "actual": "id=213 nom=Patient QAMUPW878V tel=0340864943 dob=1990-04-15T00:00:00.000000Z",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC3",
+      "scenario": "Persistance des champs optionnels",
+      "expected": "Téléphone, e-mail, date enregistrés",
+      "actual": "tel=0340864943 email=qa.patient.MUPW878V@example.mg dob=1990-04-15T00:00:00.000000Z",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC4",
+      "scenario": "Création d'un patient strictement identique",
+      "expected": "Refus ou avertissement",
+      "actual": "Doublon accepté sans avertissement (2 fiches)",
+      "status": "PARTIAL",
+      "notes": ""
+    }
+  ]
+}

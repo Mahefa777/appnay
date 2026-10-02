@@ -1,0 +1,76 @@
+{
+  "title": "Plan de traitement (interface)",
+  "summary": {
+    "total": 8,
+    "PASS": 8,
+    "FAIL": 0,
+    "PARTIAL": 0,
+    "SKIP": 0
+  },
+  "rows": [
+    {
+      "id": "UC1",
+      "scenario": "Dossier présent dans le registre",
+      "expected": "Conforme",
+      "actual": "UIMUPW9X1U",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC2",
+      "scenario": "Bouton d’action « Plan de traitement » dans la liste",
+      "expected": "Conforme",
+      "actual": "3 bouton(s)",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC3",
+      "scenario": "Clic sur le bouton",
+      "expected": "Conforme",
+      "actual": "resultat=OK",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC4",
+      "scenario": "Redirection vers la page du plan",
+      "expected": "Conforme",
+      "actual": "url=/traitements/65/plan",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC5",
+      "scenario": "Page du plan affichée",
+      "expected": "Conforme",
+      "actual": "onglets=Suivi Clinique présent",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC6",
+      "scenario": "Ouverture de l’onglet Suivi Clinique",
+      "expected": "Conforme",
+      "actual": "resultat=OK",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC7",
+      "scenario": "Chaque prise est modifiable et supprimable",
+      "expected": "Conforme",
+      "actual": "1 bouton(s) corriger, 1 supprimer, 1 nouvelle prise",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UC8",
+      "scenario": "Édition en ligne de la prise",
+      "expected": "Conforme",
+      "actual": "resultat=OK champs date/heure=1",
+      "status": "PASS",
+      "notes": ""
+    }
+  ]
+}

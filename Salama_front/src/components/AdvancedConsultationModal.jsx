@@ -65,7 +65,6 @@ export default function AdvancedConsultationModal({
     follow_up_date: '',
     follow_up_notes: '',
     payment_status: 'pending',
-    consultation_fee: '',
     status: 'completed'
   });
 
@@ -81,7 +80,8 @@ export default function AdvancedConsultationModal({
           ...formData,
           ...consultation,
           date: consultation.date || new Date().toISOString().split('T')[0],
-          time: consultation.time || new Date().toTimeString().slice(0, 5)
+          time: consultation.time || new Date().toTimeString().slice(0, 5),
+          payment_status: consultation.payment_status || consultation.statut_paiement || formData.payment_status
         });
       }
     }
@@ -211,9 +211,10 @@ export default function AdvancedConsultationModal({
 
   const getPaymentBadge = (status) => {
     const statusConfig = {
-      paid: { color: 'bg-green-100 text-green-800', label: 'Payée' },
+      paye: { color: 'bg-green-100 text-green-800', label: 'Payé' },
       pending: { color: 'bg-yellow-100 text-yellow-800', label: 'En attente' },
-      unpaid: { color: 'bg-red-100 text-red-800', label: 'Impayée' }
+      impaye: { color: 'bg-red-100 text-red-800', label: 'Impayé' },
+      non_paye: { color: 'bg-red-100 text-red-800', label: 'Impayé' }
     };
     
     const config = statusConfig[status] || statusConfig.pending;
@@ -334,6 +335,20 @@ export default function AdvancedConsultationModal({
                 </div>
 
                 <div>
+                  <Label htmlFor="payment_status">Statut de paiement</Label>
+                  <Select value={formData.payment_status} onValueChange={(value) => handleInputChange('payment_status', value)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="paye">Payé</SelectItem>
+                      <SelectItem value="pending">En attente</SelectItem>
+                      <SelectItem value="impaye">Impayé</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
                   <Label htmlFor="follow_up_date">Date de suivi</Label>
                   <Input
                     id="follow_up_date"
@@ -344,8 +359,8 @@ export default function AdvancedConsultationModal({
                 </div>
               </div>
 
-                </div>
-              </div>
+
+
             </TabsContent>
 
             <TabsContent value="vitals" className="space-y-4">

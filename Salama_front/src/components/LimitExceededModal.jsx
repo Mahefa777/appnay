@@ -11,11 +11,12 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { normalizeRole, ROLE_ADMIN } from '../constants/roles.js';
 
 /**
  * Modale d'alerte de limite d'abonnement affichée au premier plan (z-[9999]).
  * Instructions claires et précises sans superflu.
- * Le bouton de redirection vers l'abonnement n'apparaît que pour les rôles autorisés (admin, gérant, responsable, etc.).
+ * Le bouton de redirection vers l'abonnement n'apparaît que pour le gérant (admin).
  */
 const LimitExceededModal = ({ 
   isOpen, 
@@ -31,8 +32,7 @@ const LimitExceededModal = ({
   const { personnel } = usePersonnel();
 
   // Déterminer si le personnel connecté a le droit d'accéder au module abonnement
-  const userPoste = (personnel?.poste || '').toLowerCase().trim();
-  const canManageSubscription = !personnel || ['admin', 'gerant', 'responsable', 'directeur'].includes(userPoste);
+  const canManageSubscription = !personnel || normalizeRole(personnel.poste) === ROLE_ADMIN;
 
   // Verrouiller le défilement quand la modale est active et fermer avec Échap
   useEffect(() => {

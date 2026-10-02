@@ -117,6 +117,26 @@ class BillingServiceController extends Controller
     }
 
     /**
+     * Supprimer une prestation du catalogue tarifaire.
+     * Soft delete : l'historique de facturation existant reste intact.
+     */
+    public function destroy($id): JsonResponse
+    {
+        $service = Service::findOrFail($id);
+        $linkedBills = $service->billingItems()->count();
+
+        $this->catalogService->deleteService($service);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['id' => (int) $id, 'linked_billing_items' => $linkedBills],
+            'message' => $linkedBills > 0
+                ? 'Prestation supprimée du catalogue (les factures déjà émises conservent son libellé)'
+                : 'Prestation supprimée du catalogue',
+        ]);
+    }
+
+    /**
      * Activer / désactiver un service.
      */
     public function toggleStatus($id): JsonResponse

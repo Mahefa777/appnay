@@ -7,15 +7,55 @@ import { Label } from '../components/ui/Label.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
-import { Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal.jsx';
+import { Modal, ModalHeader, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Modal.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
-import {
-  Save, Building2, CheckCircle2, Upload, Link2,
-  X, ImageIcon, Loader2, Headphones, DollarSign,
-  Tag, Plus, Edit, RefreshCw, Search, Check, Layers
-} from 'lucide-react';
+import { Save, Building2, CheckCircle2, Upload, Link2, X, ImageIcon, Headphones, DollarSign, Tag, Plus, Edit, RefreshCw, Search, Check, Layers, Trash2 } from 'lucide-react';
 import SupportContactModal from '../components/SupportContactModal.jsx';
+import { Spinner } from '../components/ui/Spinner.jsx';
+
+// ─────────────────────────────────────────────────────────────
+// Correspondance prestation ↔ module réellement présent dans l'application.
+// Seules les prestations rattachées à un module sont affichées par défaut
+// dans la grille tarifaire (voir filtre « hors module » ci-dessous).
+// ─────────────────────────────────────────────────────────────
+const MODULE_BY_CATEGORY = {
+  'Consultations': 'Module Consultations',
+  'Consultation': 'Module Consultations',
+  'Laboratoire': 'Module Analyses',
+  'Soins & Traitements': 'Module Traitements',
+  'Échographie & Maternité': 'Registres CPN / Écho / PF',
+};
+
+const MODULE_BY_CODE = {
+  'CONS-GEN': 'Module Consultations',
+  'CONS-SPE': 'Module Consultations',
+  'CONS-URG': 'Module Consultations',
+  'NFS': 'Module Analyses',
+  'GLYC': 'Module Analyses',
+  'GE-TEST': 'Module Analyses',
+  'ECBU': 'Module Analyses',
+  'TP-INR': 'Module Analyses',
+  'INJ-IM': 'Module Traitements',
+  'INJ-IV': 'Module Traitements',
+  'PANS-SIMP': 'Module Traitements',
+  'SUT-PET': 'Module Traitements',
+  'ECHO-OBST': 'Registres CPN / Écho',
+  'ECHO-ABD': 'Registres CPN / Écho',
+  'CONS-CPN': 'Registres CPN / Écho',
+  'CONS-PF': 'Registre PF',
+};
+
+const getModuleLabel = (service) =>
+  MODULE_BY_CODE[service?.code] || MODULE_BY_CATEGORY[service?.category] || null;
+
+const CATEGORY_OPTIONS = [
+  { value: 'Consultations', label: 'Consultations (module Consultations)' },
+  { value: 'Laboratoire', label: 'Laboratoire / Analyses (module Analyses)' },
+  { value: 'Soins & Traitements', label: 'Soins & Traitements (module Traitements)' },
+  { value: 'Échographie & Maternité', label: 'Registres CPN / Écho / PF' },
+  { value: 'Autre', label: 'Autre (hors module)' },
+];
 
 export default function SettingsPage() {
   const { settings, reload, updateSettings } = useSettings();
@@ -62,6 +102,11 @@ export default function SettingsPage() {
   const [loadingServices, setLoadingServices] = useState(false);
   const [serviceSearch, setServiceSearch] = useState('');
   const [serviceCategoryFilter, setServiceCategoryFilter] = useState('');
+  // Afficher aussi les prestations sans module correspondant (masquées par défaut)
+  const [showOffModuleServices, setShowOffModuleServices] = useState(false);
+  // Confirmation de suppression d'une prestation
+  const [confirmDeleteService, setConfirmDeleteService] = useState(null);
+  const [deletingService, setDeletingService] = useState(false);
 
   // Modale d'ajout / modification de tarif
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
@@ -286,12 +331,38 @@ export default function SettingsPage() {
     }
   };
 
+  // ── Suppression d'une prestation de la grille tarifaire ──
+  const handleDeleteService = async () => {
+    const service = confirmDeleteService;
+    if (!service) return;
+
+    setDeletingService(true);
+    try {
+      const res = await apiService.deleteBillingService(service.id);
+      if (res.success) {
+        toast.success(res.message || `Prestation « ${service.name} » supprimée`);
+        setConfirmDeleteService(null);
+        fetchServices();
+      } else {
+        toast.error(res.message || 'Erreur lors de la suppression');
+      }
+    } catch (err) {
+      toast.error('Erreur lors de la suppression de la prestation');
+    } finally {
+      setDeletingService(false);
+    }
+  };
+
+  const offModuleCount = services.filter((s) => !getModuleLabel(s)).length;
+
   const filteredServices = services.filter((s) => {
     const matchesSearch =
       s.name?.toLowerCase().includes(serviceSearch.toLowerCase()) ||
       s.code?.toLowerCase().includes(serviceSearch.toLowerCase());
     const matchesCategory = serviceCategoryFilter ? s.category === serviceCategoryFilter : true;
-    return matchesSearch && matchesCategory;
+    // Par défaut : uniquement les prestations rattachées à un module existant
+    const matchesModule = showOffModuleServices ? true : !!getModuleLabel(s);
+    return matchesSearch && matchesCategory && matchesModule;
   });
 
   const categories = Array.from(new Set(services.map((s) => s.category).filter(Boolean)));
@@ -299,7 +370,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+        <Spinner size={32} />
       </div>
     );
   }
@@ -328,7 +399,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Onglets de navigation */}
-      <div className="flex border-b border-gray-200 bg-white rounded-t-xl px-2 pt-2 gap-2 shadow-2xs">
+      <div className="flex bg-transparent border-b border-gray-300 rounded-t-xl px-2 gap-2">
         <button
           onClick={() => handleTabChange('general')}
           className={`px-4 py-2.5 text-sm font-semibold rounded-t-lg transition-colors inline-flex items-center gap-2 border-b-2 ${
@@ -513,7 +584,7 @@ export default function SettingsPage() {
                 {logoPreview && (
                   <div className="mt-3 flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
                     <img src={logoPreview} alt="Aperçu logo" className="h-12 w-auto max-w-[120px] object-contain rounded" />
-                    <span className="text-xs text-gray-500">Aperçu du logo actuel</span>
+                    <span className="text-xs text-gray-500">Aperçu du logo</span>
                   </div>
                 )}
               </div>
@@ -546,9 +617,12 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <CardTitle>Grille Tarifaire des Activités Médicales</CardTitle>
-                  <p className="text-sm text-gray-500">
-                    Les tarifs saisis ici sont <strong>automatiquement appliqués</strong> lors de la création d'actes (Consultations, Analyses/Examens, Traitements, CPN/Écho).
-                  </p>
+                  {/* <p className="text-sm text-gray-500">
+                    Seules les prestations <strong>rattachées à un module existant</strong> sont affichées
+                    (Consultations, Analyses, Traitements, Registres CPN / Écho / PF). Le tarif est appliqué
+                    automatiquement pour les <strong>consultations</strong> (code <code>CONS-GEN</code>) et les
+                    <strong> examens d'analyses</strong> (code de l'examen).
+                  </p> */}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -558,7 +632,7 @@ export default function SettingsPage() {
                 </Button>
                 <Button size="sm" onClick={() => handleOpenServiceModal()} className="bg-emerald-600 hover:bg-emerald-700 text-white">
                   <Plus className="w-3.5 h-3.5 mr-1.5" />
-                  Ajouter un acte / tarif
+                  Ajouter
                 </Button>
               </div>
             </div>
@@ -586,6 +660,18 @@ export default function SettingsPage() {
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
+
+              {offModuleCount > 0 && (
+                <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={showOffModuleServices}
+                    onChange={(e) => setShowOffModuleServices(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Afficher les prestations hors module ({offModuleCount})
+                </label>
+              )}
             </div>
 
             {/* Tableau des tarifs */}
@@ -595,7 +681,7 @@ export default function SettingsPage() {
                   <TableRow>
                     <TableHead className="w-32">Code Acte</TableHead>
                     <TableHead>Libellé de l'acte médical</TableHead>
-                    <TableHead>Catégorie</TableHead>
+                    <TableHead>Catégorie / Module</TableHead>
                     <TableHead className="text-right">Tarif unitaire</TableHead>
                     <TableHead className="text-center">Statut</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -611,7 +697,9 @@ export default function SettingsPage() {
                   ) : filteredServices.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center py-8 text-slate-400">
-                        Aucun acte trouvé dans le catalogue.
+                        {showOffModuleServices
+                          ? 'Aucun acte trouvé dans le catalogue.'
+                          : 'Aucune prestation liée à un module existant. Activez « Afficher les prestations hors module » ou ajoutez un acte.'}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -632,6 +720,9 @@ export default function SettingsPage() {
                           <Badge variant="outline" className="bg-slate-50 text-slate-700 border-slate-200 text-xs">
                             {service.category || 'Général'}
                           </Badge>
+                          <div className={`text-[11px] mt-1 ${getModuleLabel(service) ? 'text-emerald-600 font-medium' : 'text-amber-600'}`}>
+                            {getModuleLabel(service) || 'Hors module'}
+                          </div>
                         </TableCell>
                         <TableCell className="text-right font-bold text-emerald-700 text-sm">
                           {Number(service.price).toLocaleString('fr-FR')} {form.devise || 'Ar'}
@@ -650,10 +741,20 @@ export default function SettingsPage() {
                           </button>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="sm" onClick={() => handleOpenServiceModal(service)}>
-                            <Edit className="w-3.5 h-3.5 mr-1" />
-                            Modifier
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button variant="ghost" size="sm" onClick={() => handleOpenServiceModal(service)} title="Modifier">
+                              <Edit className="w-3.5 h-3.5 mr-1" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmDeleteService(service)}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                              title="Supprimer cette prestation de la grille tarifaire"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 mr-1" />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
@@ -698,12 +799,13 @@ export default function SettingsPage() {
                     onChange={(e) => setServiceFormData({ ...serviceFormData, category: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
-                    <option value="Consultations">Consultations</option>
-                    <option value="Laboratoire">Laboratoire / Analyses</option>
-                    <option value="Soins & Traitements">Soins & Traitements</option>
-                    <option value="Échographie & Maternité">Échographie & Maternité</option>
-                    <option value="Pharmacie">Pharmacie / Produits</option>
-                    <option value="Autre">Autre</option>
+                    {CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                    {/* Catégorie existante hors liste (données historiques) */}
+                    {serviceFormData.category && !CATEGORY_OPTIONS.some((o) => o.value === serviceFormData.category) && (
+                      <option value={serviceFormData.category}>{serviceFormData.category} (hors module)</option>
+                    )}
                   </select>
                 </div>
               </div>
@@ -760,6 +862,18 @@ export default function SettingsPage() {
           </form>
         </Modal>
       )}
+
+      {/* Confirmation de suppression d'une prestation tarifaire */}
+      <ConfirmModal
+        isOpen={!!confirmDeleteService}
+        onClose={() => setConfirmDeleteService(null)}
+        onConfirm={handleDeleteService}
+        isLoading={deletingService}
+        title="Supprimer la prestation"
+        message={`Êtes-vous sûr de vouloir supprimer « ${confirmDeleteService?.name} » (${confirmDeleteService?.code}) de la grille tarifaire ? Cette prestation n'apparaîtra plus dans les paramètres ; les factures déjà émises conservent son libellé.`}
+        confirmText="Supprimer"
+        confirmVariant="destructive"
+      />
 
       {/* Carte Support */}
       <Card className="border-teal-100 bg-gradient-to-r from-teal-50/60 to-emerald-50/60">

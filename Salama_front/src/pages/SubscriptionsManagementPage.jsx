@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { toast } from 'sonner';
 import { CreditCard, Users, Package, CheckCircle2, XCircle, AlertTriangle, Search, ChevronLeft, ChevronRight, Crown, Building2, CalendarDays, RotateCcw, Ban, Plus, Sparkles } from 'lucide-react';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 const STATUS_STYLES = {
   active:    { bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500', label: 'Actif' },
@@ -306,7 +307,7 @@ export default function SubscriptionsManagementPage() {
 
           {upgradeLoading ? (
             <div className="flex justify-center py-12">
-              <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+              <Spinner size={32} />
             </div>
           ) : upgradeRequests.length === 0 ? (
             <div className="text-center py-12">
@@ -511,7 +512,7 @@ export default function SubscriptionsManagementPage() {
 
           {loading ? (
             <div className="flex justify-center py-16">
-              <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+              <Spinner size={32} />
             </div>
           ) : subscriptions.length === 0 ? (
             <div className="text-center py-16">

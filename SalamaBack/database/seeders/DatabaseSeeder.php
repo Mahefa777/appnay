@@ -49,8 +49,8 @@ class DatabaseSeeder extends Seeder
             PrescriptionSeeder::class,
             VaccinationSeeder::class,
             
-            // Services et produits
-            ServiceSeeder::class,
+            // Produits pharmaceutiques (le catalogue tarifaire est géré par
+            // StandardServicesSeeder — voir onglet Paramètres → Tarifs)
             MedicineSeeder::class,
             RealMedicinesSeeder::class,
             MedicineMassSeeder::class,

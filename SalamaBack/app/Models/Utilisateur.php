@@ -8,6 +8,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
 
+use App\Support\Roles;
+
 /**
  * Modèle Utilisateur pour l'authentification JWT
  * 
@@ -27,14 +29,15 @@ class Utilisateur extends Authenticatable implements JWTSubject
     use HasFactory, Notifiable, SoftDeletes;
 
     /**
-     * Les rôles disponibles dans le système
+     * Les rôles disponibles dans le système.
+     * Source de vérité : App\Support\Roles
      */
     const ROLES = [
-        'admin' => 'Administrateur',
-        'medecin' => 'Médecin',
-        'infirmier' => 'Infirmier',
-        'secretaire' => 'Secrétaire',
-        'laborantin' => 'Laborantin'
+        Roles::ADMIN      => 'Gérant',
+        Roles::MEDECIN    => 'Médecin',
+        Roles::INFIRMIER  => 'Infirmier',
+        Roles::SAGEFEMME  => 'Sage-femme',
+        Roles::PHARMACIEN => 'Pharmacien',
     ];
 
     /**
@@ -101,7 +104,7 @@ class Utilisateur extends Authenticatable implements JWTSubject
      */
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->hasRole(Roles::ADMIN);
     }
 
     /**
@@ -111,7 +114,31 @@ class Utilisateur extends Authenticatable implements JWTSubject
      */
     public function isMedecin(): bool
     {
-        return $this->role === 'medecin';
+        return $this->hasRole(Roles::MEDECIN);
+    }
+
+    /** Vérifier si l'utilisateur est infirmier */
+    public function isInfirmier(): bool
+    {
+        return $this->hasRole(Roles::INFIRMIER);
+    }
+
+    /** Vérifier si l'utilisateur est sage-femme */
+    public function isSageFemme(): bool
+    {
+        return $this->hasRole(Roles::SAGEFEMME);
+    }
+
+    /** Vérifier si l'utilisateur est pharmacien */
+    public function isPharmacien(): bool
+    {
+        return $this->hasRole(Roles::PHARMACIEN);
+    }
+
+    /** Vrai si l'utilisateur détient le rôle canonique donné. */
+    public function hasRole(string $role): bool
+    {
+        return Roles::normalize($this->role) === $role;
     }
 
     /**
@@ -121,7 +148,7 @@ class Utilisateur extends Authenticatable implements JWTSubject
      */
     public function canAccessPatients(): bool
     {
-        return in_array($this->role, ['admin', 'medecin', 'infirmier', 'secretaire']);
+        return $this->hasAnyRole([Roles::MEDECIN, Roles::INFIRMIER, Roles::SAGEFEMME, Roles::PHARMACIEN]);
     }
 
     /**
@@ -131,7 +158,7 @@ class Utilisateur extends Authenticatable implements JWTSubject
      */
     public function canManageAnalyses(): bool
     {
-        return in_array($this->role, ['admin', 'medecin', 'laborantin']);
+        return $this->hasAnyRole([Roles::MEDECIN, Roles::PHARMACIEN]);
     }
 
     /**
@@ -141,7 +168,13 @@ class Utilisateur extends Authenticatable implements JWTSubject
      */
     public function canManageTraitements(): bool
     {
-        return in_array($this->role, ['admin', 'medecin', 'infirmier']);
+        return $this->hasAnyRole([Roles::MEDECIN, Roles::INFIRMIER, Roles::SAGEFEMME]);
+    }
+
+    /** Vrai si l'utilisateur est administrateur ou détient l'un des rôles donnés. */
+    public function hasAnyRole(array $roles): bool
+    {
+        return $this->isAdmin() || in_array(Roles::normalize($this->role), $roles, true);
     }
 
     /**
@@ -208,26 +241,28 @@ class Utilisateur extends Authenticatable implements JWTSubject
     private function getPermissions(): array
     {
         $permissions = [
-            'admin' => ['*'], // Tous les droits
-            'medecin' => [
+            Roles::ADMIN      => ['*'], // Tous les droits
+            Roles::MEDECIN    => [
                 'patients.view', 'patients.create', 'patients.update',
                 'consultations.*', 'analyses.view', 'analyses.create',
                 'traitements.*', 'echo_cpn.*', 'rdv.*', 'medicaments.view'
             ],
-            'infirmier' => [
-                'patients.view', 'consultations.view', 'consultations.create',
+            Roles::INFIRMIER  => [
+                'patients.view', 'patients.create', 'consultations.view', 'consultations.create',
                 'traitements.*', 'rdv.view', 'rdv.create'
             ],
-            'secretaire' => [
-                'patients.*', 'consultations.view', 'consultations.create',
-                'rdv.*', 'analyses.view', 'medicaments.view'
+            Roles::SAGEFEMME  => [
+                'patients.view', 'patients.create', 'consultations.*',
+                'traitements.*', 'echo_cpn.*', 'pf.*', 'registres.*',
+                'rdv.view', 'rdv.create', 'analyses.view'
             ],
-            'laborantin' => [
-                'patients.view', 'analyses.*', 'medicaments.view'
+            Roles::PHARMACIEN => [
+                'patients.view', 'medicaments.*', 'analyses.view',
+                'pharmacies.*', 'consultations.view'
             ]
         ];
 
-        return $permissions[$this->role] ?? [];
+        return $permissions[Roles::normalize($this->role)] ?? [];
     }
 
     /**

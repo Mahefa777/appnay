@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Bell, Calendar, AlertTriangle, Package, X, ExternalLink, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import apiService from '../services/apiService.js';
+import { Spinner } from './ui/Spinner.jsx';
 
 const ICONS = {
   rdv: Calendar,
@@ -80,7 +81,7 @@ export default function NotificationDropdown() {
         title={`${unreadCount} notification${unreadCount > 1 ? 's' : ''} non lue${unreadCount > 1 ? 's' : ''}`}
       >
         {loading && data.items.length === 0 ? (
-          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-teal-600" />
+          <Spinner size={20} />
         ) : (
           <Bell className={`h-5 w-5 ${hasCritique ? 'text-red-500' : 'text-gray-500'}`} />
         )}
@@ -113,7 +114,7 @@ export default function NotificationDropdown() {
           <div className="overflow-y-auto flex-1">
             {loading && data.items.length === 0 ? (
               <div className="flex items-center justify-center py-12">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-teal-600"></div>
+                <Spinner size={24} />
               </div>
             ) : data.items.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-gray-400">

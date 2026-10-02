@@ -46,7 +46,7 @@ export default function ResultatAnalyseModal({
     medecin_prescripteur: '',
     renseignement_clinique: '',
     type_analyse: 'MICROBIOLOGIE',
-    technicien: 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE',
+    technicien: 'TITRE OU POSTE',
     conclusion: '',
     examens: [],
   });
@@ -63,7 +63,7 @@ export default function ResultatAnalyseModal({
         medecin_prescripteur: analyse.medecin_prescripteur || '',
         renseignement_clinique: analyse.renseignement_clinique || '',
         type_analyse: analyse.type_analyse || 'MICROBIOLOGIE',
-        technicien: analyse.technicien || 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE',
+        technicien: analyse.technicien || 'TITRE OU POSTE',
         conclusion: analyse.conclusion || '',
         examens: analyse.examens && analyse.examens.length > 0
           ? analyse.examens.map(e => ({
@@ -79,7 +79,7 @@ export default function ResultatAnalyseModal({
         medecin_prescripteur: '',
         renseignement_clinique: '',
         type_analyse: 'MICROBIOLOGIE',
-        technicien: 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE',
+        technicien: 'TITRE OU POSTE',
         conclusion: '',
         examens: [makeExamen('FROTTIS VULVAIRE', MODELE_FROTTIS)],
       });
@@ -144,7 +144,7 @@ export default function ResultatAnalyseModal({
         medecin_prescripteur: formData.medecin_prescripteur.trim() || null,
         renseignement_clinique: formData.renseignement_clinique.trim() || null,
         type_analyse: formData.type_analyse.trim() || 'MICROBIOLOGIE',
-        technicien: formData.technicien.trim() || 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE',
+        technicien: formData.technicien.trim() || 'TITRE OU POSTE',
         conclusion: formData.conclusion.trim() || null,
         examens: formData.examens.filter(e => e.nom_examen.trim()).map(e => ({
           id: e.id,
@@ -349,7 +349,7 @@ export default function ResultatAnalyseModal({
               </Label>
               <input
                 id="technicien"
-                placeholder="Ex: TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE"
+                placeholder="Ex: TITRE OU POSTE"
                 value={formData.technicien}
                 onChange={e => setFormData(prev => ({ ...prev, technicien: e.target.value }))}
                 disabled={loading}

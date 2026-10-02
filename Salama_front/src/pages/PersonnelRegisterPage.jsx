@@ -9,15 +9,7 @@ import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { Eye, EyeOff } from 'lucide-react';
 
-const POSTES = [
-  // { value: 'admin', label: 'Administrateur' },
-  // { value: 'gerant', label: 'Gérant' },
-  // { value: 'responsable', label: 'Responsable' },
-  { value: 'medecin', label: 'Médecin' },
-  { value: 'docteur', label: 'Docteur' },
-  { value: 'infirmiere', label: 'Infirmière / Infirmier' },
-  { value: 'pharmacien', label: 'Pharmacien' },
-];
+import { ROLES } from '../constants/roles.js';
 
 export default function PersonnelRegisterPage() {
   const { etablissement } = useEtablissement();
@@ -128,7 +120,7 @@ export default function PersonnelRegisterPage() {
               className={"mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (fieldErrors.poste ? ' border-red-500' : ' border-gray-300')}
             >
               <option value="">Sélectionner un poste</option>
-              {POSTES.map(p => (
+              {ROLES.map(p => (
                 <option key={p.value} value={p.value}>{p.label}</option>
               ))}
             </select>

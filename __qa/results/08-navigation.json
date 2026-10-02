@@ -1,0 +1,172 @@
+{
+  "title": "Navigation & pages",
+  "summary": {
+    "total": 20,
+    "PASS": 20,
+    "FAIL": 0,
+    "PARTIAL": 0,
+    "SKIP": 0
+  },
+  "rows": [
+    {
+      "id": "N1",
+      "scenario": "Page Dashboard (/dashboard)",
+      "expected": "Affichage de la page (4260 ms)",
+      "actual": "Contenu OK (776 car.), indices: Bienvenue, Dashboard, Patient",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N2",
+      "scenario": "Page Patients (/patients)",
+      "expected": "Affichage de la page (4527 ms)",
+      "actual": "Contenu OK (673 car.), indices: Patient, Nouveau",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N3",
+      "scenario": "Page File d'attente (/waiting-queue)",
+      "expected": "Affichage de la page (4504 ms)",
+      "actual": "Contenu OK (652 car.), indices: File, attente, Ajouter",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N4",
+      "scenario": "Page Consultations (/consultations)",
+      "expected": "Affichage de la page (4530 ms)",
+      "actual": "Contenu OK (569 car.), indices: Consultation, Nouvelle",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N5",
+      "scenario": "Page Registre PF (/registre-pf)",
+      "expected": "Affichage de la page (4689 ms)",
+      "actual": "Contenu OK (452 car.), indices: Registre, PF, Nouvelle",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N6",
+      "scenario": "Page Analyses (/analyses)",
+      "expected": "Affichage de la page (4908 ms)",
+      "actual": "Contenu OK (544 car.), indices: Analyse, Nouvelle",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N7",
+      "scenario": "Page Traitements (/traitements)",
+      "expected": "Affichage de la page (4934 ms)",
+      "actual": "Contenu OK (537 car.), indices: Traitement, Nouveau",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N8",
+      "scenario": "Page Pharmacies (/pharmacies)",
+      "expected": "Affichage de la page (4532 ms)",
+      "actual": "Contenu OK (510 car.), indices: Pharmacie",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N9",
+      "scenario": "Page Médicaments (/medicaments)",
+      "expected": "Affichage de la page (4599 ms)",
+      "actual": "Contenu OK (726 car.), indices: Médicament, Stock",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N10",
+      "scenario": "Page Matériel (/materiel)",
+      "expected": "Affichage de la page (4157 ms)",
+      "actual": "Contenu OK (712 car.), indices: Matériel, Nouveau",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N11",
+      "scenario": "Page Registre CPN/Echo/PF (/registre-cpn-echo-pf)",
+      "expected": "Affichage de la page (4328 ms)",
+      "actual": "Contenu OK (523 car.), indices: Registre, CPN",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N12",
+      "scenario": "Page Statistiques (/statistics)",
+      "expected": "Affichage de la page (4205 ms)",
+      "actual": "Contenu OK (307 car.), indices: Statistique",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N13",
+      "scenario": "Page Sessions de soins (/care-sessions)",
+      "expected": "Affichage de la page (4328 ms)",
+      "actual": "Contenu OK (590 car.), indices: Session, soin",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N14",
+      "scenario": "Page Dashboard financier (/transactions/dashboard)",
+      "expected": "Affichage de la page (4015 ms)",
+      "actual": "Contenu OK (821 car.), indices: financier, Total",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N15",
+      "scenario": "Page Mouvements & Caisse (/transactions)",
+      "expected": "Affichage de la page (4002 ms)",
+      "actual": "Contenu OK (848 car.), indices: Transaction, Facture, Montant, Paiement",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N16",
+      "scenario": "Page Paiements & Reçus (/payments)",
+      "expected": "Affichage de la page (4112 ms)",
+      "actual": "Contenu OK (502 car.), indices: Paiement, Montant, Reçu",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N17",
+      "scenario": "Page Audit Financier (/financial-audit)",
+      "expected": "Affichage de la page (5065 ms)",
+      "actual": "Contenu OK (545 car.), indices: Audit, Journal",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N18",
+      "scenario": "Page Utilisateurs (/users)",
+      "expected": "Affichage de la page (4037 ms)",
+      "actual": "Contenu OK (800 car.), indices: Utilisateur, Nouveau, Liste, Personnel",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N19",
+      "scenario": "Page Paramètres (/settings)",
+      "expected": "Affichage de la page (4032 ms)",
+      "actual": "Contenu OK (938 car.), indices: Paramètre, Centre, Enregistrer",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "N20",
+      "scenario": "Page Mon abonnement (/mon-abonnement)",
+      "expected": "Affichage de la page (3991 ms)",
+      "actual": "Contenu OK (1421 car.), indices: Abonnement, Plan",
+      "status": "PASS",
+      "notes": ""
+    }
+  ]
+}

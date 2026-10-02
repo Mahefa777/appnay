@@ -10,6 +10,7 @@ import { ExportButton } from '../components/ExportButton.jsx';
 import apiService from '../services/apiService.js';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 const UNITE_LABELS = { pieces: 'pièces', boite: 'boîtes', plaquette: 'plaquettes', sachet: 'sachets', flacon: 'flacons' };
 
@@ -551,7 +552,7 @@ export default function MedicinesPage() {
         <CardContent className="p-6">
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
+              <Spinner size={32} className="mx-auto" />
               <p className="text-gray-600 mt-2">Chargement...</p>
             </div>
           ) : data.length === 0 ? (
@@ -867,7 +868,7 @@ export default function MedicinesPage() {
           <div className="py-2">
             {movementsLoading ? (
               <div className="text-center py-8">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-teal-600 mx-auto"></div>
+                <Spinner size={24} className="mx-auto" />
                 <p className="text-gray-500 text-sm mt-2">Chargement...</p>
               </div>
             ) : movements.length === 0 ? (

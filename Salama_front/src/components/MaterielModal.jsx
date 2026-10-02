@@ -43,7 +43,7 @@ export default function MaterielModal({
   const [formData, setFormData] = useState(initialFormData);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
-  const [categories, setCategories] = useState([]);
+  const [ categories, setCategories] = useState([]);
   const bottomRef = useRef(null);
   const addBtnRef = useRef(null);
 
@@ -326,7 +326,7 @@ export default function MaterielModal({
                     <Label htmlFor={`composant_${index}_observation`}>Observation</Label>
                     <Input
                       id={`composant_${index}_observation`}
-                      placeholder="Ex: Ratrany borizlohany"
+                      placeholder="Ex: Hampiasaina hanapahana"
                       value={composant.observation}
                       onChange={e => handleComposantChange(index, 'observation', e.target.value)}
                       disabled={loading}

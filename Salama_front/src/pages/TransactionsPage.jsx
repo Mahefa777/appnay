@@ -5,8 +5,18 @@ import { Badge } from '../components/ui/Badge.jsx';
 import { Modal, ModalBody } from '../components/ui/Modal.jsx';
 import { ExportButton } from '../components/ExportButton.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '../components/ui/DropdownMenu.jsx';
+import { exportInvoiceToWord, exportInvoiceToPdf } from '../lib/exportInvoice.js';
 import { toast } from 'sonner';
-import { Search, ChevronLeft, ChevronRight, DollarSign, FileText, ArrowUpCircle, AlertTriangle, Eye, Calendar, X } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, DollarSign, FileText, ArrowUpCircle, AlertTriangle, Eye, Calendar, X, Download, FileType, FileSpreadsheet } from 'lucide-react';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 const STATUS_LABELS = {
   draft: 'Brouillon', sent: 'Envoyee', paid: 'Payee', overdue: 'En retard',
@@ -71,7 +81,7 @@ function getPeriodDates(period) {
 }
 
 export default function TransactionsPage() {
-  const { devise } = useSettings();
+  const { devise, settings } = useSettings();
 
   // Filtres
   const [period, setPeriod]         = useState('today');
@@ -190,6 +200,23 @@ export default function TransactionsPage() {
     }
   };
 
+  // Export de la facture affichée dans la modale de détail
+  const handleExportInvoice = (format) => {
+    if (!selectedInvoice) return;
+    try {
+      if (format === 'word') {
+        exportInvoiceToWord(selectedInvoice, settings);
+        toast.success(`Facture ${selectedInvoice.invoice_number} exportée en Word`);
+      } else {
+        exportInvoiceToPdf(selectedInvoice, settings);
+        toast.success(`Facture ${selectedInvoice.invoice_number} exportée en PDF`);
+      }
+    } catch (err) {
+      console.error(`Erreur export ${format}:`, err);
+      toast.error(`Erreur lors de l'exportation de la facture en ${format === 'word' ? 'Word' : 'PDF'}`);
+    }
+  };
+
   const periodLabel = {
     today:  "Aujourd'hui",
     week:   'Cette semaine',
@@ -220,6 +247,17 @@ export default function TransactionsPage() {
   };
 
   const hasActiveFilter = search || typeFilter || statusFilter || period !== 'today';
+
+  // Lignes de la facture affichée. L'API sérialise la relation en snake_case
+  // (`invoice_items`) ; on accepte aussi `invoiceItems` et l'ancienne colonne
+  // JSON `items`. Sans ce repli, la table resterait vide : InvoiceService
+  // renseigne `invoice_items` et laisse `items` à null.
+  const detailInvoiceItems =
+    Array.isArray(selectedInvoice?.invoice_items) && selectedInvoice.invoice_items.length
+      ? selectedInvoice.invoice_items
+      : (Array.isArray(selectedInvoice?.invoiceItems) && selectedInvoice.invoiceItems.length
+          ? selectedInvoice.invoiceItems
+          : (Array.isArray(selectedInvoice?.items) ? selectedInvoice.items : []));
 
   return (
     <div className="space-y-6">
@@ -382,7 +420,7 @@ export default function TransactionsPage() {
                 {loading ? (
                   <tr><td colSpan={10} className="text-center py-12 text-gray-500">
                     <div className="flex items-center justify-center gap-2">
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-teal-600" />
+                      <Spinner size={20} />
                       Chargement des mouvements...
                     </div>
                   </td></tr>
@@ -469,6 +507,37 @@ export default function TransactionsPage() {
               <div className="text-center py-8 text-gray-500">Chargement des details...</div>
             ) : (
               <div className="space-y-4 text-sm">
+                {/* Choix du format d'export */}
+                <div className="flex justify-end">
+                  <DropdownMenu>
+                    {/* `asChild` : le trigger fusionne son onClick sur le Button.
+                        Sans lui, DropdownMenuTrigger enveloppe les enfants dans un
+                        <button>, ce qui imbriquerait deux <button> (HTML invalide)
+                        et ferait perdre le style du Button. */}
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm" className="gap-2">
+                        <Download className="h-4 w-4" />
+                        Exporter la facture
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-52">
+                      <DropdownMenuItem onClick={() => handleExportInvoice('word')}>
+                        <span className="flex items-center gap-2">
+                          <FileSpreadsheet className="h-4 w-4 text-blue-600" />
+                          Document Word (.doc)
+                        </span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => handleExportInvoice('pdf')}>
+                        <span className="flex items-center gap-2">
+                          <FileType className="h-4 w-4 text-red-600" />
+                          Document PDF (.pdf)
+                        </span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3 bg-gray-50 p-3 rounded-lg">
                   <div><span className="text-gray-500">Patient :</span> <strong className="text-gray-900">{selectedInvoice.patient?.nom_complet || selectedInvoice.patient_nom || 'N/A'}</strong></div>
                   <div><span className="text-gray-500">Date :</span> <strong>{selectedInvoice.invoice_date || selectedInvoice.date}</strong></div>
@@ -479,7 +548,7 @@ export default function TransactionsPage() {
                 </div>
 
                 {/* Items */}
-                {Array.isArray(selectedInvoice.items) && selectedInvoice.items.length > 0 && (
+                {detailInvoiceItems.length > 0 && (
                   <div>
                     <h4 className="font-semibold text-gray-700 mb-2">Elements factures</h4>
                     <table className="w-full text-xs border border-gray-200 rounded">
@@ -492,12 +561,12 @@ export default function TransactionsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {selectedInvoice.items.map((it, i) => (
+                        {detailInvoiceItems.map((it, i) => (
                           <tr key={i} className="border-t border-gray-100">
-                            <td className="p-2">{it.description || it.label || it.name || '-'}</td>
-                            <td className="p-2 text-right">{it.quantity || it.qte || 1}</td>
-                            <td className="p-2 text-right">{Number(it.unit_price || it.price || 0).toLocaleString('fr-FR')} {devise}</td>
-                            <td className="p-2 text-right font-medium">{Number(it.total || (it.quantity * it.unit_price) || 0).toLocaleString('fr-FR')} {devise}</td>
+                            <td className="p-2">{it.label || it.description || it.name || '-'}</td>
+                            <td className="p-2 text-right">{it.quantity ?? it.qte ?? 1}</td>
+                            <td className="p-2 text-right">{Number(it.unit_price ?? it.price ?? 0).toLocaleString('fr-FR')} {devise}</td>
+                            <td className="p-2 text-right font-medium">{Number(it.total_amount ?? it.total ?? 0).toLocaleString('fr-FR')} {devise}</td>
                           </tr>
                         ))}
                       </tbody>

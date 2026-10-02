@@ -1,9 +1,28 @@
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 
+/**
+ * Matrice de permissions de l'application.
+ *
+ * Rôles canoniques : admin (gérant), medecin, infirmier, sagefemme, pharmacien.
+ *
+ * Familles :
+ *  - soignant     : medecin, infirmier, sagefemme
+ *  - prescripteur : medecin, sagefemme (autorisés à prescrire / valider)
+ *
+ * Les suppressions, la gestion du personnel et les finances restent
+ * réservées au gérant (admin).
+ */
 export function usePermissions() {
-  const { personnel, hasPermission, hasRole, isAdmin, isMedecin, isInfirmier, isSecretaire, isLaborantin } = usePersonnel();
+  const {
+    personnel,
+    hasPermission,
+    isAdmin,
+    isMedecin,
+    isInfirmier,
+    isSageFemme,
+    isPharmacien,
+  } = usePersonnel();
 
-  // Safe wrappers that handle null/undefined
   const safeHasPermission = (permission) => {
     if (!hasPermission || typeof hasPermission !== 'function') return false;
     try {
@@ -13,198 +32,138 @@ export function usePermissions() {
     }
   };
 
-  const safeHasRole = (role) => {
-    if (!hasRole || typeof hasRole !== 'function') return false;
+  const callSafe = (fn) => {
+    if (!fn || typeof fn !== 'function') return false;
     try {
-      return hasRole(role);
+      return fn();
     } catch {
       return false;
     }
   };
 
-  const safeIsAdmin = () => {
-    if (!isAdmin || typeof isAdmin !== 'function') return false;
-    try {
-      return isAdmin();
-    } catch {
-      return false;
-    }
-  };
+  const safeIsAdmin = () => callSafe(isAdmin);
+  const safeIsMedecin = () => callSafe(isMedecin);
+  const safeIsInfirmier = () => callSafe(isInfirmier);
+  const safeIsSageFemme = () => callSafe(isSageFemme);
+  const safeIsPharmacien = () => callSafe(isPharmacien);
 
-  const safeIsMedecin = () => {
-    if (!isMedecin || typeof isMedecin !== 'function') return false;
-    try {
-      return isMedecin();
-    } catch {
-      return false;
-    }
-  };
+  const safeIsSoignant = () => safeIsMedecin() || safeIsInfirmier() || safeIsSageFemme();
+  const safeIsPrescripteur = () => safeIsMedecin() || safeIsSageFemme();
 
-  const safeIsInfirmier = () => {
-    if (!isInfirmier || typeof isInfirmier !== 'function') return false;
-    try {
-      return isInfirmier();
-    } catch {
-      return false;
-    }
-  };
+  // ── Consultations ────────────────────────────────────────────────────
+  const canAccessConsultations = () =>
+    safeHasPermission('consultations.view') || safeIsAdmin() || safeIsSoignant();
 
-  const safeIsSecretaire = () => {
-    if (!isSecretaire || typeof isSecretaire !== 'function') return false;
-    try {
-      return isSecretaire();
-    } catch {
-      return false;
-    }
-  };
+  const canCreateConsultations = () =>
+    safeHasPermission('consultations.create') || safeIsAdmin() || safeIsSoignant();
 
-  const safeIsLaborantin = () => {
-    if (!isLaborantin || typeof isLaborantin !== 'function') return false;
-    try {
-      return isLaborantin();
-    } catch {
-      return false;
-    }
-  };
+  const canEditConsultations = () =>
+    safeHasPermission('consultations.edit') || safeIsAdmin() || safeIsPrescripteur();
 
-  // Permissions pour les consultations
-  const canAccessConsultations = () => {
-    return safeHasPermission('consultations.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire();
-  };
+  const canDeleteConsultations = () =>
+    safeHasPermission('consultations.delete') || safeIsAdmin();
 
-  const canCreateConsultations = () => {
-    return safeHasPermission('consultations.create') || safeIsAdmin() || safeIsMedecin();
-  };
+  // ── Patients ─────────────────────────────────────────────────────────
+  const canAccessPatients = () =>
+    safeHasPermission('patients.view') || safeIsAdmin() || safeIsSoignant() || safeIsPharmacien();
 
-  const canEditConsultations = () => {
-    return safeHasPermission('consultations.edit') || safeIsAdmin() || safeIsMedecin();
-  };
+  const canCreatePatients = () =>
+    safeHasPermission('patients.create') || safeIsAdmin() || safeIsSoignant();
 
-  const canDeleteConsultations = () => {
-    return safeHasPermission('consultations.delete') || safeIsAdmin();
-  };
+  const canEditPatients = () =>
+    safeHasPermission('patients.edit') || safeIsAdmin() || safeIsSoignant();
 
-  // Permissions pour les patients
-  const canAccessPatients = () => {
-    return safeHasPermission('patients.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire() || safeIsLaborantin();
-  };
+  const canDeletePatients = () =>
+    safeHasPermission('patients.delete') || safeIsAdmin();
 
-  const canCreatePatients = () => {
-    return safeHasPermission('patients.create') || safeIsAdmin() || safeIsSecretaire();
-  };
+  // ── Analyses ─────────────────────────────────────────────────────────
+  const canAccessAnalyses = () =>
+    safeHasPermission('analyses.view') || safeIsAdmin() || safeIsMedecin() || safeIsPharmacien();
 
-  const canEditPatients = () => {
-    return safeHasPermission('patients.edit') || safeIsAdmin() || safeIsSecretaire();
-  };
+  const canCreateAnalyses = () =>
+    safeHasPermission('analyses.create') || safeIsAdmin() || safeIsMedecin() || safeIsPharmacien();
 
-  const canDeletePatients = () => {
-    return safeHasPermission('patients.delete') || safeIsAdmin();
-  };
+  const canEditAnalyses = () =>
+    safeHasPermission('analyses.edit') || safeIsAdmin() || safeIsMedecin() || safeIsPharmacien();
 
-  // Permissions pour les analyses
-  const canAccessAnalyses = () => {
-    return safeHasPermission('analyses.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire() || safeIsLaborantin();
-  };
+  const canDeleteAnalyses = () =>
+    safeHasPermission('analyses.delete') || safeIsAdmin();
 
-  const canCreateAnalyses = () => {
-    return safeHasPermission('analyses.create') || safeIsAdmin() || safeIsMedecin() || safeIsLaborantin();
-  };
+  // ── Traitements ──────────────────────────────────────────────────────
+  const canAccessTraitements = () =>
+    safeHasPermission('traitements.view') || safeIsAdmin() || safeIsSoignant();
 
-  const canEditAnalyses = () => {
-    return safeHasPermission('analyses.edit') || safeIsAdmin() || safeIsMedecin() || safeIsLaborantin();
-  };
+  const canCreateTraitements = () =>
+    safeHasPermission('traitements.create') || safeIsAdmin() || safeIsPrescripteur();
 
-  const canDeleteAnalyses = () => {
-    return safeHasPermission('analyses.delete') || safeIsAdmin();
-  };
+  const canEditTraitements = () =>
+    safeHasPermission('traitements.edit') || safeIsAdmin() || safeIsPrescripteur();
 
-  // Permissions pour les traitements
-  const canAccessTraitements = () => {
-    return safeHasPermission('traitements.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire();
-  };
+  const canDeleteTraitements = () =>
+    safeHasPermission('traitements.delete') || safeIsAdmin();
 
-  const canCreateTraitements = () => {
-    return safeHasPermission('traitements.create') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier();
-  };
+  // ── Médicaments ──────────────────────────────────────────────────────
+  const canAccessMedicaments = () =>
+    safeHasPermission('medicaments.view') || safeIsAdmin() || safeIsSoignant() || safeIsPharmacien();
 
-  const canEditTraitements = () => {
-    return safeHasPermission('traitements.edit') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier();
-  };
+  const canCreateMedicaments = () =>
+    safeHasPermission('medicaments.create') || safeIsAdmin() || safeIsPharmacien();
 
-  const canDeleteTraitements = () => {
-    return safeHasPermission('traitements.delete') || safeIsAdmin();
-  };
+  const canEditMedicaments = () =>
+    safeHasPermission('medicaments.edit') || safeIsAdmin() || safeIsPharmacien();
 
-  // Permissions pour les médicaments
-  const canAccessMedicaments = () => {
-    return safeHasPermission('medicaments.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire() || safeIsLaborantin();
-  };
+  const canDeleteMedicaments = () =>
+    safeHasPermission('medicaments.delete') || safeIsAdmin();
 
-  const canCreateMedicaments = () => {
-    return safeHasPermission('medicaments.create') || safeIsAdmin() || safeIsSecretaire();
-  };
+  // ── Pharmacies ───────────────────────────────────────────────────────
+  const canAccessPharmacies = () =>
+    safeHasPermission('pharmacies.view') || safeIsAdmin() || safeIsPharmacien();
 
-  const canEditMedicaments = () => {
-    return safeHasPermission('medicaments.edit') || safeIsAdmin() || safeIsSecretaire();
-  };
+  const canManagePharmacies = () =>
+    safeHasPermission('pharmacies.manage') || safeIsAdmin() || safeIsPharmacien();
 
-  const canDeleteMedicaments = () => {
-    return safeHasPermission('medicaments.delete') || safeIsAdmin();
-  };
+  // ── Registres (CPN / écho / PF) ──────────────────────────────────────
+  const canAccessRegistres = () =>
+    safeHasPermission('registres.view') || safeIsAdmin() || safeIsPrescripteur();
 
-  // Permissions pour les rendez-vous
-  const canAccessRDV = () => {
-    return safeHasPermission('rdv.view') || safeIsAdmin() || safeIsMedecin() || safeIsInfirmier() || safeIsSecretaire();
-  };
+  // ── Rendez-vous ──────────────────────────────────────────────────────
+  const canAccessRDV = () =>
+    safeHasPermission('rdv.view') || safeIsAdmin() || safeIsSoignant();
 
-  const canCreateRDV = () => {
-    return safeHasPermission('rdv.create') || safeIsAdmin() || safeIsMedecin() || safeIsSecretaire();
-  };
+  const canCreateRDV = () =>
+    safeHasPermission('rdv.create') || safeIsAdmin() || safeIsSoignant();
 
-  const canEditRDV = () => {
-    return safeHasPermission('rdv.edit') || safeIsAdmin() || safeIsMedecin() || safeIsSecretaire();
-  };
+  const canEditRDV = () =>
+    safeHasPermission('rdv.edit') || safeIsAdmin() || safeIsSoignant();
 
-  const canDeleteRDV = () => {
-    return safeHasPermission('rdv.delete') || safeIsAdmin();
-  };
+  const canDeleteRDV = () =>
+    safeHasPermission('rdv.delete') || safeIsAdmin();
 
-  // Permissions pour les utilisateurs
-  const canAccessPersonnels = () => {
-    return safeHasPermission('personnels.view') || safeIsAdmin();
-  };
+  // ── Utilisateurs (réservé au gérant) ────────────────────────────────
+  const canAccessPersonnels = () =>
+    safeHasPermission('personnels.view') || safeIsAdmin();
 
-  const canCreatePersonnels = () => {
-    return safeHasPermission('personnels.create') || safeIsAdmin();
-  };
+  const canCreatePersonnels = () =>
+    safeHasPermission('personnels.create') || safeIsAdmin();
 
-  const canEditPersonnels = () => {
-    return safeHasPermission('personnels.edit') || safeIsAdmin();
-  };
+  const canEditPersonnels = () =>
+    safeHasPermission('personnels.edit') || safeIsAdmin();
 
-  const canDeletePersonnels = () => {
-    return safeHasPermission('personnels.delete') || safeIsAdmin();
-  };
+  const canDeletePersonnels = () =>
+    safeHasPermission('personnels.delete') || safeIsAdmin();
 
-  // Permissions financières (stricte confidentialité des tarifs)
-  const isGerant = () => safeHasRole('gerant');
-  const isCaissier = () => safeHasRole('caissier');
+  // ── Finances & tarification ──────────────────────────────────────────
+  const canViewPrices = () =>
+    safeIsAdmin() || safeHasPermission('billing.view_prices');
 
-  const canViewPrices = () => {
-    return safeIsAdmin() || isGerant() || isCaissier() || safeHasPermission('billing.view_prices');
-  };
+  const canManageCatalog = () =>
+    safeIsAdmin() || safeHasPermission('billing.manage_catalog');
 
-  const canManageCatalog = () => {
-    return safeIsAdmin() || isGerant() || safeHasPermission('billing.manage_catalog');
-  };
+  const canManageInvoices = () =>
+    safeIsAdmin() || safeHasPermission('billing.manage_invoices');
 
-  const canManageInvoices = () => {
-    return safeIsAdmin() || isGerant() || isCaissier() || safeHasPermission('billing.manage_invoices');
-  };
-
-  const canVoidTransactions = () => {
-    return safeIsAdmin() || isGerant() || safeHasPermission('billing.void');
-  };
+  const canVoidTransactions = () =>
+    safeIsAdmin() || safeHasPermission('billing.void');
 
   return {
     // Consultations
@@ -231,11 +190,16 @@ export function usePermissions() {
     canEditTraitements,
     canDeleteTraitements,
 
-    // Médicaments
+    // Médicaments & pharmacies
     canAccessMedicaments,
     canCreateMedicaments,
     canEditMedicaments,
     canDeleteMedicaments,
+    canAccessPharmacies,
+    canManagePharmacies,
+
+    // Registres
+    canAccessRegistres,
 
     // Rendez-vous
     canAccessRDV,
@@ -249,7 +213,7 @@ export function usePermissions() {
     canEditPersonnels,
     canDeletePersonnels,
 
-    // Finances & Tarification
+    // Finances & tarification
     canViewPrices,
     canManageCatalog,
     canManageInvoices,
@@ -257,12 +221,12 @@ export function usePermissions() {
 
     // Rôles
     isAdmin: safeIsAdmin,
-    isGerant,
-    isCaissier,
     isMedecin: safeIsMedecin,
     isInfirmier: safeIsInfirmier,
-    isSecretaire: safeIsSecretaire,
-    isLaborantin: safeIsLaborantin,
+    isSageFemme: safeIsSageFemme,
+    isPharmacien: safeIsPharmacien,
+    isSoignant: safeIsSoignant,
+    isPrescripteur: safeIsPrescripteur,
 
     // Utilisateur connecté
     personnel

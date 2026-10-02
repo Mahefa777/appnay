@@ -371,10 +371,9 @@ export default function RegistreCpnEchoModal({
               {/* Nom */}
               <div>
                 <Label htmlFor="nom">Nom<RequiredStar /></Label>
-                <Input id="nom" placeholder="Ex: RAKOTO" className={"mt-1" + (errors.nom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
+                <Input id="nom" placeholder="Ex: RAKOTO" className={"mt-1" + (errors.nom ? ' border-red-500' : '')}
                   value={formData.nom}
                   onChange={e => handleChange('nom', e.target.value)}
-                  readOnly={!!selectedPatient}
                   disabled={loading} />
                 {errors.nom && <p className="text-red-500 text-xs mt-1">{errors.nom}</p>}
               </div>
@@ -382,10 +381,9 @@ export default function RegistreCpnEchoModal({
               {/* Prénom */}
               <div>
                 <Label htmlFor="prenom">Prénom<RequiredStar /></Label>
-                <Input id="prenom" placeholder="Ex: Jeanne" className={"mt-1" + (errors.prenom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
+                <Input id="prenom" placeholder="Ex: Jeanne" className={"mt-1" + (errors.prenom ? ' border-red-500' : '')}
                   value={formData.prenom}
                   onChange={e => handleChange('prenom', e.target.value)}
-                  readOnly={!!selectedPatient}
                   disabled={loading} />
                 {errors.prenom && <p className="text-red-500 text-xs mt-1">{errors.prenom}</p>}
               </div>

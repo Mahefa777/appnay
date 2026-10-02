@@ -3,6 +3,7 @@ import { Search, User, Calendar, FileText, Pill, Package, Stethoscope, Clock, Bu
 import { useNavigate } from 'react-router-dom';
 import { apiService } from '../services/apiService.js';
 import { useAbonnement } from '../contexts/AbonnementContext.jsx';
+import { Spinner } from './ui/Spinner.jsx';
 
 const moduleIcons = {
   'patient': User,
@@ -131,7 +132,7 @@ export default function GlobalSearchInput() {
         />
         {isLoading && (
           <div className="absolute right-2.5 sm:right-3 top-1/2 transform -translate-y-1/2">
-            <div className="animate-spin rounded-full h-3.5 w-3.5 sm:h-4 sm:w-4 border-b-2 border-teal-500"></div>
+            <Spinner size={14} className="sm:h-4 sm:w-4" />
           </div>
         )}
       </div>

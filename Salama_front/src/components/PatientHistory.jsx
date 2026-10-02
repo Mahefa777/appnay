@@ -1,29 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Stethoscope, 
-  Microscope, 
-  Pill, 
-  HeartPulse, 
-  FileText, 
-  Calendar, 
-  Clock, 
-  Ticket, 
-  Search, 
-  ChevronDown, 
-  ChevronUp, 
-  Activity, 
-  AlertCircle, 
-  CheckCircle2, 
-  Filter, 
-  User, 
-  DollarSign,
-  FileCheck,
-  Building2,
-  CalendarDays
-} from 'lucide-react';
+import { Stethoscope, Microscope, Pill, HeartPulse, FileText, Calendar, Clock, Ticket, Search, ChevronDown, ChevronUp, Activity, AlertCircle, CheckCircle2, Filter, User, DollarSign, FileCheck, Building2, CalendarDays } from 'lucide-react';
 import { apiService as apiLegacy } from '../services/api.js';
 import { formatDate } from '../lib/utils.js';
 import { toast } from 'sonner';
+import { Spinner } from './ui/Spinner.jsx';
 
 export default function PatientHistory({ patientId, patient: initialPatient }) {
   const [patient, setPatient] = useState(initialPatient || null);
@@ -286,7 +266,7 @@ export default function PatientHistory({ patientId, patient: initialPatient }) {
   if (loading) {
     return (
       <div className="py-12 text-center text-gray-500 space-y-2">
-        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600"></div>
+        <Spinner size={32} className="inline-block" />
         <p className="text-sm">Chargement de toutes les activités du patient...</p>
       </div>
     );

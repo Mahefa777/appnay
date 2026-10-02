@@ -225,8 +225,8 @@ export const AuthProvider = ({ children }) => {
   const isAdmin = () => authService.isAdmin();
   const isMedecin = () => authService.isMedecin();
   const isInfirmier = () => authService.isInfirmier();
-  const isSecretaire = () => authService.isSecretaire();
-  const isLaborantin = () => authService.isLaborantin();
+  const isSageFemme = () => authService.isSageFemme();
+  const isPharmacien = () => authService.isPharmacien();
 
   // Valeur du contexte
   const value = {
@@ -241,8 +241,8 @@ export const AuthProvider = ({ children }) => {
     isAdmin,
     isMedecin,
     isInfirmier,
-    isSecretaire,
-    isLaborantin,
+    isSageFemme,
+    isPharmacien,
   };
 
   return (

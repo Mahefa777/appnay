@@ -1,22 +1,50 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import apiService from '../services/apiService.js';
 import { useTokenPolling } from '../hooks/useTokenPolling.js';
+import {
+  getEtablissementToken,
+  getEtablissementCache,
+  isEtablissementBound,
+  saveEtablissementSession,
+  saveEtablissementData,
+  clearEtablissementToken,
+  forgetEtablissementStorage,
+} from '../services/etablissementSession.js';
 
 const EtablissementContext = createContext(null);
 
 export function EtablissementProvider({ children }) {
-  const [etablissement, setEtablissement] = useState(null);
+  // Hydratation immediate depuis le cache : l'appareil connait deja son
+  // etablissement, on n'affiche jamais l'ecran de choix par reflexe.
+  const [etablissement, setEtablissement] = useState(() => getEtablissementCache());
   const [loading, setLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => isEtablissementBound());
+  // true = le credential etablissement doit etre ressaisi (revocation serveur).
+  // Ce n'est pas une dissociation de l'appareil : la liaison est conservee.
+  const [needsReauth, setNeedsReauth] = useState(false);
 
   // Activer le polling du token pour détecter les modifications en temps réel
-  useTokenPolling(isAuthenticated, 3000); // Vérifier toutes les 3 secondes
+  useTokenPolling(isAuthenticated && !needsReauth, 3000); // Vérifier toutes les 3 secondes
+
+  // Le credential etablissement est revoque cote serveur : on le retire ainsi que
+  // la session personnel qui en depend, mais l'appareil garde la memoire de son
+  // etablissement. L'utilisateur ressaisit son acces, il ne rechoisit pas son
+  // etablissement.
+  const revokeEtablissementCredential = () => {
+    clearEtablissementToken();
+    localStorage.removeItem('personnel_token');
+    localStorage.removeItem('personnel_data');
+    setNeedsReauth(true);
+    window.dispatchEvent(new CustomEvent('personnel:reset'));
+  };
 
   const verifyTokenServer = async () => {
-    const token = localStorage.getItem('etablissement_token');
-    const cached = localStorage.getItem('etablissement_data');
-    
+    const token = getEtablissementToken();
+
+    // Pas de credential : on reste lie a l'etablissement (cache conserve), il
+    // faudra juste ressaisir l'acces etablissement.
     if (!token) {
+      setNeedsReauth(isEtablissementBound());
       setLoading(false);
       return;
     }
@@ -27,22 +55,19 @@ export function EtablissementProvider({ children }) {
       if (res?.success && res?.etablissement) {
         // ✅ Toujours mettre à jour depuis le serveur — pas juste le cache
         setEtablissement(res.etablissement);
-        localStorage.setItem('etablissement_data', JSON.stringify(res.etablissement));
+        saveEtablissementData(res.etablissement);
         setIsAuthenticated(true);
-      } else if (res?.success === false) {
-        // Si token révoqué → vider le cache et rediriger
-        localStorage.removeItem('etablissement_token');
-        localStorage.removeItem('etablissement_data');
-        setEtablissement(null);
-        setIsAuthenticated(false);
+        setNeedsReauth(false);
+      } else if (res?.code === 'FORCED_LOGOUT' || res?.success === false) {
+        // Token revoque => on perd le credential, PAS la liaison de l'appareil
+        revokeEtablissementCredential();
       }
     } catch (error) {
-      // En cas d'erreur 401 (token invalide), nettoyer et déconnecter
+      // Seule une revocation explicite (401) fait perdre le credential. Une
+      // erreur reseau ou une panne du serveur ne doit jamais dissocier
+      // l'appareil de son etablissement.
       if (error.response?.status === 401) {
-        localStorage.removeItem('etablissement_token');
-        localStorage.removeItem('etablissement_data');
-        setEtablissement(null);
-        setIsAuthenticated(false);
+        revokeEtablissementCredential();
       }
       // Pour les autres erreurs, juste arrêter le chargement
     } finally {
@@ -57,14 +82,14 @@ export function EtablissementProvider({ children }) {
   const login = async (email, password) => {
     const res = await apiService.loginEtablissement({ email, password });
     if (res.success) {
-      // Nettoyer les données personnelles lors d'une nouvelle connexion établissement
+      // Nouvelle connexion etablissement => on (re)lie l'appareil a celui-ci
       localStorage.removeItem('personnel_token');
       localStorage.removeItem('personnel_data');
-      
-      localStorage.setItem('etablissement_token', res.token);
-      localStorage.setItem('etablissement_data', JSON.stringify(res.etablissement));
+
+      saveEtablissementSession(res.token, res.etablissement);
       setEtablissement(res.etablissement);
       setIsAuthenticated(true);
+      setNeedsReauth(false);
       
       // Déclencher un événement pour réinitialiser le PersonnelContext
       window.dispatchEvent(new CustomEvent('personnel:reset'));
@@ -75,14 +100,14 @@ export function EtablissementProvider({ children }) {
   const loginWithCode = async (code) => {
     const res = await apiService.loginEtablissementWithCode(code);
     if (res.success) {
-      // Nettoyer les données personnelles lors d'une nouvelle connexion établissement
+      // Nouvelle connexion etablissement => on (re)lie l'appareil a celui-ci
       localStorage.removeItem('personnel_token');
       localStorage.removeItem('personnel_data');
-      
-      localStorage.setItem('etablissement_token', res.token);
-      localStorage.setItem('etablissement_data', JSON.stringify(res.etablissement));
+
+      saveEtablissementSession(res.token, res.etablissement);
       setEtablissement(res.etablissement);
       setIsAuthenticated(true);
+      setNeedsReauth(false);
       
       // Déclencher un événement pour réinitialiser le PersonnelContext
       window.dispatchEvent(new CustomEvent('personnel:reset'));
@@ -93,34 +118,33 @@ export function EtablissementProvider({ children }) {
   const updateEtablissement = (updatedData) => {
     setEtablissement(prev => {
       const updated = { ...prev, ...updatedData };
-      localStorage.setItem('etablissement_data', JSON.stringify(updated));
+      saveEtablissementData(updated);
       return updated;
     });
   };
 
   const reloadEtablissement = async () => {
-    const token = localStorage.getItem('etablissement_token');
+    const token = getEtablissementToken();
     if (!token) return;
     
     try {
       const res = await apiService.verifyEtablissementToken(token);
       if (res?.success && res?.etablissement) {
         setEtablissement(res.etablissement);
-        localStorage.setItem('etablissement_data', JSON.stringify(res.etablissement));
+        saveEtablissementData(res.etablissement);
       }
     } catch (error) {
       console.error('Erreur rechargement établissement:', error);
     }
   };
 
+  // Seule action qui dissocie reellement l'appareil de son etablissement
+  // (« Changer d'établissement sur cet appareil »).
   const forgetEtablissement = () => {
-    localStorage.removeItem('etablissement_token');
-    localStorage.removeItem('etablissement_data');
-    localStorage.removeItem('personnel_token');
-    localStorage.removeItem('personnel_data');
-    localStorage.removeItem('forced_logout_in_progress');
+    forgetEtablissementStorage();
     setEtablissement(null);
     setIsAuthenticated(false);
+    setNeedsReauth(false);
     window.dispatchEvent(new CustomEvent('personnel:reset'));
   };
 
@@ -128,6 +152,8 @@ export function EtablissementProvider({ children }) {
     <EtablissementContext.Provider value={{
       etablissement,
       isAuthenticated,
+      // true = liaison conservee mais credential a ressaisir (revocation serveur)
+      needsEtablissementReauth: needsReauth,
       loading,
       login,
       loginWithCode,

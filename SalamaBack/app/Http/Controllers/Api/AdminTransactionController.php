@@ -501,7 +501,11 @@ class AdminTransactionController extends Controller
         $personnel = auth()->user();
         $etabId    = $personnel?->etablissement_id;
 
-        $invoice = Invoice::with(['patient', 'payments', 'consultation'])
+        // `invoiceItems` est chargé explicitement : les factures produites par
+        // InvoiceService écrivent leurs lignes dans `invoice_items` et laissent
+        // la colonne JSON `items` à null. Sans ce eager loading, l'écran de
+        // détail et l'export PDF/Word afficheraient une facture sans lignes.
+        $invoice = Invoice::with(['patient', 'payments', 'consultation', 'invoiceItems'])
             ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
             ->find($id);
 

@@ -10,6 +10,7 @@ import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import api from '../services/api.js';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 export default function PharmacyPage() {
   const { devise } = useSettings();
@@ -276,7 +277,7 @@ export default function PharmacyPage() {
   if (loading) {
     return (
       <div className="p-6 text-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
+        <Spinner size={32} className="mx-auto" />
         <p className="mt-2 text-gray-500">Chargement des pharmacies...</p>
       </div>
     );

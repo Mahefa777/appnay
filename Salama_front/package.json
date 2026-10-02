@@ -7,6 +7,7 @@
     "dev": "node node_modules/vite/bin/vite.js --port=3000 --host=0.0.0.0",
     "build": "node node_modules/vite/bin/vite.js build",
     "preview": "node node_modules/vite/bin/vite.js preview",
+    "test:session": "node test_etablissement_session.mjs",
     "clean": "rm -rf dist"
   },
   "dependencies": {

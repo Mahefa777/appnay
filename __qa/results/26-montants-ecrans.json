@@ -1,0 +1,52 @@
+{
+  "title": "Montants automatiques dans les écrans (interface)",
+  "summary": {
+    "total": 5,
+    "PASS": 5,
+    "FAIL": 0,
+    "PARTIAL": 0,
+    "SKIP": 0
+  },
+  "rows": [
+    {
+      "id": "UI-01",
+      "scenario": "Tableau de bord : carte « À facturer » affichée",
+      "expected": "Conforme",
+      "actual": "carte des montants automatiques présente",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UI-02",
+      "scenario": "Tableau de bord : montants automatiques visibles",
+      "expected": "Conforme",
+      "actual": "montants affichés : 20 000 | 20 000 | 615 000 | 20 000 | 20 000 · attendu « 615 000 »",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UI-03",
+      "scenario": "Dashboard financier : montants affichés",
+      "expected": "Conforme",
+      "actual": "montants : 20 000 | 20 000 | 20 000",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UI-04",
+      "scenario": "Mouvements & caisse : montants affichés",
+      "expected": "Conforme",
+      "actual": "montants : 235 000 | 20 000 | 215 000 | 45 000 | 45 000 | 45 000",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "UI-05",
+      "scenario": "Sessions de soins : prestations tarifées affichées",
+      "expected": "Conforme",
+      "actual": "montants : 2\n034 | 3\n034",
+      "status": "PASS",
+      "notes": ""
+    }
+  ]
+}

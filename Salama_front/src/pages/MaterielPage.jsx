@@ -1,17 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
-import { 
-  Plus, 
-  Edit, 
-  Trash2, 
-  Package,
-  Box,
-  ChevronLeft,
-  ChevronRight,
-  Layers,
-  Eye,
-  RefreshCw
-} from 'lucide-react';
+import { Plus, Edit, Trash2, Package, Box, ChevronLeft, ChevronRight, Layers, Eye, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -21,6 +10,7 @@ import { Badge } from '../components/ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/Dialog.jsx';
 import MaterielModal from '../components/MaterielModal.jsx';
 import apiService from '../services/apiService.js';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 // ─── Modal Détails Ensemble ───────────────────────────────────────────────────
 function EnsembleDetailsModal({ isOpen, onClose, materiel }) {
@@ -340,7 +330,7 @@ export default function MaterielPage() {
         <CardContent className="p-6">
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+              <Spinner size={32} className="mx-auto" />
               <p className="text-gray-600 mt-2">Chargement...</p>
             </div>
           ) : error ? (
@@ -412,7 +402,7 @@ export default function MaterielPage() {
                             className="flex items-center gap-1 text-red-600 hover:text-red-700"
                           >
                             <Trash2 className="h-3 w-3" />
-                            Supprimer
+                            {/* Supprimer */}
                           </Button>
                         </div>
                       </TableCell>

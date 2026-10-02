@@ -3,15 +3,19 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\CleansPatientAttributes;
 use App\Models\Consultation;
 use App\Models\Etablissement;
 use App\Services\CareSessionService;
 use App\Services\BillableItemService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
 class ConsultationController extends Controller
 {
+    use CleansPatientAttributes;
+
     public function __construct(
         protected CareSessionService $sessionService,
         protected BillableItemService $billableItemService
@@ -109,6 +113,10 @@ class ConsultationController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Constantes vitales saisies « à la française » ("38,5", "61,5") : on
+        // convertit avant la validation `numeric` / `integer`.
+        $this->normalizeNumericRequestInput($request, ['age', 'poids', 'taille', 'temperature', 'spo2', 'fc']);
+
         $validated = $request->validate(Consultation::validationRules());
         $validated['personnel_id'] = auth()->id();
         // Remove doctor_id to prevent FK constraint violation since auth()->id() is a Personnel, not a Doctor
@@ -156,11 +164,41 @@ class ConsultationController extends Controller
                     $validated['prenom'] = $validated['prenom'] ?? $patient->prenom;
                     $validated['age'] = $validated['age'] ?? $patient->age;
                     $validated['sexe'] = $validated['sexe'] ?? $patient->sexe;
+
+                    // La fiche du patient existant reste modifiable dans le formulaire :
+                    // on repercute les corrections saisies sur le dossier patient
+                    // (les valeurs vides sont ignorées pour ne rien écraser).
+                    $corrections = $this->cleanPatientAttributes([
+                        'nom'              => $validated['nom']         ?? null,
+                        'prenom'           => $validated['prenom']      ?? null,
+                        'age'              => $validated['age']         ?? null,
+                        'sexe'             => $validated['sexe']        ?? null,
+                        'phone'            => $validated['telephone']   ?? null,
+                        'address'          => $validated['adresse']     ?? null,
+                        'profession'       => $validated['profession']  ?? null,
+                        'poids'            => $validated['poids']       ?? null,
+                        'taille'           => $validated['taille']      ?? null,
+                        'tension'          => $validated['tension']     ?? null,
+                        'temperature'      => $validated['temperature'] ?? null,
+                        'spo2'             => $validated['spo2']        ?? null,
+                        'fc'               => $validated['fc']          ?? null,
+                        'glycemie'         => $validated['glycemie']    ?? null,
+                    ]);
+
+                    if (!empty($corrections)) {
+                        try {
+                            $patient->update($corrections);
+                        } catch (\Exception $e) {
+                            // Une correction de fiche patient ne doit jamais bloquer
+                            // l'enregistrement de la consultation.
+                            \Log::warning('Patient correction failed: ' . $e->getMessage());
+                        }
+                    }
                 }
             }
 
             if (!$patient) {
-                $patientData = array_filter([
+                $patientData = $this->cleanPatientAttributes([
                     'nom'              => $validated['nom']        ?? null,
                     'prenom'           => $validated['prenom']     ?? null,
                     'age'              => $validated['age']        ?? null,
@@ -178,7 +216,7 @@ class ConsultationController extends Controller
                     'glycemie'         => $validated['glycemie']   ?? null,
                     'etablissement_id' => $validated['etablissement_id'] ?? null,
                     'personnel_id'     => $validated['personnel_id']  ?? null,
-                ], function ($v) { return $v !== null; });
+                ], dropEmpty: false);
 
                 $patient = \App\Models\Patient::where('nom', $validated['nom'] ?? null)
                     ->where('prenom', $validated['prenom'] ?? null)
@@ -210,11 +248,24 @@ class ConsultationController extends Controller
             ], 422);
         }
 
+        // Les constantes vitales de la consultation sont stockées dans des
+        // colonnes décimales : on normalise les saisies libres ("12/8", "38,5")
+        // pour ne pas faire échouer la création de la consultation.
+        $validated = $this->normalizeNumericAttributes($validated);
+
+        // Sans statut de paiement explicite, la consultation reste « impayée » : une
+        // valeur nulle était exclue de tous les agrégats (recettes, taux de
+        // paiement, mouvements).
+        if (empty($validated['statut_paiement'])) {
+            $validated['statut_paiement'] = 'impaye';
+        }
+
         $consultation = Consultation::create($validated);
 
         // ── Enregistrement de la prestation facturable (snapshot de prix automatique côté serveur) ──
+        $tarifAutomatique = null;
         try {
-            $this->billableItemService->registerAct(
+            $item = $this->billableItemService->registerAct(
                 $session,
                 $consultation,
                 'Consultation générale',
@@ -224,8 +275,17 @@ class ConsultationController extends Controller
                 null,
                 $validated['personnel_id'] ?? null
             );
+            $tarifAutomatique = (float) $item->total_amount;
         } catch (\Exception $e) {
             \Log::warning('Billing item registration failed for consultation: ' . $e->getMessage());
+        }
+
+        // Montant automatique : le tableau de bord, les statistiques et les
+        // rapports financiers lisent `consultations.montant`. Sans ce report, les
+        // montants automatiques restaient hors de tous les totaux.
+        if ($tarifAutomatique !== null && (!isset($validated['montant']) || $validated['montant'] === '')) {
+            $consultation->montant = $tarifAutomatique;
+            $consultation->save();
         }
 
         $consultation = Consultation::with(['patient', 'doctor', 'personnel', 'careSession'])->find($consultation->id);
@@ -268,6 +328,10 @@ class ConsultationController extends Controller
 {
     $consultation = Consultation::findOrFail($id);
 
+    // Constantes vitales saisies « à la française » ("38,5", "61,5") : on
+    // convertit avant la validation `numeric` / `integer`.
+    $this->normalizeNumericRequestInput($request, ['age', 'poids', 'taille', 'temperature', 'spo2', 'fc']);
+
     $validated = $request->validate(Consultation::validationRulesUpdate());
 
     // Fix format heure
@@ -294,7 +358,7 @@ class ConsultationController extends Controller
         if ($consultation->patient_id) {
             $patient = \App\Models\Patient::find($consultation->patient_id);
             if ($patient) {
-                $patientData = array_filter([
+                $patientData = $this->cleanPatientAttributes([
                     'nom'        => $validated['nom']        ?? null,
                     'prenom'     => $validated['prenom']     ?? null,
                     'age'        => $validated['age']        ?? null,
@@ -317,7 +381,11 @@ class ConsultationController extends Controller
         \Log::warning('Patient update failed: ' . $e->getMessage());
     }
 
-    $consultation->update($validated);
+    $consultation->update($this->normalizeNumericAttributes($validated));
+
+        // Montant ou statut de paiement modifiés : les totaux du tableau de bord
+        // et des mouvements doivent refléter la nouvelle valeur immédiatement.
+        DashboardController::purgerCache($consultation->etablissement_id);
 
     $consultation = Consultation::with(['patient', 'doctor', 'personnel'])->find($consultation->id);
 
@@ -336,6 +404,75 @@ class ConsultationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Consultation supprimée avec succès'
+        ]);
+    }
+
+    /**
+     * Statistiques des consultations (cartes d'agrégats de la page
+     * Consultations). La route `/consultations/statistiques` est déclarée dans
+     * `routes/api.php` : sans cette méthode elle renvoyait une erreur 500.
+     *
+     * Période : mois en cours, ou `date_debut` / `date_fin` en paramètre.
+     */
+    public function statistiques(Request $request): JsonResponse
+    {
+        $query = Consultation::query();
+
+        // ── Filtre par établissement (isolation des données) ──
+        $etabId = $request->header('X-Etablissement-Id') ?? $request->get('etablissement_id');
+        $personnel = auth()->user() ?? $request->user();
+        if (!$etabId && $personnel && !empty($personnel->etablissement_id)) {
+            $etabId = $personnel->etablissement_id;
+        }
+        if ($etabId) {
+            $query->where('etablissement_id', $etabId);
+        }
+
+        $dateDebut = $request->filled('date_debut')
+            ? Carbon::parse($request->get('date_debut'))->startOfDay()
+            : now()->startOfMonth();
+        $dateFin = $request->filled('date_fin')
+            ? Carbon::parse($request->get('date_fin'))->endOfDay()
+            : now()->endOfMonth();
+
+        $dansLaPeriode = fn () => (clone $query)
+            ->whereDate('date', '>=', $dateDebut->toDateString())
+            ->whereDate('date', '<=', $dateFin->toDateString());
+
+        $total = $dansLaPeriode()->count();
+
+        $parStatut = $dansLaPeriode()
+            ->selectRaw('statut, COUNT(*) as total')
+            ->groupBy('statut')
+            ->pluck('total', 'statut');
+
+        $parMotif = $dansLaPeriode()
+            ->selectRaw('type_consultation, COUNT(*) as total')
+            ->groupBy('type_consultation')
+            ->pluck('total', 'type_consultation');
+
+        $montantTotal     = (float) $dansLaPeriode()->sum('montant');
+        $montantPaye      = (float) $dansLaPeriode()->where('statut_paiement', 'paye')->sum('montant');
+        $consultationsAujourdhui = (clone $query)
+            ->whereDate('date', now()->toDateString())
+            ->count();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'periode' => [
+                    'date_debut' => $dateDebut->toDateString(),
+                    'date_fin'   => $dateFin->toDateString(),
+                ],
+                'total'                  => $total,
+                'aujourdhui'             => $consultationsAujourdhui,
+                'par_statut'             => $parStatut,
+                'par_motif'              => $parMotif,
+                'montant_total'          => $montantTotal,
+                'montant_paye'           => $montantPaye,
+                'montant_impaye'         => $montantTotal - $montantPaye,
+                'patients_uniques'        => $dansLaPeriode()->distinct()->count('patient_id'),
+            ],
         ]);
     }
 

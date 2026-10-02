@@ -401,6 +401,26 @@ class ApiService {
     }
   }
 
+  /** Corrige une prise de constantes déjà enregistrée (heure et valeurs). */
+  async updateTraitementSigneVital(traitementId, signeId, data) {
+    try {
+      const response = await apiClient.put(`/traitements/${traitementId}/signes-vitaux/${signeId}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  /** Annule une prise de constantes (mauvais test, doublon de saisie). */
+  async deleteTraitementSigneVital(traitementId, signeId) {
+    try {
+      const response = await apiClient.delete(`/traitements/${traitementId}/signes-vitaux/${signeId}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   async getStatistiquesTraitements() {
     try {
       const response = await apiClient.get('/traitements/statistiques');
@@ -823,9 +843,12 @@ class ApiService {
   }
 
   async verifyEtablissementToken(token) {
-    // Vérifier si une déconnexion forcée est déjà en cours pour éviter les requêtes multiples
-    if (localStorage.getItem('forced_logout_in_progress')) {
-      return { success: false, code: 'FORCED_LOGOUT' };
+    // Le drapeau « deconnexion forcee » est vide au chargement de la page (voir
+    // etablissementSession.js). On ne court-circuite plus la verification ici :
+    // renvoyer success:false sans interroger le serveur faisait effacer
+    // l'etablissement memorise sur l'appareil a chaque ouverture.
+    if (!token) {
+      return { success: false, code: 'NO_TOKEN' };
     }
 
     try {
@@ -1790,6 +1813,15 @@ class ApiService {
   async toggleBillingServiceStatus(id) {
     try {
       const response = await apiClient.patch(`/billing/catalog/${id}/status`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deleteBillingService(id) {
+    try {
+      const response = await apiClient.delete(`/billing/catalog/${id}`);
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);

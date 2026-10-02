@@ -8,6 +8,7 @@ import { formatDateFr } from '../utils/traitementUtils.js';
 import { getSexeLabel } from '../lib/statusUtils.js';
 import apiService from '../services/apiService.js';
 import SignesVitauxHistory from './traitement/SignesVitauxHistory.jsx';
+import { Spinner } from './ui/Spinner.jsx';
 
 export default function TraitementDetailModal({ isOpen, onClose, entry }) {
   const [detailEntry, setDetailEntry] = useState(entry);
@@ -323,7 +324,7 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
             </h3>
 
             {loadingTraitements ? (
-              <div className="text-center py-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div><p className="text-gray-600 mt-2">Chargement des traitements...</p></div>
+              <div className="text-center py-8"><Spinner size={32} className="mx-auto" /><p className="text-gray-600 mt-2">Chargement des traitements...</p></div>
             ) : errorTraitements ? (
               <div className="text-red-600 text-sm py-6 text-center">{errorTraitements}</div>
             ) : (
@@ -369,7 +370,7 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
                                     <th className="px-3 py-2 text-center font-semibold text-gray-600">Nbr Jours</th>
                                     <th className="px-3 py-2 text-center font-semibold text-gray-600">Heure</th>
                                     <th className="px-3 py-2 text-center font-semibold text-gray-600">Dose</th>
-                                    <th className="px-3 py-2 text-center font-semibold text-gray-600">Statut</th>
+                                    {/* <th className="px-3 py-2 text-center font-semibold text-gray-600">Statut</th> */}
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -383,7 +384,7 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
                                         <td className="px-3 py-2.5 text-center text-gray-700">{med.nbr_jours ?? '—'}</td>
                                         <td className="px-3 py-2.5 text-center"><span className="inline-flex items-center gap-1 text-gray-700"><Clock className="h-3 w-3 text-gray-400" />{adm.heure}</span></td>
                                         <td className="px-3 py-2.5 text-center font-medium text-gray-800">{adm.dose}</td>
-                                        <td className="px-3 py-2.5 text-center"><span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium ${adm.fait ? 'bg-green-100 text-green-700' : med.actif === false ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{adm.fait ? 'Fait' : med.actif === false ? 'Inactif' : 'En attente'}</span></td>
+                                        {/* <td className="px-3 py-2.5 text-center"><span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium ${adm.fait ? 'bg-green-100 text-green-700' : med.actif === false ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{adm.fait ? 'Fait' : med.actif === false ? 'Inactif' : 'En attente'}</span></td> */}
                                       </tr>
                                     ))
                                   ))}
@@ -434,7 +435,7 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
                                 <span>{adm.heure}</span>
                                 <span className="font-medium">{adm.dose}</span>
                                 <span className="text-gray-400">·</span>
-                                <span>{adm.statut}</span>
+                                {/* <span>{adm.statut}</span> */}
                               </div>
                             ))}
                           </div>

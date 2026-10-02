@@ -1,22 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useDebounce } from '../hooks/useDebounce.js';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
-import { 
-  Plus, 
-  Edit, 
-  Trash2, 
-  Calendar, 
-  Search, 
-  Filter, 
-  Download,
-  AlertCircle,
-  CheckCircle,
-  Clock,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  RefreshCw
-} from 'lucide-react';
+import { Plus, Edit, Trash2, Calendar, Search, Filter, Download, AlertCircle, CheckCircle, Clock, ChevronLeft, ChevronRight, Eye, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -31,6 +16,7 @@ import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import registrePfService from '../services/registrePfService.js';
 import { formatDate } from '../lib/utils.js';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 const RegistrePfPage = React.memo(function RegistrePfPage() {
   const { personnel } = usePersonnel();
@@ -409,7 +395,7 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
         <CardContent className="p-0">
           {loading ? (
             <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600"></div>
+              <Spinner size={32} />
             </div>
           ) : error ? (
             <div className="flex items-center justify-center p-8 text-red-500">

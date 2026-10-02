@@ -3,27 +3,10 @@ import { apiService as api } from '../services/api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { toast } from 'sonner';
-import { 
-  CreditCard, 
-  CheckCircle2, 
-  XCircle, 
-  AlertTriangle, 
-  Users, 
-  Building2, 
-  HardDrive, 
-  CalendarDays, 
-  Clock, 
-  Shield, 
-  ArrowUpCircle, 
-  Crown, 
-  Send, 
-  Hourglass,
-  Layers,
-  Check,
-  Headphones
-} from 'lucide-react';
+import { CreditCard, CheckCircle2, XCircle, AlertTriangle, Users, Building2, HardDrive, CalendarDays, Clock, Shield, ArrowUpCircle, Crown, Send, Hourglass, Layers, Check, Headphones } from 'lucide-react';
 import { useAbonnement } from '../contexts/AbonnementContext.jsx';
 import SupportContactModal from '../components/SupportContactModal.jsx';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 const MODULE_DEFINITIONS = {
   patients: { name: 'Patients & Dossiers médicaux', desc: 'Gestion complète des dossiers et historique' },
@@ -256,7 +239,7 @@ export default function EstablishmentSubscriptionPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+        <Spinner size={32} />
       </div>
     );
   }

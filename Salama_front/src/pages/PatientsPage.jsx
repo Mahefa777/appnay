@@ -1,45 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDebounce } from '../hooks/useDebounce.js';
-import { 
-  Search, 
-  Plus, 
-  Filter, 
-  MoreVertical, 
-  UserPlus, 
-  FileText, 
-  History, 
-  Activity,
-  ChevronRight,
-  ChevronLeft,
-  Download,
-  FileSpreadsheet,
-  File as FilePdf,
-  Calendar as CalendarIcon,
-  Clock,
-  Archive,
-  Check,
-  X,
-  AlertTriangle,
-  Users,
-  TrendingUp,
-  Heart,
-  Phone,
-  Mail,
-  MapPin,
-  Camera,
-  Upload,
-  Eye,
-  Edit,
-  Trash2,
-  Bell,
-  Shield,
-  FileImage,
-  Stethoscope,
-  Pill,
-  TestTube,
-  RefreshCw
-} from 'lucide-react';
+import { Search, Plus, Filter, MoreVertical, UserPlus, FileText, History, Activity, ChevronRight, ChevronLeft, Download, FileSpreadsheet, File as FilePdf, Calendar as CalendarIcon, Clock, Archive, Check, X, AlertTriangle, Users, TrendingUp, Heart, Phone, Mail, MapPin, Camera, Upload, Eye, Edit, Trash2, Bell, Shield, FileImage, Stethoscope, Pill, TestTube, RefreshCw } from 'lucide-react';
 import { formatDate } from '../lib/utils.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -60,6 +22,7 @@ import { toast } from 'sonner';
 import api, { apiService as apiLegacy } from '../services/api.js';
 import apiService from '../services/apiService.js';
 import PatientHistory from '../components/PatientHistory.jsx';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 function getPageNumbers(current, total) {
   if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
@@ -1244,7 +1207,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                   <TableCell colSpan={6} className="text-center py-8 text-gray-500">
                     {loading ? (
                       <div className="flex flex-col items-center gap-3 justify-center">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+                        <Spinner size={32} />
                         <span className="text-sm">Chargement des patients...</span>
                       </div>
                     ) : (searchTerm || filterStatus !== 'all' || filterBloodType !== 'all' || filterAgeRange !== 'all' || filterInsurance !== 'all' 
@@ -1327,7 +1290,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
             <div className="col-span-full text-center py-8 text-gray-500">
               {loading ? (
                 <div className="flex flex-col items-center gap-3 justify-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+                  <Spinner size={32} />
                   <span className="text-sm">Chargement des patients...</span>
                 </div>
               ) : (searchTerm || filterStatus !== 'all' || filterBloodType !== 'all' || filterAgeRange !== 'all' || filterInsurance !== 'all' 

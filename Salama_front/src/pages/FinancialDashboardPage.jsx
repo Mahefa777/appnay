@@ -18,6 +18,7 @@ import {
   Filler,
   Legend,
 } from 'chart.js';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Filler, Legend);
 
@@ -195,7 +196,7 @@ export default function FinancialDashboardPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+        <Spinner size={32} />
       </div>
     );
   }

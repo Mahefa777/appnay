@@ -13,6 +13,8 @@ import ModuleGuard from './components/ModuleGuard.jsx';
 import LimitAlertHandler from './components/LimitAlertHandler.jsx';
 import ForcedLogoutHandler from './components/ForcedLogoutHandler.jsx';
 import LimitChecker from './components/LimitChecker.jsx';
+import { Spinner } from './components/ui/Spinner.jsx';
+import { normalizeRole, ROLE_ADMIN } from './constants/roles.js';
 
 import LayoutNew from './components/LayoutNew';
 
@@ -35,6 +37,7 @@ import RegistreCpnEchoPfPage from './pages/RegistreCpnEchoPfPage';
 import MaterielPage from './pages/MaterielPage';
 import AnalysesRegistrePage from './pages/AnalysesRegistrePage';
 import TraitementsPage from './pages/TraitementsPage';
+import TraitementPlanPage from './pages/TraitementPlanPage';
 import PatientsPage from './pages/PatientsPage';
 import WaitingQueuePage from './pages/WaitingQueuePage';
 
@@ -59,7 +62,6 @@ import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
 import TransactionsPage from './pages/TransactionsPage';
 import PaymentsPage from './pages/PaymentsPage';
-import InsurancesPage from './pages/InsurancesPage';
 import FinancialDashboardPage from './pages/FinancialDashboardPage';
 import CareSessionsPage from './pages/CareSessionsPage';
 import FinancialAuditPage from './pages/FinancialAuditPage';
@@ -100,7 +102,7 @@ function EtablissementGuard() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+        <Spinner size={32} />
       </div>
     );
   }
@@ -122,7 +124,7 @@ function PersonnelGuard() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+        <Spinner size={32} />
       </div>
     );
   }
@@ -140,7 +142,7 @@ function SuperAdminGuard() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-900">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500" />
+        <Spinner size={32} />
       </div>
     );
   }
@@ -161,17 +163,10 @@ function AppRouter() {
   const personnelCtx = usePersonnel();
   const location = useLocation();
 
-  if (!etablissementCtx || !personnelCtx || etablissementCtx.loading || personnelCtx.loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600 mb-3" />
-        <p className="text-slate-500 text-xs font-medium">Chargement de votre session Salama...</p>
-      </div>
-    );
-  }
-
-  const { isAuthenticated: etablissementAuth } = etablissementCtx;
-  const { isAuthenticated: personnelAuth, personnel } = personnelCtx;
+  // ⚠️ Règle des Hooks : aucun `return` anticipé ne doit précéder un appel de hook.
+  // Le spinner de session est donc descendu sous les useState/useEffect ci-dessous
+  // (sinon les hooks apparaissaient/disparaissaient d'un rendu à l'autre).
+  const personnel = personnelCtx?.personnel;
   const navigate = useNavigate();
   const [secretRouteEnabled, setSecretRouteEnabled] = useState(false);
   
@@ -191,7 +186,7 @@ function AppRouter() {
         event.preventDefault();
         setSecretRouteEnabled(true);
 
-        if (personnel && ['admin', 'gerant', 'superadmin'].includes(personnel.poste)) {
+        if (personnel && (normalizeRole(personnel.poste) === ROLE_ADMIN || personnel.poste === 'superadmin')) {
           const prefill = {
             nom: personnel.nom || personnel.name || personnel.fullname || '',
             email: personnel.email || '',
@@ -213,6 +208,23 @@ function AppRouter() {
     email: personnel.email || '',
     personnel_id: personnel.id || personnel.personnel_id || null,
   } : null;
+
+  // Chargement de la session — doit rester APRÈS tous les hooks du composant.
+  if (!etablissementCtx || !personnelCtx || etablissementCtx.loading || personnelCtx.loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
+        <Spinner size={40} className="mb-3" />
+        <p className="text-slate-500 text-xs font-medium">Chargement ...</p>
+      </div>
+    );
+  }
+
+  const { isAuthenticated: etablissementAuth, needsEtablissementReauth } = etablissementCtx;
+  const { isAuthenticated: personnelAuth } = personnelCtx;
+
+  // Appareil lie a un etablissement ET credential encore valable. C'est le seul
+  // etat qui autorise directement l'ecran de connexion personnel.
+  const etablissementReady = etablissementAuth && !needsEtablissementReauth;
 
   return (
       <>
@@ -238,7 +250,7 @@ function AppRouter() {
         <Route
           path="/etablissement-login"
           element={
-            etablissementAuth ? (
+            etablissementReady ? (
               <Navigate to="/login" replace />
             ) : (
               <EtablissementLoginPage />
@@ -253,7 +265,7 @@ function AppRouter() {
             fromEtablissementLogin ? (
               // Si vient de la connexion établissement, toujours afficher la page login personnel
               <PersonnelLoginPage />
-            ) : etablissementAuth ? (
+            ) : etablissementReady ? (
               personnelAuth ? (
                 <Navigate to="/dashboard" replace />
               ) : (
@@ -269,7 +281,7 @@ function AppRouter() {
         <Route
           path="/register"
           element={
-            etablissementAuth ? (
+            etablissementReady ? (
               personnelAuth ? (
                 <Navigate to="/dashboard" replace />
               ) : (
@@ -331,6 +343,16 @@ function AppRouter() {
               element={
                 <ModuleGuard module="treatments">
                   <TraitementsPage />
+                </ModuleGuard>
+              }
+            />
+
+            {/* Plan de traitement : édition du plan + suivi des constantes */}
+            <Route
+              path="/traitements/:id/plan"
+              element={
+                <ModuleGuard module="treatments">
+                  <TraitementPlanPage />
                 </ModuleGuard>
               }
             />
@@ -440,15 +462,6 @@ function AppRouter() {
               element={
                 <ModuleGuard module="billing">
                   <PaymentsPage />
-                </ModuleGuard>
-              }
-            />
-
-            <Route
-              path="/assurances"
-              element={
-                <ModuleGuard module="billing">
-                  <InsurancesPage />
                 </ModuleGuard>
               }
             />

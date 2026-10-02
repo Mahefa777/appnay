@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use App\Support\Roles;
 
 class UtilisateurController extends Controller
 {
@@ -59,7 +60,7 @@ class UtilisateurController extends Controller
                 'prenom' => 'required|string|max:255',
                 'email' => 'required|email|unique:utilisateurs,email',
                 'mot_de_passe' => 'required|string|min:8|confirmed',
-                'role' => 'required|in:admin,medecin,infirmier,secretaire,laborantin',
+                'role' => 'required|in:' . Roles::validationRule(),
                 'actif' => 'boolean',
             ]);
 
@@ -113,7 +114,7 @@ class UtilisateurController extends Controller
                 'nom' => 'sometimes|string|max:255',
                 'prenom' => 'sometimes|string|max:255',
                 'email' => 'sometimes|email|unique:utilisateurs,email,' . $id,
-                'role' => 'sometimes|in:admin,medecin,infirmier,secretaire,laborantin',
+                'role' => 'sometimes|in:' . Roles::validationRule(),
                 'actif' => 'sometimes|boolean',
             ]);
 
@@ -167,7 +168,7 @@ class UtilisateurController extends Controller
             $utilisateur = Utilisateur::findOrFail($id);
 
             $validator = Validator::make($request->all(), [
-                'role' => 'required|in:admin,medecin,infirmier,secretaire,laborantin',
+                'role' => 'required|in:' . Roles::validationRule(),
             ]);
 
             if ($validator->fails()) {

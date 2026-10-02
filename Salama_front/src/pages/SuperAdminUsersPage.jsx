@@ -9,22 +9,9 @@ import { Badge } from '../components/ui/Badge.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { toast } from 'sonner';
 import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, ArrowLeft, UserCog, Eye, EyeOff } from 'lucide-react';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
-const ROLES = [
-  { value: 'admin', label: 'Administrateur' },
-  { value: 'medecin', label: 'Médecin' },
-  { value: 'infirmier', label: 'Infirmier' },
-  { value: 'secretaire', label: 'Secrétaire' },
-  { value: 'laborantin', label: 'Laborantin' },
-];
-
-const ROLE_BADGE_VARIANTS = {
-  admin: 'primary',
-  medecin: 'info',
-  infirmier: 'success',
-  secretaire: 'warning',
-  laborantin: 'secondary',
-};
+import { ROLES, ROLES_BADGE, normalizeRole, roleLabel } from '../constants/roles.js';
 
 const initialFormState = {
   nom: '',
@@ -32,7 +19,7 @@ const initialFormState = {
   email: '',
   mot_de_passe: '',
   mot_de_passe_confirmation: '',
-  role: 'secretaire',
+  role: 'infirmier',
   actif: true,
 };
 
@@ -287,7 +274,7 @@ export default function SuperAdminUsersPage() {
                     <tr>
                       <td colSpan={6} className="text-center py-12 text-gray-500">
                         <div className="flex items-center justify-center gap-2">
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-teal-600" />
+                          <Spinner size={20} />
                           Chargement...
                         </div>
                       </td>
@@ -305,8 +292,8 @@ export default function SuperAdminUsersPage() {
                         <td className="px-4 py-3 text-gray-700">{user.prenom}</td>
                         <td className="px-4 py-3 text-gray-700">{user.email}</td>
                         <td className="px-4 py-3">
-                          <Badge variant={ROLE_BADGE_VARIANTS[user.role] || 'default'}>
-                            {ROLES.find((r) => r.value === user.role)?.label || user.role}
+                          <Badge variant={ROLES_BADGE[normalizeRole(user.role)] || 'secondary'}>
+                            {roleLabel(user.role)}
                           </Badge>
                         </td>
                         <td className="px-4 py-3 text-center">

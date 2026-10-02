@@ -9,6 +9,7 @@ use App\Models\AnalyseRegistreExamen;
 use App\Models\Patient;
 use App\Services\CareSessionService;
 use App\Services\BillableItemService;
+use App\Services\BillingCatalogService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -105,8 +106,17 @@ class AnalyseRegistreController extends Controller
             if (!isset($validated['statut_paiement']) || $validated['statut_paiement'] === '') {
                 $validated['statut_paiement'] = 'non_paye';
             }
+            // Montant automatique : le formulaire laisse le champ vide lorsqu'il
+            // souhaite une facturation au tarif du catalogue. Il était forcé à 0,
+            // ce qui enregistrait une analyse « payée » à zéro.
+            $examens = ($request->has('examens') && is_array($request->get('examens')))
+                ? array_values(array_filter($request->get('examens'), fn ($e) => !empty($e['nom_examen'])))
+                : [];
+
             if (!isset($validated['montant']) || $validated['montant'] === '') {
-                $validated['montant'] = 0.00;
+                $validated['montant'] = $examens
+                    ? $this->montantAutomatique($examens, (int) ($validated['etablissement_id'] ?? 1))
+                    : 0.00;
             }
 
             // ── Résolution / Rattachement Patient & Session de soins ──
@@ -358,5 +368,39 @@ class AnalyseRegistreController extends Controller
                 ]
             ], 500);
         }
+    }
+/**
+     * Montant automatique d'une analyse : somme des tarifs du catalogue pour les
+     * examens saisis. La résolution se fait par `service_code` lorsqu'il est
+     * fourni, sinon par libellé (« NFS », « Glycémie »…), c'est-à-dire ce que le
+     * praticien tape. Un examen sans tarif est journalisé et non facturé, plutôt
+     * que d'être enregistré à 0.
+     */
+    private function montantAutomatique(array $examens, int $etabId): float
+    {
+        $catalogue = app(BillingCatalogService::class);
+        $total = 0.0;
+
+        foreach ($examens as $examen) {
+            $libelle = trim((string) ($examen['service_code'] ?? $examen['nom_examen'] ?? ''));
+            if ($libelle === '') {
+                continue;
+            }
+
+            $service = $catalogue->findService($libelle, $etabId)
+                ?: $catalogue->findServiceByLabel($libelle, $etabId);
+
+            if ($service) {
+                $total += (float) $service->price;
+                continue;
+            }
+
+            \Log::warning(
+                "Examen « {$examen['nom_examen']} » sans tarif au catalogue "
+                . "(établissement #{$etabId}) : montant automatique ignoré."
+            );
+        }
+
+        return round($total, 2);
     }
 }

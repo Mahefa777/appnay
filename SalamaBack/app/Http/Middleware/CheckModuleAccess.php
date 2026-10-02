@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use App\Models\Etablissement;
 use App\Models\ModuleAccess;
 use Carbon\Carbon;
@@ -114,9 +115,13 @@ class CheckModuleAccess
         // Via token (header ou bearer)
         $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
         if ($token) {
-            $etab = Etablissement::where('token_permanent', $token)
-                ->orWhere('api_token', $token)
-                ->first();
+            // Toutes les bases ne possèdent pas `api_token` : l'interroger sans
+            //Exists renvoyait une erreur SQL (500) au lieu d'un simple 401.
+            $query = Etablissement::where('token_permanent', $token);
+            if (Schema::hasColumn('etablissements', 'api_token')) {
+                $query->orWhere('api_token', $token);
+            }
+            $etab = $query->first();
             if ($etab) return $etab;
         }
 

@@ -11,6 +11,7 @@ import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
 import { Plus, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import PatientSearchInput, { SelectedPatientBadge } from '../components/PatientSearchInput.jsx';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 const STATUS_LABELS = { completed: 'Complété', pending: 'En attente', failed: 'Échoué', refunded: 'Remboursé' };
 const STATUS_VARIANTS = { completed: 'success', pending: 'warning', failed: 'destructive', refunded: 'info' };
@@ -208,7 +209,7 @@ export default function PaymentsPage() {
               <tbody>
                 {loading ? (
                   <tr><td colSpan={7} className="text-center py-12 text-gray-500">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-teal-600 mx-auto" />
+                    <Spinner size={20} className="mx-auto" />
                   </td></tr>
                 ) : payments.length === 0 ? (
                   <tr><td colSpan={7} className="text-center py-12 text-gray-500">Aucun paiement</td></tr>

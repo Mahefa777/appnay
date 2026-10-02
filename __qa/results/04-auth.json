@@ -1,0 +1,124 @@
+{
+  "title": "Authentification & session",
+  "summary": {
+    "total": 14,
+    "PASS": 14,
+    "FAIL": 0,
+    "PARTIAL": 0,
+    "SKIP": 0
+  },
+  "rows": [
+    {
+      "id": "A1",
+      "scenario": "Ouverture de \"/\" sans appareil lie",
+      "expected": "Page de liaison etablissement",
+      "actual": "Page de liaison affichee",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A2",
+      "scenario": "Soumission du formulaire code vide",
+      "expected": "Message de validation affiche",
+      "actual": "Message affiche",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A3",
+      "scenario": "Code d'invitation inexistant",
+      "expected": "Message d'erreur explicite",
+      "actual": "Toast: Code d'invitation introuvable ou incorrect.",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A4",
+      "scenario": "Connexion etablissement, e-mail mal forme",
+      "expected": "Refus de connexion",
+      "actual": "Refuse (controle navigateur type=email)",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A5",
+      "scenario": "Connexion etablissement, mot de passe errone",
+      "expected": "Message \"Mot de passe incorrect\"",
+      "actual": "Toast: Mot de passe incorrect",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A6",
+      "scenario": "Connexion etablissement, e-mail inconnu",
+      "expected": "Message \"Email introuvable\"",
+      "actual": "Toast: Email introuvable",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A7",
+      "scenario": "Connexion etablissement valide",
+      "expected": "Poste associe puis ecran de connexion du personnel",
+      "actual": "Redirection vers /login",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A8",
+      "scenario": "Connexion personnel avec champs vides",
+      "expected": "Messages de validation",
+      "actual": "Messages affiches",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A9",
+      "scenario": "Connexion personnel, mot de passe errone",
+      "expected": "Refus avec message",
+      "actual": "Message affiche",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A10",
+      "scenario": "Connexion personnel, utilisateur inexistant",
+      "expected": "Message \"Personnel introuvable dans cet etablissement\"",
+      "actual": "Message affiche",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A11",
+      "scenario": "Connexion personnel valide",
+      "expected": "Acces au tableau de bord",
+      "actual": "URL=http://localhost:3000/dashboard",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A12",
+      "scenario": "Rechargement (F5) du tableau de bord",
+      "expected": "Session conservee",
+      "actual": "Toujours connecte",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A13",
+      "scenario": "Acces a /patients sans session",
+      "expected": "Redirection vers la connexion",
+      "actual": "Redirige -> http://localhost:3000/login",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "A14",
+      "scenario": "Jeton invalide injecte dans le stockage local",
+      "expected": "Rejet et retour a la connexion",
+      "actual": "Rejet constate (4 reponses 401)",
+      "status": "PASS",
+      "notes": ""
+    }
+  ]
+}

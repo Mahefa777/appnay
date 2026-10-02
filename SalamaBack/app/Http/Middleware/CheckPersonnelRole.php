@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use App\Models\User;
 use App\Models\Personnel;
+use App\Support\Roles;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -47,7 +48,11 @@ class CheckPersonnelRole
                 ], 403);
             }
 
-            if (in_array($user->poste, $roles, true)) {
+            // Comparaison normalisée : les anciennes valeurs de poste
+            // (gerant, responsable, docteur, infirmiere...) sont acceptées.
+            $poste = Roles::normalize($user->poste);
+
+            if ($poste !== null && in_array($poste, $roles, true)) {
                 return $next($request);
             }
 

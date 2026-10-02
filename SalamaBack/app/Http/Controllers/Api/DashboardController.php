@@ -66,7 +66,11 @@ class DashboardController extends Controller
             $etablissementId = $this->getEtablissementId();
 
             // La clé de cache est spécifique à chaque établissement
-            $cacheKey = self::CACHE_KEY_PREFIX . ($etablissementId ?? 'global') . '_' . date('Y-m-d-H-i');
+            // Clé sans horodatage : le cache doit pouvoir être invalidé au moment où un
+        // montant change (paiement, facture). Avec une clé horodatée, l'invalidation
+        // visait une clé qui n'était plus utilisée et les montants automatiques
+        // restaient invisibles jusqu'au renouvellement (15 min).
+        $cacheKey = self::CACHE_KEY_PREFIX . ($etablissementId ?? 'global');
 
             if (request()->has('nocache') || request()->header('X-No-Cache')) {
                 Cache::forget($cacheKey);
@@ -128,6 +132,11 @@ class DashboardController extends Controller
         $totalRevenue = $revenueStats['monthly_revenue'] ?? 0;
         $allTimeRevenue = $consultationStats['total_revenue'] ?? $totalRevenue;
 
+        // Montants automatiques : ce qui est facturable mais pas encore facturé.
+        // Sans ces deux lignes, les prestations tarifées au catalogue (consultations,
+        // journées de soins, examens) restaient invisibles du tableau de bord.
+        $aFacturer = $this->getMontantsAFacturer($etablissementId);
+
         $paymentRate  = 0;
         $paid         = $consultationStats['paid_consultations'] ?? 0;
         $unpaid       = $consultationStats['unpaid_consultations'] ?? 0;
@@ -146,9 +155,48 @@ class DashboardController extends Controller
             'revenue_this_month'       => (float) $totalRevenue,
             'payment_rate'             => $paymentRate,
             'paid_consultations'       => (int) $paid,
+            // Encaissements : uniquement les factures émises
+            'montant_facture'         => (float) ($aFacturer['facture'] ?? 0),
+            'montant_encaisse'        => (float) ($aFacturer['encaisse'] ?? 0),
+            // Prestations tarifées automatiquement et pas encore facturées
+            'montant_a_facturer'      => (float) ($aFacturer['a_facturer'] ?? 0),
+            'prestations_a_facturer'  => (int) ($aFacturer['prestations'] ?? 0),
         ];
 
         return array_merge($mapped, $doctorStats, $registrePfStats, $pharmacyStockStats, $recentData);
+    }
+
+    /**
+ * Montants automatiques du mois en cours.
+ *
+ * - `a_facturer` : prestations tarifées au catalogue encore au statut « pending »
+ *   (elles alimenteront la facture de la session de soins) ;
+ * - `facture` / `encaisse` : ce qui a effectivement été facturé et encaissé.
+ *
+ * @return array{facture: float, encaisse: float, a_facturer: float, prestations: int}
+ */
+    private function getMontantsAFacturer(?int $etablissementId): array
+    {
+        $pending = DB::table('billing_items')
+            ->where('status', 'pending')
+            ->when($etablissementId, fn ($q) => $q->where('etablissement_id', $etablissementId));
+
+        $factures = DB::table('invoices')
+            ->whereNotIn('status', ['cancelled', 'draft'])
+            ->when($etablissementId, fn ($q) => $q->where('etablissement_id', $etablissementId));
+
+        return [
+            'a_facturer'  => round((float) (clone $pending)->sum('total_amount'), 2),
+            'prestations' => (clone $pending)->count(),
+            'facture'     => round((float) (clone $factures)->whereBetween('invoice_date', [
+                Carbon::now()->startOfMonth(),
+                Carbon::now()->endOfMonth(),
+            ])->sum('total_amount'), 2),
+            'encaisse'    => round((float) (clone $factures)->whereBetween('invoice_date', [
+                Carbon::now()->startOfMonth(),
+                Carbon::now()->endOfMonth(),
+            ])->sum('paid_amount'), 2),
+        ];
     }
 
     /**
@@ -510,7 +558,7 @@ class DashboardController extends Controller
     {
         try {
             $etablissementId = $this->getEtablissementId();
-            $cacheKey = 'dashboard_monthly_stats_' . ($etablissementId ?? 'global') . '_' . date('Y-m-d-H');
+            $cacheKey = 'dashboard_monthly_stats_' . ($etablissementId ?? 'global');
 
             if (request()->has('nocache') || request()->header('X-No-Cache')) {
                 Cache::forget($cacheKey);
@@ -583,9 +631,7 @@ class DashboardController extends Controller
     public function clearCache(): JsonResponse
     {
         try {
-            $etablissementId = $this->getEtablissementId();
-            $prefix = self::CACHE_KEY_PREFIX . ($etablissementId ?? 'global');
-            Cache::forget($prefix . '_' . date('Y-m-d-H'));
+            self::purgerCache($this->getEtablissementId());
 
             return response()->json([
                 'success' => true,
@@ -597,5 +643,19 @@ class DashboardController extends Controller
                 'message' => 'Erreur lors du vidage du cache: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Invalide les caches du tableau de bord après tout changement financier
+     * (paiement d'une consultation, facture émise ou annulée, encaissement).
+     * Sans cela, les montants automatiques restaient invisibles jusqu'au
+     * renouvellement automatique du cache.
+     */
+    public static function purgerCache(?int $etablissementId = null): void
+    {
+        $cible = $etablissementId ?? 'global';
+
+        Cache::forget(self::CACHE_KEY_PREFIX . $cible);
+        Cache::forget('dashboard_monthly_stats_' . $cible);
     }
 }

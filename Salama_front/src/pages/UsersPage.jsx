@@ -12,25 +12,7 @@ import {
   Users, Eye, EyeOff, Copy, Check, Laptop, Clock, ShieldCheck, RefreshCw, AlertCircle
 } from 'lucide-react';
 
-const POSTES = [
-  { value: 'admin',        label: 'Administrateur' },
-  { value: 'gerant',       label: 'Gérant' },
-  { value: 'responsable',  label: 'Responsable' },
-  { value: 'medecin',      label: 'Médecin' },
-  { value: 'docteur',      label: 'Docteur' },
-  { value: 'infirmiere',   label: 'Infirmier(e)' },
-  { value: 'pharmacien',   label: 'Pharmacien' },
-];
-
-const POSTE_BADGE = {
-  admin:       'primary',
-  gerant:      'secondary',
-  responsable: 'secondary',
-  medecin:     'info',
-  docteur:     'info',
-  infirmiere:  'success',
-  pharmacien:  'warning',
-};
+import { ROLES, ROLES_BADGE, normalizeRole, roleLabel } from '../constants/roles.js';
 
 const initialForm = {
   nom: '',
@@ -368,7 +350,7 @@ export default function UsersPage() {
         </div>
 
         {/* Boutons d'actions rapides du header */}
-        <div className="flex items-center gap-2">
+        {/* <div className="flex items-center gap-2">
           {activeTab === 'users' ? (
             <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white">
               <Plus className="h-4 w-4 mr-2" /> Ajouter un membre
@@ -378,7 +360,7 @@ export default function UsersPage() {
               <KeyRound className="h-4 w-4 mr-2" /> Générer un code PC
             </Button>
           )}
-        </div>
+        </div> */}
       </div>
 
       {/* Barre d'onglets */}
@@ -446,7 +428,7 @@ export default function UsersPage() {
                 className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
               >
                 <option value="">Tous les postes</option>
-                {POSTES.map(p => (
+                {ROLES.map(p => (
                   <option key={p.value} value={p.value}>{p.label}</option>
                 ))}
               </select>
@@ -488,8 +470,8 @@ export default function UsersPage() {
                           {u.nom_complet || `${u.prenom || ''} ${u.nom || ''}`.trim()}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <Badge variant={POSTE_BADGE[u.poste] || 'secondary'}>
-                            {POSTES.find(p => p.value === u.poste)?.label || u.poste}
+                          <Badge variant={ROLES_BADGE[normalizeRole(u.poste)] || 'secondary'}>
+                            {roleLabel(u.poste)}
                           </Badge>
                         </td>
                         <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
@@ -807,7 +789,7 @@ export default function UsersPage() {
                   onChange={e => handleChange('poste', e.target.value)}
                   className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                 >
-                  {POSTES.map(p => (
+                  {ROLES.map(p => (
                     <option key={p.value} value={p.value}>{p.label}</option>
                   ))}
                 </select>
@@ -849,7 +831,7 @@ export default function UsersPage() {
                   onChange={e => handleChange('poste', e.target.value)}
                   className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                 >
-                  {POSTES.map(p => (
+                  {ROLES.map(p => (
                     <option key={p.value} value={p.value}>{p.label}</option>
                   ))}
                 </select>

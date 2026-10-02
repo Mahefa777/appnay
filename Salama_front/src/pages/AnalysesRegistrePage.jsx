@@ -1,24 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
-import { 
-  Plus, 
-  Edit, 
-  Trash2, 
-  Search, 
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  User,
-  Phone,
-  MapPin,
-  CheckCircle,
-  CheckCircle2,
-  Clock,
-  XCircle,
-  RefreshCw,
-  FileText,
-  Download
-} from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Calendar, ChevronLeft, ChevronRight, User, Phone, MapPin, CheckCircle, CheckCircle2, Clock, XCircle, RefreshCw, FileText, Download } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -34,6 +16,7 @@ import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { exportAnalyseToWord } from '../lib/exportAnalyseWord.js';
 import { toast } from 'sonner';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 export default function AnalysesRegistrePage() {
   const { transferData, clearTransfer } = usePatientTransfer();
@@ -383,7 +366,7 @@ export default function AnalysesRegistrePage() {
         <CardContent className="p-6">
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto"></div>
+              <Spinner size={32} className="mx-auto" />
               <p className="text-gray-600 mt-2">Chargement...</p>
             </div>
           ) : error ? (

@@ -1,8 +1,5 @@
 import { useState, useEffect } from 'react';
-import {
-  Users, Calendar, DollarSign, Activity, Package, Clock,
-  TrendingUp, BarChart3, PieChart, AlertCircle, ChevronDown, UserCheck
-} from 'lucide-react';
+import { Users, Calendar, DollarSign, Activity, Package, Clock, TrendingUp, BarChart3, PieChart, AlertCircle, ChevronDown, UserCheck } from 'lucide-react';
 import { Line, Bar, Doughnut, Pie } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -12,6 +9,7 @@ import {
 import apiService from '../services/apiService.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
+import { Spinner } from '../components/ui/Spinner.jsx';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Filler);
 
@@ -95,7 +93,7 @@ export default function StatisticsPage() {
   if (loading) {
     return (
       <div className="p-6 flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600" />
+        <Spinner size={32} />
       </div>
     );
   }
@@ -220,7 +218,7 @@ export default function StatisticsPage() {
       </div>
 
       {/* Charts row 2 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {/* Patients par sexe */}
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><PieChart className="h-4 w-4" />Patients par sexe</CardTitle></CardHeader>
@@ -263,7 +261,7 @@ export default function StatisticsPage() {
         </Card>
 
         {/* RDV par statut */}
-        <Card>
+        {/* <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Calendar className="h-4 w-4" />RDV par statut</CardTitle></CardHeader>
           <CardContent>
             <div className="h-48 relative">
@@ -280,7 +278,7 @@ export default function StatisticsPage() {
               )}
             </div>
           </CardContent>
-        </Card>
+        </Card> */}
 
         {/* Patients par âge */}
         <Card>
@@ -309,6 +307,5 @@ export default function StatisticsPage() {
 function formatCurrency(v, devise = 'Ar') {
   const n = parseFloat(v) || 0;
   if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M ' + devise;
-  if (n >= 1000) return (n / 1000).toFixed(0) + 'k ' + devise;
   return n.toLocaleString() + ' ' + devise;
 }

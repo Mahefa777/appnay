@@ -7,6 +7,7 @@ use App\Models\Personnel;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
+use App\Support\Roles;
 
 class StaffController extends Controller
 {
@@ -56,7 +57,7 @@ class StaffController extends Controller
             'nom' => 'required|string|max:255',
             'prenom' => 'required|string|max:255',
             'email' => 'nullable|email|unique:personnel,email',
-            'poste' => 'required|in:medecin,docteur,infirmiere,pharmacien,admin,gerant,responsable',
+            'poste' => 'required|in:' . Roles::validationRule(),
             'password' => 'required|string|min:6',
         ], [
             'email.unique' => 'Cet email est déjà utilisé par un autre membre du personnel.'
@@ -102,7 +103,7 @@ class StaffController extends Controller
                 'email',
                 Rule::unique('personnel', 'email')->ignore($id),
             ],
-            'poste' => 'sometimes|in:medecin,docteur,infirmiere,pharmacien,admin,gerant,responsable',
+            'poste' => 'sometimes|in:' . Roles::validationRule(),
             'is_active' => 'sometimes|boolean',
         ], [
             'email.unique' => 'Cet email est déjà utilisé par un autre membre du personnel.'

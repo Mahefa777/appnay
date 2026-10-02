@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Service;
 use App\Models\Etablissement;
+use App\Services\StandardServiceCatalog;
 
 class StandardServicesSeeder extends Seeder
 {
@@ -152,6 +153,13 @@ class StandardServicesSeeder extends Seeder
                 'description' => 'Consultation et méthode de planification familiale',
             ],
         ];
+
+        // Le catalogue de référence fait foi : on y ajoute les tarifs qui
+        // manqueraient dans la liste ci-dessus (journées de soins, etc.).
+        $standardServices = array_merge($standardServices, array_filter(
+            StandardServiceCatalog::liste(),
+            fn (array $item) => !in_array($item['code'], array_column($standardServices, 'code'), true)
+        ));
 
         foreach ($etablissements as $etab) {
             foreach ($standardServices as $item) {

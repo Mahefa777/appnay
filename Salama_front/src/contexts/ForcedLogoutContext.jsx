@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from 'react';
+import { clearEtablissementToken, clearForcedLogoutFlag } from '../services/etablissementSession.js';
 
 const ForcedLogoutContext = createContext(null);
 
@@ -14,13 +15,17 @@ export function ForcedLogoutProvider({ children }) {
   };
 
   const handleLogout = () => {
-    // Nettoyer les données d'établissement
-    localStorage.removeItem('etablissement_token');
-    localStorage.removeItem('etablissement_data');
-    localStorage.removeItem('etablissement_id');
-    localStorage.removeItem('forced_logout_in_progress');
-    
-    // Rediriger vers la page de login personnel
+    // Le serveur a revoque le credential etablissement : on le retire, lui et la
+    // session personnel qui en depend. On garde en revanche la liaison de
+    // l'appareil avec son etablissement (etablissement_data) : l'utilisateur ne
+    // doit pas avoir a rechoisir son etablissement apres une modification
+    // apportee par un administrateur.
+    clearEtablissementToken();
+    localStorage.removeItem('personnel_token');
+    localStorage.removeItem('personnel_data');
+    clearForcedLogoutFlag();
+
+    // Rediriger vers la page de connexion personnel
     window.location.href = '/login';
   };
 

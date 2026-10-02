@@ -78,7 +78,7 @@ $payloadModal = [
     'medecin_prescripteur'  => 'Dr RAKOTOZAFY Morin',
     'renseignement_clinique'=> 'Leucorrées',
     'type_analyse'          => 'MICROBIOLOGIE',
-    'technicien'            => 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE',
+    'technicien'            => 'TITRE OU POSTE',
     'conclusion'            => 'Candidose vulvovaginale',
     'examens'               => [
         ['nom_examen' => 'FROTTIS VULVAIRE', 'resultat' => $resultatFrottis],
@@ -101,7 +101,7 @@ try {
     check('store: medecin_prescripteur enregistre', ($ligne->medecin_prescripteur ?? null) === 'Dr RAKOTOZAFY Morin', (string) ($ligne->medecin_prescripteur ?? null));
     check('store: renseignement_clinique enregistre', ($ligne->renseignement_clinique ?? null) === 'Leucorrées', (string) ($ligne->renseignement_clinique ?? null));
     check('store: type_analyse enregistre', ($ligne->type_analyse ?? null) === 'MICROBIOLOGIE', (string) ($ligne->type_analyse ?? null));
-    check('store: technicien enregistre', ($ligne->technicien ?? null) === 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE', (string) ($ligne->technicien ?? null));
+    check('store: technicien enregistre', ($ligne->technicien ?? null) === 'TITRE OU POSTE', (string) ($ligne->technicien ?? null));
     check('store: conclusion enregistree', ($ligne->conclusion ?? null) === 'Candidose vulvovaginale', (string) ($ligne->conclusion ?? null));
     check('store: montant du formulaire conserve', $ligne && (float) $ligne->montant === 25000.0, (string) ($ligne->montant ?? null));
     check('store: statut_paiement du formulaire conserve', ($ligne->statut_paiement ?? null) === 'recu', (string) ($ligne->statut_paiement ?? null));

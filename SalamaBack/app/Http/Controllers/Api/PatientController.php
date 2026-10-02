@@ -16,6 +16,7 @@ use App\Models\RegistrePf;
 use App\Models\Rdv;
 use App\Models\WaitingQueue;
 use App\Models\MedicalDocument;
+use App\Models\Etablissement;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -868,8 +869,7 @@ class PatientController extends Controller
      */
     public function statistics(Request $request): JsonResponse
     {
-        $personnel = auth()->user() ?? $request->user();
-        $etabId = $personnel?->etablissement_id;
+        $etabId = $this->resolveEtablissementId($request);
 
         $query = Patient::selectRaw('
             COUNT(*) as total_patients,
@@ -885,6 +885,28 @@ class PatientController extends Controller
         $stats = $query->first();
 
         return response()->json(['success' => true, 'data' => $stats]);
+    }
+
+    /**
+     * Etablissement auquel la requête a accès : en-tête `X-Etablissement-Id`
+     * (positionne le contexte pour le personnel comme pour l'index), token
+     * d'établissement, puis agent authentifié.
+     */
+    private function resolveEtablissementId(Request $request): ?int
+    {
+        $etabId = $request->header('X-Etablissement-Id') ?? $request->get('etablissement_id');
+
+        if ($etabId) {
+            return (int) $etabId;
+        }
+
+        $user = auth()->user() ?? $request->user();
+
+        if ($user instanceof Etablissement) {
+            return (int) $user->id;
+        }
+
+        return !empty($user?->etablissement_id) ? (int) $user->etablissement_id : null;
     }
 
     /**
@@ -1046,6 +1068,13 @@ class PatientController extends Controller
         $query = Patient::withCount(['consultations', 'analyses'])
             ->with('lastConsultation');
 
+        // Sans ce filtre l'export renverrait les patients de toutes les
+        // structures hébergées par la base.
+        $etabId = $this->resolveEtablissementId($request);
+        if ($etabId) {
+            $query->where('etablissement_id', $etabId);
+        }
+
         // Apply same filters as search
         if ($request->filled('date_debut')) {
             $query->whereDate('created_at', '>=', $request->date_debut);
@@ -1053,12 +1082,17 @@ class PatientController extends Controller
         if ($request->filled('date_fin')) {
             $query->whereDate('created_at', '<=', $request->date_fin);
         }
-        if ($request->filled('actif')) {
+        // La colonne `actif` n'existe pas sur tous les schémas installés : sans
+        // cette protection le simple filtre « actifs » ferait échouer l'export.
+        if ($request->filled('actif') && Schema::hasColumn('patients', 'actif')) {
             $query->where('actif', $request->boolean('actif'));
         }
 
         $exportData = [];
-        $query->orderBy('created_at', 'desc')->chunk(200, function ($patients) use (&$exportData) {
+        // `chunkById` (et un tri par id) plutôt que `chunk` trié sur created_at :
+        // sans quoi les patients partageant la même date de création peuvent
+        // disparaître de l'export.
+        $query->orderBy('id')->chunkById(200, function ($patients) use (&$exportData) {
             foreach ($patients as $patient) {
                 $exportData[] = [
                     'N° Dossier' => $patient->numero_dossier ?? '',
@@ -1073,10 +1107,12 @@ class PatientController extends Controller
                     'Profession' => $patient->profession ?? '',
                     'Groupe Sanguin' => $patient->groupe_sanguin ?? $patient->blood_type ?? '',
                     'Date de Naissance' => $patient->date_of_birth?->format('Y-m-d') ?? '',
-                    'Date Création' => $patient->created_at->format('Y-m-d H:i:s'),
+                    // Certains patients importés n'ont pas de created_at : sans
+                    // null-safe, l'export complet partait en 500.
+                    'Date Création' => $patient->created_at?->format('Y-m-d H:i:s') ?? '',
                     'Nb Consultations' => $patient->consultations_count,
                     'Nb Analyses' => $patient->analyses_count,
-                    'Dernière Consultation' => $patient->lastConsultation->first()?->date ?? '',
+                    'Dernière Consultation' => $patient->lastConsultation?->first()?->date ?? '',
                 ];
             }
         });

@@ -63,6 +63,10 @@ class InvoiceController extends Controller
                 $validated['discount_amount'] ?? 0.0
             );
 
+            // La facture vient d'absorber des montants automatiques : les écrans
+            // financiers doivent le refléter sans attendre le renouvellement du cache.
+            DashboardController::purgerCache($invoice->etablissement_id ?? $session->etablissement_id);
+
             return response()->json([
                 'success' => true,
                 'data' => $invoice,
@@ -125,6 +129,7 @@ class InvoiceController extends Controller
 
         try {
             $cancelled = $this->invoiceService->cancel($invoice, $request->get('reason'));
+            DashboardController::purgerCache($cancelled->etablissement_id);
 
             return response()->json([
                 'success' => true,

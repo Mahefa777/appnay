@@ -6,6 +6,7 @@ use App\Models\CareSession;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\BillingItem;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Exception;
 
@@ -39,34 +40,54 @@ class InvoiceService
             $discount = max(0, min($discountAmount ?? 0, $subtotal));
             $totalAmount = round($subtotal - $discount, 2);
 
-            // Générer numéro de facture (format: FAC-YYYYMMDD-XXXX)
+            // Générer un numéro de facture unique (format: FAC-YYYYMMDD-XXXX).
+            // L'index unique de `invoice_number` est mondial alors que le modèle porte
+            // un global scope établissement : compter et tester WITHOUT Global Scopes,
+            // sinon deux établissements créeraient le même FAC-YYYYMMDD-0001 et
+            // l'insertion échouerait (erreur 1062) — ce qui bloquerait la facturation.
             $datePrefix = date('Ymd');
-            $countToday = Invoice::where('etablissement_id', $session->etablissement_id)
-                ->whereDate('created_at', today())
-                ->count() + 1;
-            $invoiceNumber = sprintf('FAC-%s-%04d', $datePrefix, $countToday);
-
-            while (Invoice::where('invoice_number', $invoiceNumber)->exists()) {
-                $countToday++;
-                $invoiceNumber = sprintf('FAC-%s-%04d', $datePrefix, $countToday);
-            }
 
             $userId = $personnelId ?? (auth()->user() ? auth()->user()->id : null);
 
-            $invoice = Invoice::create([
-                'invoice_number' => $invoiceNumber,
-                'etablissement_id' => $session->etablissement_id,
-                'patient_id' => $session->patient_id,
-                'session_id' => $session->id,
-                'invoice_date' => now()->toDateString(),
-                'due_date' => now()->addDays(7)->toDateString(),
-                'subtotal' => $subtotal,
-                'discount_amount' => $discount,
-                'total_amount' => $totalAmount,
-                'paid_amount' => 0.00,
-                'status' => 'draft',
-                'legacy' => false,
-            ]);
+            $invoice = null;
+            for ($attempt = 0; $attempt < 5 && !$invoice; $attempt++) {
+                $countToday = Invoice::withoutGlobalScopes()
+                    ->whereDate('created_at', today())
+                    ->count() + 1 + $attempt;
+                $invoiceNumber = sprintf('FAC-%s-%04d', $datePrefix, $countToday);
+
+                // S'assurer de l'unicité, tous établissements confondus
+                while (Invoice::withoutGlobalScopes()->where('invoice_number', $invoiceNumber)->exists()) {
+                    $countToday++;
+                    $invoiceNumber = sprintf('FAC-%s-%04d', $datePrefix, $countToday);
+                }
+
+                try {
+                    $invoice = Invoice::create([
+                        'invoice_number' => $invoiceNumber,
+                        'etablissement_id' => $session->etablissement_id,
+                        'patient_id' => $session->patient_id,
+                        'session_id' => $session->id,
+                        'invoice_date' => now()->toDateString(),
+                        'due_date' => now()->addDays(7)->toDateString(),
+                        'subtotal' => $subtotal,
+                        'discount_amount' => $discount,
+                        'total_amount' => $totalAmount,
+                        'paid_amount' => 0.00,
+                        'status' => 'draft',
+                        'legacy' => false,
+                    ]);
+                } catch (QueryException $e) {
+                    // Numéro pris entre-temps par une requête concurrente : on réessaie
+                    if (! $e->errorInfo || ($e->errorInfo[1] ?? null) != 1062 || $attempt === 4) {
+                        throw $e;
+                    }
+                }
+            }
+
+            if (! $invoice) {
+                throw new Exception('Impossible de générer un numéro de facture unique. Réessayez.');
+            }
 
             // Créer les InvoiceItem et marquer les BillingItem comme 'invoiced'
             foreach ($items as $item) {

@@ -25,7 +25,7 @@ const initialFormData = {
   medecin_prescripteur: '',
   renseignement_clinique: '',
   type_analyse: 'MICROBIOLOGIE',
-  technicien: 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE',
+  technicien: 'TITRE OU POSTE',
   conclusion: '',
   examens: [],
 };
@@ -99,7 +99,7 @@ export default function AnalyseRegistreModal({
         medecin_prescripteur: editingAnalyse.medecin_prescripteur || '',
         renseignement_clinique: editingAnalyse.renseignement_clinique || '',
         type_analyse: editingAnalyse.type_analyse || 'MICROBIOLOGIE',
-        technicien: editingAnalyse.technicien || 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE',
+        technicien: editingAnalyse.technicien || 'TITRE OU POSTE',
         conclusion: editingAnalyse.conclusion || '',
         examens: editingAnalyse.examens && editingAnalyse.examens.length > 0
           ? editingAnalyse.examens.map(e => ({
@@ -243,12 +243,15 @@ export default function AnalyseRegistreModal({
         sexe: formData.sexe,
         adresse: formData.adresse.trim() || null,
         telephone: formData.telephone.trim() || null,
-        montant: formData.montant !== '' && !isNaN(formData.montant) ? parseFloat(formData.montant) : 0,
+        // Montant non saisi manuellement : facturation automatique (tarif catalogue)
+        ...(formData.montant !== '' && !isNaN(parseFloat(formData.montant))
+          ? { montant: parseFloat(formData.montant) }
+          : {}),
         statut_paiement: formData.statut_paiement,
         medecin_prescripteur: formData.medecin_prescripteur.trim() || null,
         renseignement_clinique: formData.renseignement_clinique.trim() || null,
         type_analyse: formData.type_analyse.trim() || 'MICROBIOLOGIE',
-        technicien: formData.technicien.trim() || 'TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE',
+        technicien: formData.technicien.trim() || 'TITRE OU POSTE',
         conclusion: formData.conclusion.trim() || null,
         examens: formData.examens.filter(e => e.nom_examen.trim()).map(e => ({
           nom_examen: e.nom_examen.trim(),
@@ -387,7 +390,7 @@ export default function AnalyseRegistreModal({
                   type="number"
                   min="0"
                   max="150"
-                  placeholder="Âge en années (ex: 23)"
+                  placeholder="Âge"
                   value={formData.age}
                   onChange={e => handleChange('age', e.target.value)}
                   disabled={loading}
@@ -423,36 +426,13 @@ export default function AnalyseRegistreModal({
                 />
               </div>
 
-              <div>
-                <Label htmlFor="montant" className="text-xs font-semibold text-gray-700 flex items-center justify-between">
-                  <span>Prix / Montant</span>
-                  <span className="text-[11px] font-normal text-teal-600">({devise})</span>
-                </Label>
-                <div className="relative mt-1.5">
-                  <Input
-                    id="montant"
-                    type="number"
-                    min="0"
-                    step="any"
-                    placeholder="Ex: 25000"
-                    value={formData.montant}
-                    onChange={e => handleChange('montant', e.target.value)}
-                    disabled={loading}
-                    className="bg-white pr-12 font-medium"
-                  />
-                  <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-xs font-semibold text-gray-500">
-                    {devise}
-                  </div>
-                </div>
-              </div>
-
-              <div>
+              <div>              
                 <Label htmlFor="statut_paiement" className="text-xs font-semibold text-gray-700">
                   Statut de paiement
                 </Label>
                 <Select value={formData.statut_paiement} onValueChange={value => handleChange('statut_paiement', value)}>
                   <SelectTrigger className="mt-1.5 bg-white">
-                    <SelectValue options={[{ value: 'non_paye', label: 'Non payé' }, { value: 'recu', label: 'Reçu' }, { value: 'paye', label: 'Payé' }]} />
+                    <SelectValue placeholder="Sélectionner un statut" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="non_paye">Non payé</SelectItem>
@@ -460,16 +440,6 @@ export default function AnalyseRegistreModal({
                     <SelectItem value="paye">Payé</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-
-              <div className="col-span-1 md:col-span-2 bg-teal-50/70 border border-teal-200 rounded-lg p-3">
-                <div className="text-xs font-semibold text-teal-800 flex items-center gap-1.5 mb-1">
-                  <CheckCircle2 className="w-4 h-4 text-teal-600" />
-                  Facturation par Examen (Unitaire & Automatique)
-                </div>
-                <p className="text-[11px] text-teal-700">
-                  Chaque examen ajouté sera facturé unitairement et rattaché à la session active du patient en statut <em>"En attente"</em>.
-                </p>
               </div>
             </div>
           </div>
@@ -488,7 +458,7 @@ export default function AnalyseRegistreModal({
                 </Label>
                 <Input
                   id="medecin_prescripteur"
-                  placeholder="Ex: Dr RAKOTOZAFY Morin"
+                  placeholder="Ex: Dr RAKOTOZAFY Paul"
                   value={formData.medecin_prescripteur}
                   onChange={e => handleChange('medecin_prescripteur', e.target.value)}
                   disabled={loading}
@@ -637,7 +607,7 @@ export default function AnalyseRegistreModal({
               </Label>
               <Input
                 id="technicien"
-                placeholder="Ex: TECHNICIEN SUPERIEUR EN BIOLOGIE MEDICALE"
+                placeholder="Ex: TITRE OU POSTE"
                 value={formData.technicien}
                 onChange={e => handleChange('technicien', e.target.value)}
                 disabled={loading}

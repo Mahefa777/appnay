@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { Search, User, Phone, Calendar, X, Check } from 'lucide-react';
 import { apiService } from '../services/apiService.js';
 import { Button } from './ui/Button.jsx';
+import { Spinner } from './ui/Spinner.jsx';
 
 /**
  * Composant de sélection d'un patient déjà enregistré.
@@ -99,7 +100,7 @@ export default function PatientSearchInput({
           />
           {(loading || isLoading) && (
             <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-teal-500" />
+              <Spinner size={16} />
             </div>
           )}
         </div>

@@ -461,7 +461,10 @@ class Consultation extends Model
         return [
             // Champs consultation
             'consultation_date' => 'required|date',
-            'consultation_time' => 'required|regex:/^\d{2}:\d{2}(:\d{2})?$/',
+            // Heures réelles uniquement : `\d{2}:\d{2}` laissait passer « 25:99 »,
+            // que MySQL rejette ensuite → 500 au lieu d'un 422. Regex sans
+            // aucune alternation : Laravel découpe les règles sur `|`.
+            'consultation_time' => 'required|regex:/^(?!2[4-9])(?![3-9]\d)\d{2}:(?![6-9]\d)\d{2}(:(?![6-9]\d)\d{2})?$/',
             'patient_id' => 'nullable|exists:patients,id',
             'ddr' => 'nullable|date',
             'dpa' => 'nullable|date|after_or_equal:ddr',
@@ -477,6 +480,11 @@ class Consultation extends Model
             'cat' => 'nullable|string|max:1000',
             'consultation_fee' => 'nullable|numeric|min:0',
             'payment_status' => 'nullable|in:paye,pending,impaye,non_paye',
+            // Montant et statut de paiement réellement persistés : sans ces
+            // règles, un PUT les ignorait et les recettes du tableau de bord
+            // (SUM(montant) WHERE statut_paiement = 'paye') restaient à zéro.
+            'montant' => 'nullable|numeric|min:0',
+            'statut_paiement' => 'nullable|in:paye,pending,impaye,non_paye,recu',
             'statut' => 'nullable|in:consultation_generale,hospitalise,traitement_continue,echographie,analyses,planification_familiale,consultation_prenatale',
             
             // Champs patient (maintenant requis pour les consultations)
@@ -516,7 +524,7 @@ class Consultation extends Model
         return [
             // Champs consultation
             'consultation_date' => 'sometimes|date',
-            'consultation_time' => 'sometimes|nullable|regex:/^\d{2}:\d{2}(:\d{2})?$/',
+            'consultation_time' => 'sometimes|nullable|regex:/^(?!2[4-9])(?![3-9]\d)\d{2}:(?![6-9]\d)\d{2}(:(?![6-9]\d)\d{2})?$/',
             'patient_id' => 'sometimes|nullable|exists:patients,id',
             'ddr' => 'sometimes|nullable|date',
             'dpa' => 'sometimes|nullable|date|after_or_equal:ddr',
@@ -533,6 +541,8 @@ class Consultation extends Model
             'cat' => 'sometimes|nullable|string|max:1000',
             'consultation_fee' => 'sometimes|nullable|numeric|min:0',
             'payment_status' => 'sometimes|nullable|in:paye,pending,impaye',
+            'montant' => 'sometimes|nullable|numeric|min:0',
+            'statut_paiement' => 'sometimes|nullable|in:paye,pending,impaye,non_paye,recu',
             
             // Champs patient
             'nom' => 'sometimes|required|string|max:255',

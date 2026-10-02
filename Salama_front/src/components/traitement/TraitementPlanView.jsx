@@ -25,7 +25,15 @@ function creerPremierJour() {
   };
 }
 
-export default function TraitementPlanView({ patient, onRetour, joursExistants, onSave, saving, statut }) {
+export default function TraitementPlanView({
+  patient,
+  onRetour,
+  joursExistants,
+  onSave,
+  saving,
+  statut,
+  onConstantesChange,
+}) {
   const [jours, setJours] = useState(() =>
     joursExistants && joursExistants.length > 0
       ? joursExistants
@@ -82,21 +90,21 @@ export default function TraitementPlanView({ patient, onRetour, joursExistants, 
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          {onRetour && (
+          {/* {onRetour && (
             <Button variant="ghost" size="sm" onClick={onRetour} className="flex items-center gap-1">
               <ArrowLeft className="h-4 w-4" />
               Retour
             </Button>
-          )}
+          )} */}
           <div>
             <h1 className="text-2xl font-bold text-gray-900">
               {activeTab === 'plan' ? 'Plan de Traitement' : 'Suivi Clinique'}
             </h1>
             {patient && (
-              <p className="text-sm text-gray-500 mt-0.5 flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5" />
+              <p className="text-sm text-gray-500 mt-0.5 flex items-center uppercase gap-1.5">
+                <User className="h-3.5 w-3.5 text-emerald-500" />
                 {patient.nom} {patient.prenom}
-                {patient.age && <span className="text-gray-400">— {patient.age} ans</span>}
+                {patient.age && <span className="text-gray-400"> {patient.age} ans</span>}
               </p>
             )}
           </div>
@@ -164,7 +172,7 @@ export default function TraitementPlanView({ patient, onRetour, joursExistants, 
 
           {hasMedicaments && (
             <div className="text-sm text-gray-500">
-              Ce plan est modifiable. Ajoutez, éditez ou supprimez des médicaments puis cliquez sur « Enregistrer le plan ».
+              {/* Ce plan est modifiable. Ajoutez, éditez ou supprimez des médicaments puis cliquez sur « Enregistrer le plan ». */}
             </div>
           )}
         </>
@@ -172,7 +180,11 @@ export default function TraitementPlanView({ patient, onRetour, joursExistants, 
 
       {/* Tab: Suivi Clinique (Signes Vitaux) — disponible pour tous */}
       {activeTab === 'signes' && patient?.id && (
-        <SignesVitauxHistory traitementId={patient.id} readOnly={false} />
+        <SignesVitauxHistory
+          traitementId={patient.id}
+          readOnly={false}
+          onChange={onConstantesChange}
+        />
       )}
     </div>
   );

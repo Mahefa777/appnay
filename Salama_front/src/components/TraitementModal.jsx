@@ -406,16 +406,16 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <Label htmlFor="nom">Nom <span className="text-red-500">*</span></Label>
-                <Input id="nom" placeholder="ANDRIANANDRASANA" className={"mt-1" + (errors.nom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
+                <Input id="nom" placeholder="ANDRIANANDRASANA" className={"mt-1" + (errors.nom ? ' border-red-500' : '')}
                   value={formData.nom} onChange={e => handleInputChange('nom', e.target.value)}
-                  readOnly={!!selectedPatient} disabled={loading} />
+                  disabled={loading} />
                 {errors.nom && <p className="text-red-500 text-xs mt-1">{errors.nom}</p>}
               </div>
               <div>
                 <Label htmlFor="prenom">Prénom <span className="text-red-500">*</span></Label>
-                <Input id="prenom" placeholder="Jean Claude" className={"mt-1" + (errors.prenom ? ' border-red-500' : '') + (selectedPatient ? ' bg-gray-50' : '')}
+                <Input id="prenom" placeholder="Jean Claude" className={"mt-1" + (errors.prenom ? ' border-red-500' : '')}
                   value={formData.prenom} onChange={e => handleInputChange('prenom', e.target.value)}
-                  readOnly={!!selectedPatient} disabled={loading} />
+                  disabled={loading} />
                 {errors.prenom && <p className="text-red-500 text-xs mt-1">{errors.prenom}</p>}
               </div>
               <div>
