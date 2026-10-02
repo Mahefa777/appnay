@@ -17,6 +17,9 @@ use App\Support\Roles;
 
 // Medicines — module pharmacy (toujours disponible)
 Route::middleware('module:pharmacy')->group(function () {
+    // Route statique AVANT /medicines/{id} : sinon « movements » serait
+    // interprété comme un identifiant de médicament.
+    Route::get('/medicines/movements',      [MedicineController::class, 'allStockMovements']);
     Route::get('/medicines/statistiques',  [MedicineController::class, 'statistiques']);
     Route::get('/medicines/categories',    [MedicineController::class, 'categories']);
     Route::get('/medicines',               [MedicineController::class, 'index']);

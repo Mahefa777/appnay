@@ -256,6 +256,122 @@ class MedicineController extends Controller
         }
     }
 
+    // ── Historique GLOBAL des mouvements (tous médicaments) ─────────────
+    // Liste complète paginée avec filtres + totaux, pour l'UI d'audit.
+    public function allStockMovements(Request $request): JsonResponse
+    {
+        try {
+            $query = StockMovement::query()
+                ->with([
+                    'medicine:id,nom,name,unite_vente',
+                    'personnel:id,nom,prenom,poste',
+                ]);
+
+            // Recherche sur le motif, le médicament ou le personnel
+            if ($request->filled('search')) {
+                $search = trim((string) $request->input('search'));
+                $query->where(function ($sub) use ($search) {
+                    $sub->where('motif', 'LIKE', "%{$search}%")
+                        ->orWhere('type', 'LIKE', "%{$search}%")
+                        ->orWhereHas('medicine', function ($mq) use ($search) {
+                            $mq->where('nom', 'LIKE', "%{$search}%")
+                               ->orWhere('name', 'LIKE', "%{$search}%");
+                        })
+                        ->orWhereHas('personnel', function ($pq) use ($search) {
+                            $pq->where('nom', 'LIKE', "%{$search}%")
+                               ->orWhere('prenom', 'LIKE', "%{$search}%");
+                        });
+                });
+            }
+
+            // Filtre par acte (type de mouvement)
+            if ($request->filled('type') && $request->type !== 'tous') {
+                $query->where('type', $request->type);
+            }
+
+            // Filtre par médicament
+            if ($request->filled('medicine_id')) {
+                $query->where('medicine_id', $request->medicine_id);
+            }
+
+            // Filtre par personnel
+            if ($request->filled('personnel_id')) {
+                $query->where('personnel_id', $request->personnel_id);
+            }
+
+            // Filtre période (date_from / date_to inclusifs)
+            if ($request->filled('date_from')) {
+                $query->where('created_at', '>=', Carbon::parse($request->date_from)->startOfDay());
+            }
+            if ($request->filled('date_to')) {
+                $query->where('created_at', '<=', Carbon::parse($request->date_to)->endOfDay());
+            }
+
+            // Totaux calculés sur TOUT le périmètre filtré (pas seulement la page)
+            $stats = [
+                'total'      => (clone $query)->count(),
+                'entrees'    => (clone $query)->where('type', 'entree')->count(),
+                'sorties'    => (clone $query)->where('type', 'sortie')->count(),
+                'autres'     => (clone $query)->whereNotIn('type', ['entree', 'sortie'])->count(),
+                'qte_entree' => (int) (clone $query)->where('type', 'entree')->sum('quantite'),
+                'qte_sortie' => (int) (clone $query)->where('type', 'sortie')->sum('quantite'),
+                'medicines'  => (clone $query)->distinct()->count('medicine_id'),
+                'personnes'  => (clone $query)->whereNotNull('personnel_id')->distinct()->count('personnel_id'),
+            ];
+
+            $perPage    = min(200, max(5, (int) $request->get('per_page', 25)));
+            $movements  = $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
+
+            // Mise en forme : date + heure séparées, acte, personnel, variation
+            $movements->getCollection()->transform(function ($m) {
+                $dt = $m->created_at ? Carbon::parse($m->created_at) : null;
+
+                return [
+                    'id'           => $m->id,
+                    'date'         => $dt ? $dt->format('Y-m-d') : null,
+                    'heure'        => $dt ? $dt->format('H:i') : null,
+                    'date_heure'   => $dt ? $dt->format('Y-m-d H:i:s') : null,
+                    'medicine_id'  => $m->medicine_id,
+                    'medicine'     => $m->medicine?->nom ?? 'Médicament supprimé',
+                    'unite_vente'  => $m->medicine?->unite_vente ?? 'pieces',
+                    'type'         => $m->type,
+                    'type_libelle' => $m->type_libelle,
+                    'quantite'     => (int) $m->quantite,
+                    'stock_avant'  => (int) $m->stock_avant,
+                    'stock_apres'  => (int) $m->stock_apres,
+                    'variation'    => (int) $m->stock_apres - (int) $m->stock_avant,
+                    'motif'        => $m->motif,
+                    'reference_type' => $m->reference_type,
+                    'reference_id' => $m->reference_id,
+                    'personnel'    => $m->personnel ? [
+                        'id'            => $m->personnel->id,
+                        'nom'           => $m->personnel->nom,
+                        'prenom'        => $m->personnel->prenom,
+                        'nom_complet'   => trim(($m->personnel->prenom ?? '') . ' ' . ($m->personnel->nom ?? '')),
+                        'poste'         => $m->personnel->poste,
+                        'poste_libelle' => $m->personnel->poste_libelle,
+                    ] : null,
+                    'personnel_libelle' => $m->personnel?->nom_complet ?? 'Système',
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'data'    => $movements,
+                'stats'   => $stats,
+                'types'   => StockMovement::TYPES,
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur : ' . $e->getMessage(),
+                'data'    => null,
+                'stats'   => null,
+            ], 500);
+        }
+    }
+
     // ── Normalize request fields to support both French and English payloads
     protected function normalizeMedicineRequest(Request $request): void
     {

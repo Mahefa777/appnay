@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { Badge } from '../components/ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/Dialog.jsx';
 import { ExportButton } from '../components/ExportButton.jsx';
+import HistoriqueMouvementsModal from '../components/HistoriqueMouvementsModal.jsx';
 import apiService from '../services/apiService.js';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
@@ -37,6 +38,7 @@ export default function MedicinesPage() {
   const [adjustForm, setAdjustForm] = useState({ unites: 'pieces', quantite: '', motif: '', plaquettesParBoite: '', comprimesParPlaquette: '' });
   const [movements, setMovements] = useState([]);
   const [movementsOpen, setMovementsOpen] = useState(false);
+  const [historiqueOpen, setHistoriqueOpen] = useState(false);
   const [movementsLoading, setMovementsLoading] = useState(false);
   const [movementsMedicine, setMovementsMedicine] = useState(null);
   const [formErrors, setFormErrors] = useState({});
@@ -416,6 +418,15 @@ export default function MedicinesPage() {
             variant="outline"
             size="default"
           />
+          <Button
+            variant="outline"
+            onClick={() => setHistoriqueOpen(true)}
+            className="flex items-center gap-2"
+            title="Voir tout l'historique des mouvements de médicaments"
+          >
+            <History className="h-4 w-4 text-blue-600" />
+            Historique des mouvements
+          </Button>
           <Button onClick={handleAdd} className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
             Ajouter
@@ -1017,6 +1028,12 @@ export default function MedicinesPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Modal Historique GLOBAL des mouvements (tous médicaments) */}
+      <HistoriqueMouvementsModal
+        open={historiqueOpen}
+        onOpenChange={setHistoriqueOpen}
+      />
     </div>
   );
 }

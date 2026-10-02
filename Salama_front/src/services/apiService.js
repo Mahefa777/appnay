@@ -804,6 +804,16 @@ class ApiService {
     }
   }
 
+  // Historique GLOBAL des mouvements de médicaments (tous les produits)
+  async getAllMedicineStockMovements(params = {}) {
+    try {
+      const response = await apiClient.get('/medicines/movements', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   async getMedicineCategories() {
     try {
       const response = await apiClient.get('/medicines/categories');
