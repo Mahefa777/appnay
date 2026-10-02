@@ -21,6 +21,7 @@ import { ExportButton } from '../components/ExportButton.jsx';
 import { toast } from 'sonner';
 import api, { apiService as apiLegacy } from '../services/api.js';
 import apiService from '../services/apiService.js';
+import { formatPersonName } from '../lib/utils.js';
 import PatientHistory from '../components/PatientHistory.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 
@@ -87,7 +88,7 @@ const PatientsPage = React.memo(function PatientsPage() {
         const data = response.data?.data || response.data || [];
         setDoctors((Array.isArray(data) ? data : []).map(p => ({
           id: p.id,
-          name: p.nom_complet || `${p.prenom || ''} ${p.nom || ''}`.trim()
+          name: formatPersonName(p)
         })));
       })
       .catch(err => console.error('Erreur chargement personnel:', err));
@@ -101,12 +102,12 @@ const PatientsPage = React.memo(function PatientsPage() {
 
     return {
       ...p,
-      name: p.nom_complet || `${p.prenom || ''} ${p.nom || ''}`.trim(),
+      name: formatPersonName(p),
       medicalRecordNumber: p.numero_dossier || '',
       dateOfBirth: p.date_of_birth || '',
       bloodType: p.blood_type || '',
       gender: p.sexe || p.gender || '',
-      primaryDoctor: p.personnel?.nom_complet || (p.personnel?.prenom ? `${p.personnel?.prenom} ${p.personnel?.nom}` : '') || '',
+      primaryDoctor: formatPersonName(p.personnel) || '',
       address: p.address || '',
       phone: p.phone || '',
       profession: p.profession || '',
@@ -615,7 +616,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
               <Button className="bg-teal-600 hover:bg-teal-700" onClick={() => {
                 resetForm();
                 setEditingPatient(null);
-                const nom = user?.nom_complet || user?.name || '';
+                const nom = formatPersonName(user) || user?.name || '';
                 if (nom) {
                   setFormData(prev => ({ ...prev, primaryDoctor: nom, primaryDoctorNames: [nom] }));
                 }
@@ -1251,7 +1252,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">
-                        {patient.personnel?.nom_complet || 'Non assigné'}
+                        {formatPersonName(patient.personnel) || 'Non assigné'}
                       </div>
                     </TableCell>
                     <TableCell>

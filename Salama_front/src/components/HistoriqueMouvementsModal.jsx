@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/Dialog.js
 import { Spinner } from './ui/Spinner.jsx';
 import { ExportButton } from './ExportButton.jsx';
 import apiService from '../services/apiService.js';
+import { capitalizeWords } from '../lib/utils.js';
 import { toast } from 'sonner';
 
 // Libellés + couleurs par acte (miroir de StockMovement::TYPES côté Laravel)
@@ -98,8 +99,8 @@ export default function HistoriqueMouvementsModal({ open, onOpenChange }) {
     'Stock avant': m.stock_avant,
     'Stock après': m.stock_apres,
     'Motif': m.motif || '',
-    'Effectué par': m.personnel_libelle,
-    'Poste': m.personnel?.poste_libelle || '',
+    'Effectué par': capitalizeWords(m.personnel_libelle),
+    'Poste': capitalizeWords(m.personnel?.poste_libelle || ''),
   }));
 
   const statsCards = stats
@@ -237,9 +238,9 @@ export default function HistoriqueMouvementsModal({ open, onOpenChange }) {
                               {(m.personnel?.prenom?.[0] || m.personnel?.nom?.[0] || '?').toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <p className="truncate">{m.personnel_libelle}</p>
+                              <p className="truncate">{capitalizeWords(m.personnel_libelle)}</p>
                               {m.personnel?.poste_libelle && (
-                                <p className="text-[11px] text-gray-500 truncate">{m.personnel.poste_libelle}</p>
+                                <p className="text-[11px] text-gray-500 truncate">{capitalizeWords(m.personnel.poste_libelle)}</p>
                               )}
                             </div>
                           </div>

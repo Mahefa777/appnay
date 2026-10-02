@@ -8,6 +8,7 @@ import { Badge } from '../components/ui/Badge.jsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/Dialog.jsx';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
+import { formatPersonName } from '../lib/utils.js';
 import apiService from '../services/apiService.js';
 import { toast } from 'sonner';
 import { Spinner } from '../components/ui/Spinner.jsx';
@@ -364,12 +365,12 @@ export default function RendezVousPage() {
                             className="flex-1 text-left px-4 py-2.5 text-sm"
                             onClick={() => {
                               setFormData({ ...formData, id_patient: p.id });
-                              setSearchPatient(p.nom_complet || `${p.prenom} ${p.nom}`);
+                              setSearchPatient(formatPersonName(p));
                               setShowPatientDropdown(false);
                               if (rdvErrors.id_patient) setRdvErrors({ ...rdvErrors, id_patient: undefined });
                             }}
                           >
-                            <span className="font-medium">{p.nom_complet || `${p.prenom} ${p.nom}`}</span>
+                            <span className="font-medium">{formatPersonName(p)}</span>
                             {p.phone && <span className="text-gray-500 ml-2">{p.phone}</span>}
                           </button>
                           <button

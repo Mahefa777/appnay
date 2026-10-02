@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
+import { formatPersonName } from '../lib/utils.js';
 import { 
   LayoutDashboard, 
   Users, 
@@ -375,7 +376,7 @@ export default function LayoutNew() {
             </div>
             <div className="ml-3">
               <p className="text-sm font-medium text-gray-900">
-                {personnel?.nom_complet || 'Utilisateur'}
+                {formatPersonName(personnel) || 'Utilisateur'}
               </p>
               <p className="text-xs text-gray-500">
                 {personnel?.poste || 'Rôle'}

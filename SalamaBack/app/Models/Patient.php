@@ -30,8 +30,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Patient extends Model
 {
     use \App\Traits\BelongsToEtablissement;
+    use \App\Traits\NormalizesNames;
 
     use HasFactory, SoftDeletes;
+
+    /** Normalisation automatique des noms (nom en MAJUSCULES, prénom en capitales). */
+    protected $nameFields = ['nom' => 'upper', 'prenom' => 'title'];
 
     /**
      * Les attributs qui sont mass assignable.

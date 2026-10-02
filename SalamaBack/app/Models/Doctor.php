@@ -13,6 +13,11 @@ class Doctor extends Model
     use \App\Traits\BelongsToEtablissement;
 
     use HasFactory;
+    use \App\Traits\NormalizesNames;
+
+    /** Le champ `name` contient le nom complet du médecin : chaque mot en capitale. */
+    protected $nameFields = ['name' => 'title'];
+
 
     protected $fillable = [
         'name',

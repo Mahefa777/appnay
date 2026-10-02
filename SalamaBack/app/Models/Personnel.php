@@ -11,6 +11,10 @@ class Personnel extends Authenticatable
 {
     use SoftDeletes;
     use \App\Traits\BelongsToEtablissement;
+    use \App\Traits\NormalizesNames;
+
+    /** Normalisation automatique des noms (nom en MAJUSCULES, prénom en capitales). */
+    protected $nameFields = ['nom' => 'upper', 'prenom' => 'title'];
 
     protected $table = 'personnel';
 

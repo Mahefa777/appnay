@@ -27,6 +27,10 @@ use App\Support\Roles;
 class Utilisateur extends Authenticatable implements JWTSubject
 {
     use HasFactory, Notifiable, SoftDeletes;
+    use \App\Traits\NormalizesNames;
+
+    /** Normalisation automatique des noms (nom en MAJUSCULES, prénom en capitales). */
+    protected $nameFields = ['nom' => 'upper', 'prenom' => 'title'];
 
     /**
      * Les rôles disponibles dans le système.

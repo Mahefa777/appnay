@@ -16,8 +16,12 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     use SoftDeletes;
+    use \App\Traits\NormalizesNames;
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, HasApiTokens;
+
+    /** Le champ `name` contient le nom complet : chaque mot est mis en capitale. */
+    protected $nameFields = ['name' => 'title'];
 
     /**
      * The attributes that are mass assignable.

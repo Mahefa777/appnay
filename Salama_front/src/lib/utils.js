@@ -80,6 +80,31 @@ export function formatCurrency(amount, currency = 'Ar') {
   }).format(amount).replace('MGA', currency);
 }
 
+/**
+ * Met la première lettre de chaque mot en majuscule (insensible aux accents).
+ * Ex: "élodie andrian" -> "Élodie Andrian"
+ */
+export function capitalizeWords(value) {
+  if (!value || typeof value !== 'string') return value ?? '';
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/(^|[\s'’-])(\p{L})/gu, (_, sep, letter) => sep + letter.toLocaleUpperCase('fr-FR'));
+}
+
+/**
+ * Compose un nom de personne à partir de plusieurs champs possibles
+ * (prénom + nom, ou nom complet déjà fourni).
+ */
+export function formatPersonName(person) {
+  if (!person) return '';
+  if (typeof person === 'string') return capitalizeWords(person);
+  const full = person.nom_complet || person.full_name;
+  if (full) return capitalizeWords(full);
+  const parts = [person.prenom, person.nom].filter(Boolean);
+  return parts.length ? capitalizeWords(parts.join(' ')) : '';
+}
+
 // Formatage des nombres
 export function formatNumber(number) {
   return new Intl.NumberFormat('fr-FR').format(number);
@@ -386,6 +411,8 @@ export default {
   formatDateTime,
   formatCurrency,
   formatNumber,
+  capitalizeWords,
+  formatPersonName,
   calculateAge,
   calculateWeeksAmenorrhea,
   calculateDueDate,

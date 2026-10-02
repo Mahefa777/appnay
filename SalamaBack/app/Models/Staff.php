@@ -9,6 +9,10 @@ class Staff extends Model
 {
     use SoftDeletes;
     use \App\Traits\BelongsToEtablissement;
+    use \App\Traits\NormalizesNames;
+
+    /** Normalisation automatique des noms du personnel (schema anglais). */
+    protected $nameFields = ['first_name' => 'title', 'last_name' => 'upper'];
 
     protected $fillable = [
         'first_name',

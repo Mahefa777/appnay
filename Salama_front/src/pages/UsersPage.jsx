@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { ROLES, ROLES_BADGE, normalizeRole, roleLabel } from '../constants/roles.js';
+import { formatPersonName } from '../lib/utils.js';
 
 const initialForm = {
   nom: '',
@@ -467,7 +468,7 @@ export default function UsersPage() {
                     personnels.map(u => (
                       <tr key={u.id} className="hover:bg-gray-50/80 transition-colors">
                         <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">
-                          {u.nom_complet || `${u.prenom || ''} ${u.nom || ''}`.trim()}
+                          {formatPersonName(u)}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <Badge variant={ROLES_BADGE[normalizeRole(u.poste)] || 'secondary'}>
@@ -973,7 +974,7 @@ export default function UsersPage() {
         <form onSubmit={handleResetPassword}>
           <ModalBody>
             <p className="text-sm text-gray-600 mb-4">
-              Nouveau mot de passe pour <strong>{confirmReset?.nom_complet || `${confirmReset?.prenom} ${confirmReset?.nom}`}</strong> :
+              Nouveau mot de passe pour <strong>{formatPersonName(confirmReset)}</strong> :
             </p>
             <div className="space-y-4">
               <div>
