@@ -309,14 +309,27 @@ class ConsultationController extends Controller
         ], 201);
     }
 
-    public function show($id): JsonResponse
+    public function show(Request $request, $id): JsonResponse
     {
         $consultation = Consultation::with([
-                'patient', 
+                'patient',
                 'doctor',
                 'personnel'
             ])
             ->findOrFail($id);
+
+        // Isolation par établissement : sans ce contrôle, un utilisateur
+        // authentifié pouvait lire n'importe quelle consultation en devinant
+        // son identifiant, y compris celles d'un autre centre médical.
+        $etabId = $request->user()?->etablissement_id
+            ?? auth()->user()?->etablissement_id
+            ?? $request->header('X-Etablissement-Id');
+        if ($etabId && (int) $consultation->etablissement_id !== (int) $etabId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Consultation introuvable',
+            ], 404);
+        }
 
         return response()->json([
             'success' => true,
@@ -515,8 +528,19 @@ class ConsultationController extends Controller
 
         $perPage = min((int) request()->get('per_page', 50), 200);
         $consultations = Consultation::with(['patient', 'doctor', 'personnel'])
-            ->whereBetween('date', [$validated['start_date'], $validated['end_date']])
-            ->orderBy('date', 'desc')
+            ->whereBetween('date', [$validated['start_date'], $validated['end_date']]);
+
+        // Isolation par établissement : sans ce filtre, cette route renvoyait
+        // les consultations de TOUS les centres à n'importe quel utilisateur
+        // authentifié. Le middleware injecte l'en-tête validé par le jeton.
+        $etabId = auth()->user()?->etablissement_id
+            ?? \App\Models\Etablissement::where('token_permanent', request()->bearerToken() ?? '')->value('id')
+            ?? request()->header('X-Etablissement-Id');
+        if ($etabId) {
+            $consultations->where('etablissement_id', $etabId);
+        }
+
+        $consultations->orderBy('date', 'desc')
             ->paginate($perPage);
 
         return response()->json([

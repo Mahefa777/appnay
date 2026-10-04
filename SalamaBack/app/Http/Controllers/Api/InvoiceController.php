@@ -103,6 +103,10 @@ class InvoiceController extends Controller
         try {
             $issued = $this->invoiceService->issue($invoice);
 
+            // L'émission fait sortir la facture du brouillon : le montant
+            // « facturé » du tableau de bord doit être recalculé immédiatement.
+            DashboardController::purgerCache($issued->etablissement_id);
+
             return response()->json([
                 'success' => true,
                 'data' => $issued,

@@ -7,6 +7,7 @@ use App\Models\Etablissement;
 use App\Models\Personnel;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -40,6 +41,7 @@ class EtablissementManagerController extends Controller
 
             $etablissements = $query->orderBy('created_at', 'desc')->get()->map(function ($e) {
                 $personnelCount = Personnel::where('etablissement_id', $e->id)->count();
+                $patientCount   = DB::table('patients')->where('etablissement_id', $e->id)->count();
                 return [
                     'id'          => $e->id,
                     'nom'         => $e->nom,
@@ -49,6 +51,7 @@ class EtablissementManagerController extends Controller
                     'ville'       => $e->ville,
                     'is_active'   => (bool) $e->is_active,
                     'personnel_count' => $personnelCount,
+                    'patient_count'   => $patientCount,
                     'created_at'  => $e->created_at?->format('d/m/Y'),
                 ];
             });
@@ -215,6 +218,86 @@ class EtablissementManagerController extends Controller
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    // ── Supprimer un établissement (SUPPRESSION DÉFINITIVE) ──────────────
+    // ⚠ Suppression physique : l'établissement ET toutes ses données
+    //   (personnel, patients, abonnements…) sont définitivement perdus.
+    //   Pour un archivage réversible, utiliser toggleActive à la place.
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        try {
+            $etablissement = Etablissement::findOrFail($id);
+
+            // ── Garde-fou : confirmation explicite côté Super Admin ──
+            // Les tables personnel/patients n'ont PAS de FK vers etablissements,
+            // donc une suppression les laisserait orphelines : on les nettoie.
+            if (! $request->boolean('confirm')) {
+                $personnelCount = Personnel::where('etablissement_id', $id)->count();
+
+                return response()->json([
+                    'success'  => false,
+                    'confirme' => false,
+                    'message'  => "Confirmez la suppression de \"{$etablissement->nom}\". Cette action est irréversible.",
+                    'impact'   => [
+                        'etablissement' => $etablissement->nom,
+                        'personnel'     => $personnelCount,
+                    ],
+                ], 428);
+            }
+
+            $personnelIds = Personnel::where('etablissement_id', $id)->pluck('id');
+            $patientCount = DB::table('patients')->where('etablissement_id', $id)->count();
+
+            DB::transaction(function () use ($etablissement, $id, $personnelIds, $patientCount) {
+                // 1. Anonymiser le personnel avant suppression (RGPD) :
+                //    on conserve une trace de l'appartenance sans garder
+                //    les données identifiantes ni l'accès.
+                Personnel::where('etablissement_id', $id)->update([
+                    'email'     => null,
+                    'password'  => null,
+                    'api_token' => null,
+                ]);
+
+                // 2. Supprimer les patients rattachés.
+                //    ⚠ `patients` n'a PAS de FK vers `etablissements` : sans ce
+                //    nettoyage explicite ils resteraient orphelins et
+                //    continueraient d'apparaître dans les listes globales.
+                DB::table('patients')->where('etablissement_id', $id)->delete();
+
+                // 3. Neutraliser l'établissement avant suppression (perte d'accès immédiate)
+                $etablissement->update([
+                    'is_active'       => false,
+                    'token_permanent' => null,
+                    'premier_acces'   => false,
+                ]);
+
+                // 3. Suppression physique de l'établissement.
+                //    Les FK en CASCADE nettoient automatiquement :
+                //    subscriptions, stock_movements, analyses_registre,
+                //    billing_items, care_sessions, purchase_orders, etc.
+                $etablissement->subscriptions()->delete();
+                $etablissement->forceDelete();
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => "Établissement \"{$etablissement->nom}\" supprimé définitivement.",
+                'supprime' => [
+                    'etablissement' => $etablissement->nom,
+                    'personnel'     => count($personnelIds),
+                    'patients'      => $patientCount,
+                ],
+            ]);
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'message' => 'Établissement non trouvé'], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la suppression : ' . $e->getMessage(),
+            ], 500);
         }
     }
 

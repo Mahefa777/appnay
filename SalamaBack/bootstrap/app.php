@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'subscription' => \App\Http\Middleware\CheckSubscription::class,
             'limits' => \App\Http\Middleware\CheckLimits::class,
             'module' => \App\Http\Middleware\CheckModuleAccess::class,
+            'etablissement-auth' => \App\Http\Middleware\AuthenticateEtablissement::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

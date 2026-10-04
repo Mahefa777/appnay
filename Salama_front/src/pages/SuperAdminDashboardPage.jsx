@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { toast } from 'sonner';
 import {
   Building2, Users, Settings, ArrowLeft, Hash, Activity,
-  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard, LogOut
+  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard, LogOut, Trash2, AlertTriangle
 } from 'lucide-react';
 import { Spinner } from '../components/ui/Spinner.jsx';
 
@@ -55,6 +55,82 @@ function ConfirmActionModal({ action, onConfirm, onCancel }) {
   );
 }
 
+// Modale de suppression DÉFINITIVE : exige la saisie du nom exact
+function DeleteEtablissementModal({ etablissement, confirmText, setConfirmText, loading, onConfirm, onCancel }) {
+  if (!etablissement) return null;
+
+  const name = etablissement.nom || '';
+  const match = confirmText.trim() === name;
+  const impact = [
+    { label: 'Personnel', value: etablissement.personnel_count ?? 0 },
+    { label: 'Patients', value: etablissement.patient_count ?? 0 },
+  ];
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-lg">
+        <div className="flex items-start gap-3 mb-4">
+          <div className="p-2 rounded-full bg-red-100 flex-shrink-0">
+            <AlertTriangle className="h-5 w-5 text-red-600" />
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900">Supprimer définitivement</h3>
+            <p className="text-sm text-gray-600 mt-1">
+              Vous êtes sur le point de supprimer l'établissement
+              <span className="font-semibold text-gray-900"> {name}</span>.
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+          <p className="text-sm font-medium text-red-800 mb-1">Cette action est irréversible :</p>
+          <ul className="text-sm text-red-700 space-y-0.5 list-disc list-inside">
+            <li>L'établissement et son compte seront supprimés définitivement</li>
+            <li>Tout son personnel perdra son accès (identifiants révoqués)</li>
+            <li>Ses abonnements, mouvements de stock et données associées seront supprimés</li>
+            <li className="font-medium">Si vous souhaitez plutôt le suspendre, utilisez « Désactiver »</li>
+          </ul>
+          {impact.some(i => i.value > 0) && (
+            <p className="text-sm text-red-700 mt-2 pt-2 border-t border-red-200">
+              Éléments concernés :{' '}
+              {impact.filter(i => i.value > 0).map(i => `${i.value} ${i.label.toLowerCase()}`).join(', ')}
+            </p>
+          )}
+        </div>
+
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Pour confirmer, saisissez <span className="font-mono font-semibold">{name}</span>
+        </label>
+        <input
+          type="text"
+          value={confirmText}
+          onChange={(e) => setConfirmText(e.target.value)}
+          placeholder={name}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
+          autoFocus
+        />
+
+        <div className="flex justify-end gap-3 mt-6">
+          <button
+            onClick={onCancel}
+            disabled={loading}
+            className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            Annuler
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={!match || loading}
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {loading ? 'Suppression...' : 'Supprimer définitivement'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SuperAdminDashboardPage() {
   const [stats, setStats]           = useState(null);
   const [etablissements, setEtablissements] = useState([]);
@@ -76,6 +152,9 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [confirmToggle, setConfirmToggle] = useState(null);
   const [confirmReset, setConfirmReset]   = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [resetPwd, setResetPwd]           = useState('');
   const [resetPwdConfirm, setResetPwdConfirm] = useState('');
   const [showPwd, setShowPwd]             = useState(false);
@@ -259,6 +338,46 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
     finally { setSubmitting(false); }
   };
 
+  // ── Supprimer définitivement un établissement ───────────────────────────
+  const openDeleteConfirm = (etablissement) => {
+    setConfirmDelete(etablissement);
+    setDeleteConfirmText('');
+  };
+
+  const closeDeleteConfirm = () => {
+    if (deleting) return;
+    setConfirmDelete(null);
+    setDeleteConfirmText('');
+  };
+
+  const handleDelete = async () => {
+    if (!confirmDelete) return;
+    if (deleteConfirmText.trim() !== confirmDelete.nom) return;
+
+    setDeleting(true);
+    try {
+      const res = await apiService.deleteEtablissement(confirmDelete.id, true);
+      if (res.success) {
+        const s = res.supprime;
+        toast.success(
+          res.message || 'Établissement supprimé',
+          s ? { description: `${s.personnel} personnel et ${s.patients} patient(s) concerné(s).` } : undefined
+        );
+        setConfirmDelete(null);
+        setDeleteConfirmText('');
+        await loadEtablissements();
+        await loadStats();
+      } else {
+        toast.error(res.message || 'Erreur lors de la suppression');
+      }
+    } catch (err) {
+      console.error('Suppression établissement error:', err);
+      toast.error(err?.response?.data?.message || 'Erreur lors de la suppression');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // ── Rendu ───────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50">
@@ -395,6 +514,14 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                           </button>
                           <button onClick={() => handleToggle(etab.id)} className="p-2 rounded-md text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title={etab.is_active ? 'Désactiver' : 'Activer'}>
                             <Power className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => openDeleteConfirm(etab)}
+                            className="p-2 rounded-md text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            title="Supprimer définitivement"
+                            aria-label={`Supprimer ${etab.nom}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
                       </td>
@@ -625,6 +752,16 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
         action={confirmAction}
         onConfirm={() => confirmAction?.callback?.()}
         onCancel={() => setConfirmAction(null)}
+      />
+
+      {/* ── Modal Suppression définitive (saisie du nom requise) ── */}
+      <DeleteEtablissementModal
+        etablissement={confirmDelete}
+        confirmText={deleteConfirmText}
+        setConfirmText={setDeleteConfirmText}
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={closeDeleteConfirm}
       />
     </div>
   );

@@ -965,6 +965,18 @@ class ApiService {
     } catch (error) { return this.handleError(error); }
   }
 
+  // Suppression DÉFINITIVE d'un établissement (+ personnel et patients liés).
+  // confirm=true est exigé par le backend : sans lui l'API renvoie 428
+  // avec le détail de l'impact pour affichage dans la boîte de confirmation.
+  async deleteEtablissement(id, confirm = true) {
+    try {
+      const response = await apiClient.delete(`/admin/etablissements/${id}`, {
+        params: { confirm: confirm ? 1 : 0 },
+      });
+      return this.handleResponse(response);
+    } catch (error) { return this.handleError(error); }
+  }
+
   async registerPersonnel(data) {
     try {
       const response = await apiClient.post('/personnel/register', data);

@@ -1,0 +1,113 @@
+{
+  "results": [
+    {
+      "id": "R01",
+      "ok": true,
+      "label": "GET /billing/catalog : reserve a l admin",
+      "detail": "admin=200 medecin=403 infirmiere=403",
+      "at": "2026-10-03T07:09:11.145Z"
+    },
+    {
+      "id": "R02",
+      "ok": true,
+      "label": "GET /financial-audit-logs : reserve a l admin",
+      "detail": "admin=200 medecin=403 infirmiere=403",
+      "at": "2026-10-03T07:09:11.387Z"
+    },
+    {
+      "id": "R03",
+      "ok": "WARN",
+      "label": "GET /personnel (liste) : reserve a l admin",
+      "detail": "admin=200 medecin=200 infirmiere=200",
+      "at": "2026-10-03T07:09:11.571Z"
+    },
+    {
+      "id": "R04",
+      "ok": "WARN",
+      "label": "GET /admin/parametres : reserve a l admin",
+      "detail": "admin=200 medecin=200 infirmiere=200",
+      "at": "2026-10-03T07:09:11.784Z"
+    },
+    {
+      "id": "R05",
+      "ok": "WARN",
+      "label": "GET /utilisateurs/liste : reserve a l admin",
+      "detail": "admin=200 medecin=200 infirmiere=200",
+      "at": "2026-10-03T07:09:11.971Z"
+    },
+    {
+      "id": "R10",
+      "ok": true,
+      "label": "GET /patients : accessible medecin ET infirmiere",
+      "detail": "medecin=200 infirmiere=200",
+      "at": "2026-10-03T07:09:12.184Z"
+    },
+    {
+      "id": "R11",
+      "ok": true,
+      "label": "GET /consultations : accessible medecin ET infirmiere",
+      "detail": "medecin=200 infirmiere=200",
+      "at": "2026-10-03T07:09:12.373Z"
+    },
+    {
+      "id": "R12",
+      "ok": true,
+      "label": "GET /dashboard/stats : accessible medecin ET infirmiere",
+      "detail": "medecin=200 infirmiere=200",
+      "at": "2026-10-03T07:09:12.483Z"
+    },
+    {
+      "id": "R13",
+      "ok": true,
+      "label": "GET /statistiques patients : accessible medecin ET infirmiere",
+      "detail": "medecin=200 infirmiere=200",
+      "at": "2026-10-03T07:09:12.646Z"
+    },
+    {
+      "id": "R20",
+      "ok": true,
+      "label": "Infirmiere : creation de patient",
+      "detail": "autorisee (status=201)",
+      "at": "2026-10-03T07:09:12.773Z"
+    },
+    {
+      "id": "R21",
+      "ok": true,
+      "label": "Patient cree par l infirmiere rattache au bon etablissement",
+      "detail": "etablissement_id=9 (attendu 9)",
+      "at": "2026-10-03T07:09:12.956Z"
+    },
+    {
+      "id": "R22",
+      "ok": "WARN",
+      "label": "Medecin : suppression de patient",
+      "detail": "AUTORISEE (status=200) — suppressionmedicale par un medecin, action sensible",
+      "at": "2026-10-03T07:09:13.338Z"
+    },
+    {
+      "id": "R30",
+      "ok": true,
+      "label": "Pharmacien : GET /medicines",
+      "detail": "status=200",
+      "at": "2026-10-03T07:09:13.413Z"
+    },
+    {
+      "id": "R31",
+      "ok": true,
+      "label": "Pharmacien : GET /pharmacies",
+      "detail": "status=200",
+      "at": "2026-10-03T07:09:13.501Z"
+    },
+    {
+      "id": "R32",
+      "ok": true,
+      "label": "Pharmacien : GET /medicines/statistiques",
+      "detail": "status=200",
+      "at": "2026-10-03T07:09:13.613Z"
+    }
+  ],
+  "pass": 11,
+  "fail": 0,
+  "warn": 4,
+  "skip": 0
+}

@@ -15,12 +15,17 @@ class CorsMiddleware
         $allowedOrigins = array_map('trim', $allowedOrigins);
 
         $origin = $request->header('Origin');
-        if ($origin && (in_array($origin, $allowedOrigins, true) || env('APP_ENV') === 'local')) {
+        if ($origin && in_array($origin, $allowedOrigins, true)) {
+            // Origine explicitement autorisée : on la réutilise telle quelle.
             $response->headers->set('Access-Control-Allow-Origin', $origin);
             $response->headers->set('Access-Control-Allow-Credentials', 'true');
-        } elseif (!$origin) {
-            $response->headers->set('Access-Control-Allow-Origin', '*');
+            $response->headers->set('Vary', 'Origin');
         }
+        // Aucun en-tête d'origine n'est renvoyé pour une origine non listée :
+        // le navigateur bloque alors la réponse. Auparavant, la condition
+        // « APP_ENV === local » renvoyait l'origine demandée quelle qu'elle
+        // soit, ce qui permettait à n'importe quel site de lire les données.
+        // En production, définir CORS_ALLOWED_ORIGINS avec les domaines exacts.
 
         $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
         $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin, X-Etablissement-Token, X-Etablissement-Id, X-Personnel-Token');

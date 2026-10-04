@@ -74,6 +74,10 @@ class PaymentController extends Controller
         try {
             $payment = $this->paymentService->recordPayment($invoice, $validated);
 
+            // L'encaissement change facturé / encaissé / revenus : purger sinon
+            // le tableau de bord affiche l'ancien montant jusqu'à expiration.
+            \App\Http\Controllers\Api\DashboardController::purgerCache($invoice->etablissement_id);
+
             return response()->json([
                 'success' => true,
                 'data' => $payment->load(['invoice', 'patient']),
@@ -108,6 +112,8 @@ class PaymentController extends Controller
 
         try {
             $voided = $this->paymentService->voidPayment($payment, $request->get('reason'));
+
+            \App\Http\Controllers\Api\DashboardController::purgerCache($payment->etablissement_id);
 
             return response()->json([
                 'success' => true,

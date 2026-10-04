@@ -105,14 +105,7 @@ class CheckModuleAccess
 
     private function resolveEtablissement(Request $request): ?Etablissement
     {
-        // Via header X-Etablissement-Id
-        $etabId = $request->header('X-Etablissement-Id') ?? $request->get('etablissement_id');
-        if ($etabId) {
-            $etab = Etablissement::find($etabId);
-            if ($etab) return $etab;
-        }
-
-        // Via token (header ou bearer)
+        // ── 1. Jeton d'établissement (X-Etablissement-Token ou Bearer) ──
         $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
         if ($token) {
             // Toutes les bases ne possèdent pas `api_token` : l'interroger sans
@@ -125,7 +118,7 @@ class CheckModuleAccess
             if ($etab) return $etab;
         }
 
-        // Via personnel authentifié
+        // ── 2. Personnel authentifié ──
         $user = auth()->user() ?? $request->user();
         if ($user) {
             if ($user instanceof Etablissement) return $user;
@@ -134,6 +127,11 @@ class CheckModuleAccess
             }
         }
 
+        // ── 3. En-tête X-Etablissement-Id : NE SUFFIT PAS à s'authentifier ──
+        // Il ne sert qu'à vérifier la cohérence avec le jeton (contrôle
+        // effectué par AuthenticateEtablissement). Accepter l'en-tête seul
+        // permettrait de lire les données de n'importe quel établissement sans
+        // aucun mot de passe.
         return null;
     }
 

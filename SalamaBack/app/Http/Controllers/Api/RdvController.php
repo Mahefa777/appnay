@@ -17,9 +17,11 @@ class RdvController extends Controller
             $query = Rdv::with(['patient', 'utilisateur']);
 
             // ── Isolation par établissement ──
-            $personnel = auth()->user() ?? $request->user();
-            if ($personnel && !empty($personnel->etablissement_id)) {
-                $query->where('etablissement_id', $personnel->etablissement_id);
+            // Sans cette condition, un utilisateur non authentifié (ou sans
+            // établissement) verrait les rendez-vous de tous les centres.
+            $etabId = $this->resolveEtablissementId($request);
+            if ($etabId) {
+                $query->where('etablissement_id', $etabId);
             }
 
             if ($request->filled('search')) {
@@ -73,6 +75,14 @@ class RdvController extends Controller
             $validated = $request->validate(Rdv::validationRules());
             $validated['statut'] = $validated['statut'] ?? 'planifié';
 
+            // ── Déterminer l'établissement AVANT la création ──
+            // Sans ce rattachement, le rendez-vous était écrit avec
+            // `etablissement_id` vide : l'API répondait « créé avec succès »
+            // (201) mais le rendez-vous restait invisible dans la liste
+            // (qui filtre sur l'établissement) — une perte de données
+            // silencieuse. Le personnel croyait avoir planifié le RDV.
+            $validated['etablissement_id'] = $this->resolveEtablissementId($request);
+
             $rdv = Rdv::create($validated);
             $rdv->load(['patient', 'utilisateur']);
 
@@ -81,9 +91,38 @@ class RdvController extends Controller
                 'data' => $rdv,
                 'message' => 'Rendez-vous créé avec succès'
             ], 201);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur de validation',
+                'errors'  => $e->errors(),
+            ], 422);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => 'Erreur: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Résout l'identifiant de l'établissement à partir du personnel connecté
+     * ou du jeton d'établissement. Retourne null si aucun n'est déterminable
+     * (la colonne reste alors NULL et le rendez-vous est rejects côté modèle).
+     */
+    private function resolveEtablissementId(Request $request): ?int
+    {
+        $user = auth()->user() ?? $request->user();
+        if ($user && !empty($user->etablissement_id)) {
+            return (int) $user->etablissement_id;
+        }
+
+        $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
+        if ($token) {
+            $etab = \App\Models\Etablissement::where('token_permanent', $token)->first();
+            if ($etab) return (int) $etab->id;
+        }
+
+        // En dernier recours, l'en-tête injecté par le middleware d'authentification.
+        $headerId = $request->header('X-Etablissement-Id');
+        return $headerId ? (int) $headerId : null;
     }
 
     public function show($id): JsonResponse

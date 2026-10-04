@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Services\BillingCatalogService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Http\JsonResponse;
 
 class BillingServiceController extends Controller
@@ -30,7 +31,7 @@ class BillingServiceController extends Controller
     }
 
     /**
-     * Liste complète des services et tarifs pour administration.
+     * Liste complÃƒÂ¨te des services et tarifs pour administration.
      */
     public function index(Request $request): JsonResponse
     {
@@ -44,16 +45,23 @@ class BillingServiceController extends Controller
     }
 
     /**
-     * Création d'un nouveau tarif/service au catalogue.
+     * CrÃƒÂ©ation d'un nouveau tarif/service au catalogue.
      */
     public function store(Request $request): JsonResponse
     {
         $etabId = $this->resolveEtablissementId($request);
 
         $validated = $request->validate([
-            'code' => 'required|string|max:50',
+            // Un code de service en double fausserait la facturation : deux
+            // prestations distinctes avec le meme code seraient indiscernables
+            // dans les factures. On le refuse donc explicitement.
+            'code' => [
+                'required', 'string', 'max:50',
+                Rule::unique('services', 'code')
+                    ->where(fn ($q) => $q->where('etablissement_id', $etabId)),
+            ],
             'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
+            'price' => 'required|numeric|min:0|max:999999999',
             'category' => 'nullable|string|max:100',
             'description' => 'nullable|string',
             'duration_minutes' => 'nullable|integer',
@@ -67,17 +75,17 @@ class BillingServiceController extends Controller
         return response()->json([
             'success' => true,
             'data' => $service,
-            'message' => 'Service ajouté au catalogue avec succès',
+            'message' => 'Service ajoutÃƒÂ© au catalogue avec succÃƒÂ¨s',
         ], 201);
     }
 
     /**
-     * Mise à jour du tarif d'un service.
+     * Mise ÃƒÂ  jour du tarif d'un service.
      */
     public function updatePrice(Request $request, $id): JsonResponse
     {
         $validated = $request->validate([
-            'price' => 'required|numeric|min:0',
+            'price' => 'required|numeric|min:0|max:999999999',
             'reason' => 'nullable|string|max:255',
         ]);
 
@@ -87,12 +95,12 @@ class BillingServiceController extends Controller
         return response()->json([
             'success' => true,
             'data' => $updated,
-            'message' => 'Tarif mis à jour avec succès',
+            'message' => 'Tarif mis ÃƒÂ  jour avec succÃƒÂ¨s',
         ]);
     }
 
     /**
-     * Mise à jour des informations d'un service.
+     * Mise ÃƒÂ  jour des informations d'un service.
      */
     public function update(Request $request, $id): JsonResponse
     {
@@ -101,7 +109,7 @@ class BillingServiceController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'code' => 'sometimes|required|string|max:50',
-            'price' => 'sometimes|required|numeric|min:0',
+            'price' => 'sometimes|required|numeric|min:0|max:999999999',
             'category' => 'nullable|string|max:100',
             'description' => 'nullable|string',
             'is_active' => 'sometimes|boolean',
@@ -112,7 +120,7 @@ class BillingServiceController extends Controller
         return response()->json([
             'success' => true,
             'data' => $service,
-            'message' => 'Service modifié avec succès',
+            'message' => 'Service modifiÃƒÂ© avec succÃƒÂ¨s',
         ]);
     }
 
@@ -131,13 +139,13 @@ class BillingServiceController extends Controller
             'success' => true,
             'data' => ['id' => (int) $id, 'linked_billing_items' => $linkedBills],
             'message' => $linkedBills > 0
-                ? 'Prestation supprimée du catalogue (les factures déjà émises conservent son libellé)'
-                : 'Prestation supprimée du catalogue',
+                ? 'Prestation supprimÃƒÂ©e du catalogue (les factures dÃƒÂ©jÃƒÂ  ÃƒÂ©mises conservent son libellÃƒÂ©)'
+                : 'Prestation supprimÃƒÂ©e du catalogue',
         ]);
     }
 
     /**
-     * Activer / désactiver un service.
+     * Activer / dÃƒÂ©sactiver un service.
      */
     public function toggleStatus($id): JsonResponse
     {
@@ -148,7 +156,8 @@ class BillingServiceController extends Controller
         return response()->json([
             'success' => true,
             'data' => $service,
-            'message' => 'Statut du service modifié',
+            'message' => 'Statut du service modifiÃƒÂ©',
         ]);
     }
 }
+

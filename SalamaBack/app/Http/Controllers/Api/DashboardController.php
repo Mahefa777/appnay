@@ -28,33 +28,35 @@ class DashboardController extends Controller
      */
     private function getEtablissementId(): ?int
     {
-        // 1. Header direct X-Etablissement-Id
-        $headerEtabId = request()->header('X-Etablissement-Id');
-        if ($headerEtabId && is_numeric($headerEtabId)) {
-            return (int) $headerEtabId;
-        }
-
-        // 2. Query string ou body parameter
-        if (request()->filled('etablissement_id')) {
-            return (int) request()->get('etablissement_id');
-        }
-
-        // 3. Utilisateur authentifié (personnel)
+        // 1. Utilisateur authentifié (personnel) — source de référence
         $personnel = auth()->user() ?? request()->user();
         if ($personnel && !empty($personnel->etablissement_id)) {
             return (int) $personnel->etablissement_id;
         }
 
-        // 4. Token d'établissement dans le header (X-Etablissement-Token ou Bearer)
+        // 2. Token d'établissement dans le header (X-Etablissement-Token ou Bearer)
         $token = request()->header('X-Etablissement-Token') ?? request()->bearerToken();
         if ($token) {
-            $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
-                ->orWhere('api_token', $token)
-                ->where('is_active', true)
-                ->first();
+            // Toutes les bases ne possèdent pas `api_token` : l'interroger sans
+            // vérification d'existence provoke une erreur SQL (500).
+            $query = \App\Models\Etablissement::where('token_permanent', $token);
+            if (\Illuminate\Support\Facades\Schema::hasColumn('etablissements', 'api_token')) {
+                $query->orWhere('api_token', $token);
+            }
+            $etablissement = $query->where('is_active', true)->first();
             if ($etablissement) {
                 return (int) $etablissement->id;
             }
+        }
+
+        // 3. En-tête X-Etablissement-Id — utilisé en DERNIER ressort seulement.
+        // Le middleware `etablissement-auth` a déjà vérifié qu'il correspond à
+        // l'établissement du jeton ; il ne peut donc pas servir à consulter les
+        // données d'un autre centre. Consulter cet en-tête en premier autorisait
+        // la fuite de statistiques entre établissements.
+        $headerEtabId = request()->header('X-Etablissement-Id');
+        if ($headerEtabId && is_numeric($headerEtabId)) {
+            return (int) $headerEtabId;
         }
 
         return null;
@@ -129,8 +131,12 @@ class DashboardController extends Controller
         }
         $monthlyConsultations = $consultQuery->count();
 
-        $totalRevenue = $revenueStats['monthly_revenue'] ?? 0;
-        $allTimeRevenue = $consultationStats['total_revenue'] ?? $totalRevenue;
+        // Les factures de sessions de soins sont désormais comptées dans
+        // getRevenueStats() : total_revenue et revenue_this_month reflètent
+        // aussi ce qui est facturé, pas seulement les consultations marquées
+        // « payées » à l'encaissement direct.
+        $totalRevenue  = $revenueStats['monthly_revenue'] ?? 0;
+        $allTimeRevenue = $revenueStats['all_time_revenue'] ?? ($consultationStats['total_revenue'] ?? $totalRevenue);
 
         // Montants automatiques : ce qui est facturable mais pas encore facturé.
         // Sans ces deux lignes, les prestations tarifées au catalogue (consultations,
@@ -181,8 +187,11 @@ class DashboardController extends Controller
             ->where('status', 'pending')
             ->when($etablissementId, fn ($q) => $q->where('etablissement_id', $etablissementId));
 
+        // Les factures générées depuis une session de soins restent en « draft »
+        // (l'interface n'appelle jamais la route d'émission) : ne compter que les
+        // factures émises faisait que « facturé » restait à 0 après facturation.
         $factures = DB::table('invoices')
-            ->whereNotIn('status', ['cancelled', 'draft'])
+            ->where('status', '!=', 'cancelled')
             ->when($etablissementId, fn ($q) => $q->where('etablissement_id', $etablissementId));
 
         return [
@@ -316,28 +325,107 @@ class DashboardController extends Controller
 
     /**
      * Revenus filtrés par établissement.
+     *
+     * Une recette est comptée dès qu'elle est réalisée, que le paiement transite
+     * par une consultation encaissée directement ou par une facture de session de
+     * soins. Sans la partie « factures », facturer une session ne faisait jamais
+     * bouger les revenus du tableau de bord.
+     *
+     * @return array{monthly_revenue: float, all_time_revenue: float, average_consultation_fee: float}
      */
     private function getRevenueStats(?int $etablissementId): array
     {
-        $query = Consultation::selectRaw('
-            COALESCE(SUM(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as monthly_revenue,
+        $sources = $this->getSourcesFacturees($etablissementId);
+        $month   = Carbon::now()->month;
+        $year    = Carbon::now()->year;
+
+        // 1. Consultations encaissées directement, hors celles déjà portées par
+        //    une facture (sinon le même acte serait compté deux fois).
+        $consultations = Consultation::selectRaw('
+            COALESCE(SUM(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN montant ELSE 0 END), 0) as all_time_revenue,
+            COALESCE(SUM(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL
+                AND MONTH(created_at) = ? AND YEAR(created_at) = ? THEN montant ELSE 0 END), 0) as monthly_revenue,
             COUNT(CASE WHEN statut_paiement = "paye" AND montant IS NOT NULL THEN 1 END) as paid_consultations_with_fee
-        ')
-        ->whereMonth('created_at', Carbon::now()->month)
-        ->whereYear('created_at', Carbon::now()->year);
+        ', [$month, $year])
+            ->when($etablissementId, fn ($q) => $q->where('etablissement_id', $etablissementId))
+            ->when(!empty($sources['consultations']), fn ($q) => $q->whereNotIn('id', $sources['consultations']))
+            ->first();
 
-        if ($etablissementId) {
-            $query->where('etablissement_id', $etablissementId);
-        }
+        $allTimeRevenue    = (float) ($consultations->all_time_revenue ?? 0);
+        $monthlyRevenue    = (float) ($consultations->monthly_revenue ?? 0);
+        $paidConsultations = (int) ($consultations->paid_consultations_with_fee ?? 0);
 
-        $monthlyRevenue = $query->first();
+        // 2. Factures de sessions de soins non annulées : c'est elles que
+        //    l'utilisateur produit en cliquant sur « Facturer ».
+        [$invoiceAllTime, $invoiceMonthly] = $this->getInvoiceRevenue($etablissementId);
 
         return [
-            'monthly_revenue'          => (float) $monthlyRevenue->monthly_revenue,
-            'average_consultation_fee' => $monthlyRevenue->paid_consultations_with_fee > 0
-                ? (float) ($monthlyRevenue->monthly_revenue / $monthlyRevenue->paid_consultations_with_fee)
+            'monthly_revenue'          => round($monthlyRevenue + $invoiceMonthly, 2),
+            'all_time_revenue'         => round($allTimeRevenue + $invoiceAllTime, 2),
+            'average_consultation_fee' => $paidConsultations > 0
+                ? round($monthlyRevenue / $paidConsultations, 2)
                 : 0,
         ];
+    }
+
+    /**
+     * Montants des factures non annulées (cumul + mois courant).
+     *
+     * Les factures en brouillon sont comptées : dans ce module aucune facture
+     * n'est émise via l'interface, elles passent directement de « générée » à
+     * « payée ». Les exclure revenait à faire disparaître toute facturation du
+     * tableau de bord.
+     *
+     * @return array{0: float, 1: float} [cumul, mois courant]
+     */
+    private function getInvoiceRevenue(?int $etablissementId): array
+    {
+        if (!Schema::hasTable('invoices')) {
+            return [0.0, 0.0];
+        }
+
+        $row = DB::table('invoices')
+            ->where('status', '!=', 'cancelled')
+            ->when($etablissementId, fn ($q) => $q->where('etablissement_id', $etablissementId))
+            ->selectRaw('
+                COALESCE(SUM(total_amount), 0) as all_time_revenue,
+                COALESCE(SUM(CASE WHEN MONTH(invoice_date) = ? AND YEAR(invoice_date) = ? THEN total_amount ELSE 0 END), 0) as monthly_revenue
+            ', [Carbon::now()->month, Carbon::now()->year])
+            ->first();
+
+        return [
+            (float) ($row->all_time_revenue ?? 0),
+            (float) ($row->monthly_revenue ?? 0),
+        ];
+    }
+
+    /**
+     * Identifiants des consultations déjà portées par une facture non annulée.
+     *
+     * Une même prestation peut exister deux fois en base : en consultation
+     * marquée « payée » (encaissement direct) ET sur une session de soins
+     * facturée. Sans cette exclusion, le tableau de bord additionnait les deux
+     * et surévaluait les revenus.
+     *
+     * @return array<int, int>
+     */
+    private function getSourcesFacturees(?int $etablissementId): array
+    {
+        foreach (['billing_items', 'invoice_items', 'invoices'] as $table) {
+            if (!Schema::hasTable($table)) {
+                return [];
+            }
+        }
+
+        $rows = DB::table('billing_items as bi')
+            ->join('invoice_items as ii', 'ii.billing_item_id', '=', 'bi.id')
+            ->join('invoices as inv', 'inv.id', '=', 'ii.invoice_id')
+            ->where('inv.status', '!=', 'cancelled')
+            ->where('bi.source_type', Consultation::class)
+            ->when($etablissementId, fn ($q) => $q->where('bi.etablissement_id', $etablissementId))
+            ->pluck('bi.source_id');
+
+        return $rows->map(fn ($id) => (int) $id)->all();
     }
 
     /**
@@ -602,6 +690,26 @@ class DashboardController extends Controller
                             'consultations_count' => (int) $row->consultations_count,
                             'revenue'             => (float) $row->revenue,
                         ];
+                    }
+                }
+
+                // Les factures de sessions de soins alimentent aussi le graphique :
+                // sinon facturer une session ne faisait jamais bouger la courbe.
+                if (Schema::hasTable('invoices')) {
+                    $facturesParMois = DB::table('invoices')
+                        ->where('status', '!=', 'cancelled')
+                        ->when($etablissementId, fn ($q) => $q->where('etablissement_id', $etablissementId))
+                        ->selectRaw('DATE_FORMAT(invoice_date, "%Y-%m") as month, SUM(total_amount) as total')
+                        ->groupBy('month')
+                        ->get();
+
+                    foreach ($facturesParMois as $row) {
+                        if (isset($months[$row->month])) {
+                            $months[$row->month]['revenue'] = round(
+                                (float) $months[$row->month]['revenue'] + (float) $row->total,
+                                2
+                            );
+                        }
                     }
                 }
 

@@ -44,6 +44,9 @@ class Rdv extends Model
     protected $fillable = [
         'id_patient',
         'id_utilisateur',
+        // Renseigné par le contrôleur lors de la création : sans cette colonne,
+        // le rendez-vous était enregistré sans rattachement et restait invisible.
+        'etablissement_id',
         'date_rdv',
         'heure_rdv',
         'motif',
