@@ -1,0 +1,79 @@
+[
+  {
+    "ep": "/patients?per_page=20",
+    "med": 323,
+    "min": 252,
+    "max": 1064,
+    "status": 200
+  },
+  {
+    "ep": "/consultations?per_page=20",
+    "med": 357,
+    "min": 178,
+    "max": 4136,
+    "status": 200
+  },
+  {
+    "ep": "/dashboard/stats",
+    "med": 101,
+    "min": 91,
+    "max": 449,
+    "status": 200
+  },
+  {
+    "ep": "/admin/transactions",
+    "med": 270,
+    "min": 228,
+    "max": 465,
+    "status": 200
+  },
+  {
+    "ep": "/invoices?per_page=20",
+    "med": 108,
+    "min": 97,
+    "max": 133,
+    "status": 200
+  },
+  {
+    "ep": "/rdv",
+    "med": 113,
+    "min": 95,
+    "max": 184,
+    "status": 200
+  },
+  {
+    "ep": "/medicines?per_page=20",
+    "med": 174,
+    "min": 142,
+    "max": 296,
+    "status": 200
+  },
+  {
+    "ep": "/billing/catalog",
+    "med": 934,
+    "min": 397,
+    "max": 1315,
+    "status": 200
+  },
+  {
+    "ep": "/admin/utilisateurs",
+    "med": 115,
+    "min": 86,
+    "max": 131,
+    "status": 200
+  },
+  {
+    "ep": "/stats/overview",
+    "med": 101,
+    "min": 90,
+    "max": 159,
+    "status": 200
+  },
+  {
+    "ep": "/financial-audit-logs",
+    "med": 154,
+    "min": 141,
+    "max": 273,
+    "status": 200
+  }
+]

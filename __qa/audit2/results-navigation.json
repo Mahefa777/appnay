@@ -1,0 +1,164 @@
+{
+  "title": "Audit navigateur 2026-10-04",
+  "summary": {
+    "total": 19,
+    "PASS": 18,
+    "FAIL": 0,
+    "PARTIAL": 1,
+    "SKIP": 0
+  },
+  "rows": [
+    {
+      "id": "U0",
+      "scenario": "reprise de session QA",
+      "expected": "acces dashboard",
+      "actual": "dashboard affiche",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U1",
+      "scenario": "Page Tableau de bord (4868 ms)",
+      "expected": "contenu",
+      "actual": "OK (796 car.), indices: Tableau, Patient, Consultation",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U2",
+      "scenario": "Page Patients (4516 ms)",
+      "expected": "contenu",
+      "actual": "OK (1213 car.), indices: Patient, Nouveau",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U3",
+      "scenario": "Page Consultations (4380 ms)",
+      "expected": "contenu",
+      "actual": "OK (590 car.), indices: Consultation, Nouvelle",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U4",
+      "scenario": "Page Rendez-vous (4010 ms)",
+      "expected": "contenu",
+      "actual": "OK (469 car.), indices: Rendez, Nouveau",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U5",
+      "scenario": "Page Registre PF (4059 ms)",
+      "expected": "contenu",
+      "actual": "OK (574 car.), indices: Registre, PF",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U6",
+      "scenario": "Page Analyses (4261 ms)",
+      "expected": "contenu",
+      "actual": "OK (1058 car.), indices: Analyse",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U7",
+      "scenario": "Page Traitements (4134 ms)",
+      "expected": "contenu",
+      "actual": "OK (698 car.), indices: Traitement",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U8",
+      "scenario": "Page Medicaments (4157 ms)",
+      "expected": "contenu",
+      "actual": "OK (723 car.), indices: dicament, Stock",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U9",
+      "scenario": "Page Materiel (4000 ms)",
+      "expected": "contenu",
+      "actual": "OK (670 car.), indices: riel",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U10",
+      "scenario": "Page Sessions de soins (3955 ms)",
+      "expected": "contenu",
+      "actual": "OK (626 car.), indices: Session, soin",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U11",
+      "scenario": "Page Transactions (3979 ms)",
+      "expected": "contenu",
+      "actual": "OK (819 car.), indices: Transaction, Facture",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U12",
+      "scenario": "Page Paiements (4192 ms)",
+      "expected": "contenu",
+      "actual": "OK (473 car.), indices: Paiement, Montant",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U13",
+      "scenario": "Page Statistiques (4049 ms)",
+      "expected": "contenu",
+      "actual": "OK (278 car.), indices: Statistique",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U14",
+      "scenario": "Page Utilisateurs (4461 ms)",
+      "expected": "contenu",
+      "actual": "OK (754 car.), indices: Utilisateur, Personnel",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U15",
+      "scenario": "Page Parametres (4574 ms)",
+      "expected": "contenu",
+      "actual": "OK (909 car.), indices: Param, Centre, Enregistrer",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U16",
+      "scenario": "Page Mon abonnement (4093 ms)",
+      "expected": "contenu",
+      "actual": "OK (1392 car.), indices: Abonnement, Plan",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U17",
+      "scenario": "mobile 390px page patients",
+      "expected": "pas de defilement horizontal",
+      "actual": "OK",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "U18",
+      "scenario": "a11y de base (patients)",
+      "expected": "images alt + boutons nommes",
+      "actual": "{\"imgsSansAlt\":6,\"btnsSansNom\":27,\"h1\":1}",
+      "status": "PARTIAL",
+      "notes": ""
+    }
+  ]
+}

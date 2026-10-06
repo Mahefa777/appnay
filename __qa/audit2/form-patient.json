@@ -1,0 +1,136 @@
+{
+ "roleDialogs": 0,
+ "dialogClasses": 0,
+ "champs": [
+  {
+   "tag": "INPUT",
+   "type": "text",
+   "name": "",
+   "id": "",
+   "ph": "Rechercher...",
+   "aria": null,
+   "required": null,
+   "libelle": ""
+  },
+  {
+   "tag": "INPUT",
+   "type": "text",
+   "name": "",
+   "id": "medicalRecordNumber",
+   "ph": "Auto-généré si vide",
+   "aria": null,
+   "required": null,
+   "libelle": "N° Dossier médical"
+  },
+  {
+   "tag": "INPUT",
+   "type": "text",
+   "name": "",
+   "id": "name",
+   "ph": "Nom et prénom",
+   "aria": null,
+   "required": null,
+   "libelle": "Nom complet *"
+  },
+  {
+   "tag": "INPUT",
+   "type": "text",
+   "name": "",
+   "id": "phone",
+   "ph": "+261 34 00 000 00",
+   "aria": null,
+   "required": null,
+   "libelle": "Téléphone *"
+  },
+  {
+   "tag": "INPUT",
+   "type": "email",
+   "name": "",
+   "id": "email",
+   "ph": "email@example.com",
+   "aria": null,
+   "required": null,
+   "libelle": "Email"
+  },
+  {
+   "tag": "INPUT",
+   "type": "date",
+   "name": "",
+   "id": "dateOfBirth",
+   "ph": "",
+   "aria": null,
+   "required": null,
+   "libelle": "Date de naissance"
+  },
+  {
+   "tag": "SELECT",
+   "type": "select-one",
+   "name": "",
+   "id": "gender",
+   "aria": null,
+   "required": null,
+   "libelle": "Genre"
+  },
+  {
+   "tag": "INPUT",
+   "type": "text",
+   "name": "",
+   "id": "profession",
+   "ph": "Métier du patient",
+   "aria": null,
+   "required": null,
+   "libelle": "Profession"
+  },
+  {
+   "tag": "SELECT",
+   "type": "select-one",
+   "name": "",
+   "id": "bloodType",
+   "aria": null,
+   "required": null,
+   "libelle": "Groupe sanguin"
+  },
+  {
+   "tag": "INPUT",
+   "type": "text",
+   "name": "",
+   "id": "address",
+   "ph": "Adresse complète",
+   "aria": null,
+   "required": null,
+   "libelle": "Adresse"
+  },
+  {
+   "tag": "INPUT",
+   "type": "text",
+   "name": "",
+   "id": "",
+   "ph": "Rechercher par nom, N° dossier, téléphone...",
+   "aria": null,
+   "required": null,
+   "libelle": ""
+  },
+  {
+   "tag": "SELECT",
+   "type": "select-one",
+   "name": "",
+   "id": "",
+   "aria": null,
+   "required": null,
+   "libelle": ""
+  }
+ ],
+ "boutons": [
+  "Actualiser",
+  "Exporter",
+  "Nouveau Patient",
+  "Informations de base",
+  "Informations médicales",
+  "Contact & Assurance",
+  "Annuler",
+  "Ajouter",
+  "Filtres avancés",
+  "Tableau",
+  "Cartes"
+ ]
+}

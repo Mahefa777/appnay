@@ -1,0 +1,8 @@
+{
+  "etab_token": "8a4319ddb12b7e0157e140d69cd12c063a5662b24eb88a35cfddc2a4e88b2ed97a13c211aa85e938",
+  "pers_token": "e1e179b22d75fd92c76d878ae2d27a64683d049fc810a867054bfc3056fc2190d93ac4c5b1a128fd",
+  "etab_data": "{\"id\":9,\"nom\":\"AUDIT QA\",\"email\":\"audit.qa@salama.mg\",\"adresse\":\"Test\",\"telephone\":\"0340000000\",\"ville\":\"TEST_INF\",\"logo\":null}",
+  "pers_data": "{\"id\":23,\"nom\":\"QA\",\"prenom\":\"Admin\",\"nom_complet\":\"Admin QA\",\"email\":\"qa.admin@salama.mg\",\"poste\":\"admin\",\"etablissement_id\":9}",
+  "bound": "true",
+  "savedAt": "2026-10-05T19:20:38.487Z"
+}

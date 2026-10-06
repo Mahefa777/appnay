@@ -1,0 +1,36 @@
+{
+  "title": "Parcours navigateur 2026-10-04",
+  "summary": {
+    "total": 3,
+    "PASS": 1,
+    "FAIL": 2,
+    "PARTIAL": 0,
+    "SKIP": 0
+  },
+  "rows": [
+    {
+      "id": "E1",
+      "scenario": "ouverture du formulaire patient",
+      "expected": "dialogue avec champs",
+      "actual": "dialogue ouvert",
+      "status": "PASS",
+      "notes": ""
+    },
+    {
+      "id": "E2",
+      "scenario": "creation patient via formulaire",
+      "expected": "toast de succes",
+      "actual": "Veuillez remplir les champs obligatoires",
+      "status": "FAIL",
+      "notes": ""
+    },
+    {
+      "id": "E3",
+      "scenario": "patient cree visible dans la liste",
+      "expected": "nom affiche",
+      "actual": "ABSENT (1554 car.)",
+      "status": "FAIL",
+      "notes": ""
+    }
+  ]
+}
