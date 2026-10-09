@@ -478,12 +478,14 @@ class Consultation extends Model
             'symptoms' => 'nullable|string|max:2000',
             'hdm' => 'nullable|string|max:2000',
             'cat' => 'nullable|string|max:1000',
-            'consultation_fee' => 'nullable|numeric|min:0',
+            'consultation_fee' => 'nullable|numeric|min:0|max:999999.99',
             'payment_status' => 'nullable|in:paye,pending,impaye,non_paye',
             // Montant et statut de paiement réellement persistés : sans ces
             // règles, un PUT les ignorait et les recettes du tableau de bord
             // (SUM(montant) WHERE statut_paiement = 'paye') restaient à zéro.
-            'montant' => 'nullable|numeric|min:0',
+            // Plafond aligné sur la colonne DECIMAL(10,2) : au-delà, MySQL
+            // rejette l'écriture (SQLSTATE 22003) qui remontait en 500.
+            'montant' => 'nullable|numeric|min:0|max:99999999.99',
             'statut_paiement' => 'nullable|in:paye,pending,impaye,non_paye,recu',
             'statut' => 'nullable|in:consultation_generale,hospitalise,traitement_continue,echographie,analyses,planification_familiale,consultation_prenatale',
             
@@ -539,9 +541,9 @@ class Consultation extends Model
             'treatment' => 'sometimes|nullable|string|max:2000',
             'hdm' => 'sometimes|nullable|string|max:2000',
             'cat' => 'sometimes|nullable|string|max:1000',
-            'consultation_fee' => 'sometimes|nullable|numeric|min:0',
+            'consultation_fee' => 'sometimes|nullable|numeric|min:0|max:999999.99',
             'payment_status' => 'sometimes|nullable|in:paye,pending,impaye',
-            'montant' => 'sometimes|nullable|numeric|min:0',
+            'montant' => 'sometimes|nullable|numeric|min:0|max:99999999.99',
             'statut_paiement' => 'sometimes|nullable|in:paye,pending,impaye,non_paye,recu',
             
             // Champs patient

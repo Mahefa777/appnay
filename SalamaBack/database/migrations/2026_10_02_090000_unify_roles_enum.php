@@ -39,10 +39,14 @@ return new class extends Migration
     {
         // 1. Élargissement de l'énum : il doit contenir les nouvelles valeurs
         //    AVANT la mise à jour des lignes, sinon MySQL tronque silencieusement.
-        DB::statement('ALTER TABLE personnel MODIFY COLUMN poste ENUM(' . self::CANONICAL_ENUM . ') NOT NULL');
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::statement('ALTER TABLE personnel MODIFY COLUMN poste ENUM(' . self::CANONICAL_ENUM . ') NOT NULL');
+        }
 
         if (Schema::hasTable('utilisateurs')) {
-            DB::statement('ALTER TABLE utilisateurs MODIFY COLUMN role ENUM(' . self::CANONICAL_ENUM . ") NOT NULL DEFAULT 'infirmier'");
+            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+                DB::statement('ALTER TABLE utilisateurs MODIFY COLUMN role ENUM(' . self::CANONICAL_ENUM . ") NOT NULL DEFAULT 'infirmier'");
+            }
         }
 
         // 2. Normalisation des données existantes
@@ -61,11 +65,19 @@ return new class extends Migration
     {
         // Retour à l'énum historique. Les rôles canoniques sans équivalent
         // direct sont ramenés au rôle soignant le plus proche.
-        DB::statement("ALTER TABLE personnel MODIFY COLUMN poste ENUM('admin','gerant','medecin','docteur','infirmiere','pharmacien','responsable') NOT NULL");
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+
+            DB::statement("ALTER TABLE personnel MODIFY COLUMN poste ENUM('admin','gerant','medecin','docteur','infirmiere','pharmacien','responsable') NOT NULL");
+
+        }
         DB::table('personnel')->where('poste', Roles::SAGEFEMME)->update(['poste' => 'infirmiere']);
 
         if (Schema::hasTable('utilisateurs')) {
-            DB::statement("ALTER TABLE utilisateurs MODIFY COLUMN role ENUM('admin','medecin','infirmier','secretaire','laborantin') NOT NULL DEFAULT 'secretaire'");
+            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+
+                DB::statement("ALTER TABLE utilisateurs MODIFY COLUMN role ENUM('admin','medecin','infirmier','secretaire','laborantin') NOT NULL DEFAULT 'secretaire'");
+
+            }
             DB::table('utilisateurs')->where('role', Roles::SAGEFEMME)->update(['role' => 'secretaire']);
         }
     }

@@ -48,10 +48,15 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('traitements_patients', function (Blueprint $table) {
-            foreach (['sexe', 'patient_id', 'personnel_id'] as $col) {
+            foreach (['sexe', 'personnel_id'] as $col) {
                 if (Schema::hasColumn('traitements_patients', $col)) {
                     $table->dropColumn($col);
                 }
+            }
+            // Drop index BEFORE column to avoid SQLite error
+            if (Schema::hasColumn('traitements_patients', 'patient_id')) {
+                $table->dropIndex('patient_id');
+                $table->dropColumn('patient_id');
             }
         });
 

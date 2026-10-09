@@ -8,6 +8,13 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Table déjà créée par la migration 2026_07_29_110914 (même nom) :
+        // sans cette garde, une base neuve — MySQL comme SQLite — échoue avec
+        // « table subscription_usages already exists ».
+        if (Schema::hasTable('subscription_usages')) {
+            return;
+        }
+
         Schema::create('subscription_usages', function (Blueprint $table) {
             $table->id();
             $table->foreignId('subscription_id')->constrained('subscriptions')->onDelete('cascade');

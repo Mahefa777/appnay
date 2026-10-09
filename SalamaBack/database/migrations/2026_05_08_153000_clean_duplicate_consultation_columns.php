@@ -11,22 +11,43 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('consultations', function (Blueprint $table) {
-            // Supprimer les anciens champs dupliqués qui ne sont plus utilisés
-            $columnsToDrop = [
-                'consultation_date',
-                'consultation_time', 
-                'reason',
-                'symptoms',
-                'diagnosis',
-                'treatment',
-                'notes',
-                'next_follow_up',
-                'status',
-                'consultation_fee',
-                'payment_status'
-            ];
-            
+        if (!Schema::hasTable('consultations')) {
+            return;
+        }
+
+        // Supprimer les anciens champs dupliqués qui ne sont plus utilisés
+        $columnsToDrop = [
+            'consultation_date',
+            'consultation_time', 
+            'reason',
+            'symptoms',
+            'diagnosis',
+            'treatment',
+            'notes',
+            'next_follow_up',
+            'status',
+            'consultation_fee',
+            'payment_status'
+        ];
+
+        // SQLite refuse DROP COLUMN si la colonne est référencée par un index
+        // ("error in index ... after drop column"). On retire donc d'abord les
+        // index qui portent sur les colonnes à supprimer.
+        $indexNames = collect(Schema::getIndexes('consultations'))
+            ->filter(function ($index) use ($columnsToDrop) {
+                return count(array_intersect($index['columns'] ?? [], $columnsToDrop)) > 0;
+            })
+            ->pluck('name');
+
+        if ($indexNames->isNotEmpty()) {
+            Schema::table('consultations', function (Blueprint $table) use ($indexNames) {
+                foreach ($indexNames as $name) {
+                    $table->dropIndex($name);
+                }
+            });
+        }
+
+        Schema::table('consultations', function (Blueprint $table) use ($columnsToDrop) {
             foreach ($columnsToDrop as $column) {
                 if (Schema::hasColumn('consultations', $column)) {
                     $table->dropColumn($column);

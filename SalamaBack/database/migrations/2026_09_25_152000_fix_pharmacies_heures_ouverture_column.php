@@ -39,7 +39,7 @@ return new class extends Migration
             return;
         }
 
-        $maxLength = (int) DB::table('pharmacies')->max(DB::raw('CHAR_LENGTH(heures_ouverture)'));
+        $maxLength = (int) DB::table('pharmacies')->max(DB::raw('length(heures_ouverture)'));
         if ($maxLength > 255) {
             return;
         }

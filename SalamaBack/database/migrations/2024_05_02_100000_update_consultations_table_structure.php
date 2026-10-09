@@ -13,26 +13,50 @@ return new class extends Migration
     {
         // Vérifier si la table existe avant de la modifier
         if (Schema::hasTable('consultations')) {
-            Schema::table('consultations', function (Blueprint $table) {
-                // Ajouter les nouveaux champs spécifiés
-                $table->date('date')->after('id'); // Date de consultation
-                $table->time('heure')->after('date'); // Heure de consultation
-                $table->string('nom')->after('heure'); // Nom du patient
-                $table->string('prenom')->after('nom'); // Prénom du patient
-                $table->integer('age')->nullable()->after('prenom'); // Âge du patient
-                $table->enum('sexe', ['M', 'F', 'Autre'])->nullable()->after('age'); // Sexe du patient
-                $table->text('adresse')->nullable()->after('sexe'); // Adresse du patient
-                $table->string('telephone', 20)->nullable()->after('adresse'); // Téléphone du patient
-                $table->string('profession')->nullable()->after('telephone'); // Profession du patient
-                $table->date('ddr')->nullable()->after('profession'); // Date des dernières règles
-                $table->date('dpa')->nullable()->after('ddr'); // Date présumée d'accouchement
-                $table->text('observations')->nullable()->after('dpa'); // Observations générales
-                $table->json('signe_vitaux')->nullable()->after('observations'); // Signes vitaux (JSON)
-                $table->string('equipe_garde')->nullable()->after('signe_vitaux'); // Équipe de garde
-                $table->text('prescription')->nullable()->after('equipe_garde'); // Prescription médicale
-                
+
+            // SQLite refuse DROP COLUMN si la colonne est référencée par un
+            // index ("error in index ... after drop column") : on retire
+            // d'abord les index portant sur ces colonnes.
+            $legacy = ['consultation_date', 'consultation_time', 'reason', 'symptoms'];
+            $present = array_values(array_filter($legacy, fn ($c) => Schema::hasColumn('consultations', $c)));
+
+            if ($present) {
+                $indexNames = collect(Schema::getIndexes('consultations'))
+                    ->filter(fn ($index) => count(array_intersect($index['columns'] ?? [], $present)) > 0)
+                    ->pluck('name');
+
+                if ($indexNames->isNotEmpty()) {
+                    Schema::table('consultations', function (Blueprint $table) use ($indexNames) {
+                        foreach ($indexNames as $name) {
+                            $table->dropIndex($name);
+                        }
+                    });
+                }
+            }
+
+            Schema::table('consultations', function (Blueprint $table) use ($present) {
+                // Ajouter les nouveaux champs spécifiés, uniquement s'ils sont
+                // absents (une colonne déjà présente ferait échouer la migration).
+                if (!Schema::hasColumn('consultations', 'date'))       $table->date('date');
+                if (!Schema::hasColumn('consultations', 'heure'))      $table->time('heure');
+                if (!Schema::hasColumn('consultations', 'nom'))        $table->string('nom');
+                if (!Schema::hasColumn('consultations', 'prenom'))     $table->string('prenom');
+                if (!Schema::hasColumn('consultations', 'age'))        $table->integer('age')->nullable();
+                if (!Schema::hasColumn('consultations', 'sexe'))       $table->enum('sexe', ['M', 'F', 'Autre'])->nullable();
+                if (!Schema::hasColumn('consultations', 'adresse'))    $table->text('adresse')->nullable();
+                if (!Schema::hasColumn('consultations', 'telephone'))  $table->string('telephone', 20)->nullable();
+                if (!Schema::hasColumn('consultations', 'profession')) $table->string('profession')->nullable();
+                if (!Schema::hasColumn('consultations', 'ddr'))        $table->date('ddr')->nullable();
+                if (!Schema::hasColumn('consultations', 'dpa'))        $table->date('dpa')->nullable();
+                if (!Schema::hasColumn('consultations', 'observations')) $table->text('observations')->nullable();
+                if (!Schema::hasColumn('consultations', 'signe_vitaux')) $table->json('signe_vitaux')->nullable();
+                if (!Schema::hasColumn('consultations', 'equipe_garde')) $table->string('equipe_garde')->nullable();
+                if (!Schema::hasColumn('consultations', 'prescription')) $table->text('prescription')->nullable();
+
                 // Supprimer les anciens champs qui ne sont plus nécessaires
-                $table->dropColumn(['consultation_date', 'consultation_time', 'reason', 'symptoms']);
+                foreach ($present as $column) {
+                    $table->dropColumn($column);
+                }
             });
         }
     }

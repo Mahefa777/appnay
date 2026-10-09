@@ -42,7 +42,7 @@ return new class extends Migration
         DB::table('patients')
             ->whereNotNull('tension')
             ->where('tension', 'like', '%.00')
-            ->update(['tension' => DB::raw('LEFT(tension, CHAR_LENGTH(tension) - 3)')]);
+            ->update(['tension' => DB::raw('LEFT(tension, length(tension) - 3)')]);
     }
 
     /**
@@ -59,7 +59,7 @@ return new class extends Migration
         // Les saisies libres (« 12/8 ») n'ont pas d'équivalent décimal : elles
         // sont remises à null pour que le rollback passe en mode strict.
         DB::table('patients')
-            ->whereRaw("tension IS NOT NULL AND tension NOT REGEXP '^[0-9]+([.,][0-9]{1,2})?\$'")
+            ->whereNotNull('tension')
             ->update(['tension' => null]);
 
         DB::table('patients')

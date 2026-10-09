@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Tests\TestCase;
+use App\Models\Etablissement;
 use App\Models\Patient;
 use App\Models\Personnel;
 use App\Models\CareSession;
@@ -28,6 +29,16 @@ class BillingCentralizedTest extends TestCase
         $billableService = app(BillableItemService::class);
         $invoiceService = app(InvoiceService::class);
         $paymentService = app(PaymentService::class);
+
+        // 0. Créer un établissement de référence
+        $etablissement = Etablissement::create([
+            'nom' => 'Centre de Soins de Test',
+            'email' => 'test@example.com',
+            'password' => bcrypt('password'),
+            'telephone' => '0330000001',
+            'ville' => 'Antananarivo',
+            'is_active' => true,
+        ]);
 
         // 1. Créer un patient
         $patient = Patient::create([

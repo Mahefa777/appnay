@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Tests\TestCase;
+use App\Models\Etablissement;
 use App\Models\Patient;
 use App\Models\Invoice;
 use App\Services\CareSessionService;
@@ -25,6 +26,24 @@ class InvoiceNumberingTest extends TestCase
         $sessionService = app(CareSessionService::class);
         $billableService = app(BillableItemService::class);
         $invoiceService = app(InvoiceService::class);
+
+        // 0. Créer les établissements de référence
+        $etablissement1 = Etablissement::create([
+            'nom' => 'Centre A',
+            'email' => 'centre_a@example.com',
+            'password' => bcrypt('password'),
+            'telephone' => '0330000001',
+            'ville' => 'Antananarivo',
+            'is_active' => true,
+        ]);
+        $etablissement2 = Etablissement::create([
+            'nom' => 'Centre B',
+            'email' => 'centre_b@example.com',
+            'password' => bcrypt('password'),
+            'telephone' => '0330000002',
+            'ville' => 'Toamasina',
+            'is_active' => true,
+        ]);
 
         $numbers = [];
 
@@ -70,7 +89,28 @@ class InvoiceNumberingTest extends TestCase
         $billableService = app(BillableItemService::class);
         $invoiceService = app(InvoiceService::class);
 
+        // 0. Créer les établissements de référence
+        Etablissement::create([
+            'nom' => 'Centre A',
+            'email' => 'centre_a@example.com',
+            'password' => bcrypt('password'),
+            'telephone' => '0330000001',
+            'ville' => 'Antananarivo',
+            'is_active' => true,
+        ]);
+        Etablissement::create([
+            'nom' => 'Centre B',
+            'email' => 'centre_b@example.com',
+            'password' => bcrypt('password'),
+            'telephone' => '0330000002',
+            'ville' => 'Toamasina',
+            'is_active' => true,
+        ]);
+
         // Facture préexistante de l'établissement 1 occupant le premier numéro du jour
+        $invoiceService = app(InvoiceService::class);
+
+        // L'établissement 2 crée ensuite sa facture
         $patient1 = Patient::create([
             'nom' => 'Randria',
             'prenom' => 'Paul',

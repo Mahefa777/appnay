@@ -5,9 +5,24 @@ use App\Http\Controllers\Controller;
 use App\Models\Etablissement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class EtablissementAuthController extends Controller
 {
+    /**
+     * `$request->validate()` lève une ValidationException, qui EST une
+     * Exception : le catch ci-dessous la capturait et la transformait en 500.
+     * On la traite à part pour renvoyer un 422 correct (contrat d'API).
+     */
+    private function validationResponse(ValidationException $e): \Illuminate\Http\JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => collect($e->errors())->flatten()->first() ?? 'Données invalides',
+            'errors'  => $e->errors(),
+        ], 422);
+    }
+
     public function login(Request $request)
     {
         try {
@@ -71,6 +86,8 @@ class EtablissementAuthController extends Controller
                 ] : null,
             ]);
 
+        } catch (ValidationException $e) {
+            return $this->validationResponse($e);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -205,6 +222,8 @@ class EtablissementAuthController extends Controller
                     'email' => $etablissement->email,
                 ],
             ], 201);
+        } catch (ValidationException $e) {
+            return $this->validationResponse($e);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

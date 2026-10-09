@@ -16,9 +16,16 @@ class DashboardStatsCompatibilityTest extends TestCase
     {
         parent::setUp();
 
+        // Supprimer la table patients si elle a été créée par les migrations
+        // car le test en recrée une avec une structure simplifiée.
+        if (Schema::hasTable('patients')) {
+            Schema::drop('patients');
+        }
+
         Schema::create('patients', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('etablissement_id')->nullable();
+            $table->char('sexe', 1)->nullable();
             $table->timestamps();
         });
     }

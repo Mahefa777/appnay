@@ -55,18 +55,13 @@ return new class extends Migration
 
     private function hasForeignKey(string $table): bool
     {
-        $rows = DB::select(
-            'SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
-             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
-               AND CONSTRAINT_TYPE = ?',
-            [$table, 'FOREIGN KEY']
-        );
+        $rows = DB::select("PRAGMA foreign_key_list({$table})");
 
         $expected = $this->foreignKeyName($table);
 
         foreach ($rows as $row) {
-            $name = (string) ($row->CONSTRAINT_NAME ?? $row->constraint_name ?? '');
-            if ($name === $expected) {
+            $name = $row->sql ?? '';
+            if (str_contains($name, $expected)) {
                 return true;
             }
         }

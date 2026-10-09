@@ -10,6 +10,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (!in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         DB::statement("ALTER TABLE invoices MODIFY COLUMN status 
             ENUM('draft','issued','sent','partially_paid','paid','overdue','cancelled') 
             NOT NULL DEFAULT 'draft'");
@@ -20,6 +24,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (!in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
         DB::statement("ALTER TABLE invoices MODIFY COLUMN status 
             ENUM('draft','sent','paid','overdue','cancelled') 
             NOT NULL DEFAULT 'draft'");
