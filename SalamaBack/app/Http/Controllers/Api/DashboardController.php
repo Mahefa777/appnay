@@ -217,7 +217,7 @@ class DashboardController extends Controller
             COUNT(*) as patients_count,
             SUM(CASE WHEN sexe = "M" THEN 1 ELSE 0 END) as patients_hommes,
             SUM(CASE WHEN sexe = "F" THEN 1 ELSE 0 END) as patients_femmes,
-            SUM(CASE WHEN DATE(created_at) = DATE('now') THEN 1 ELSE 0 END) as patients_today
+            SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) as patients_today
         ');
 
         if ($etablissementId) {
@@ -304,8 +304,8 @@ class DashboardController extends Controller
             COUNT(*) as registre_pf_count,
             SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END) as registre_pf_today,
             SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) = ? THEN 1 ELSE 0 END) as rdv_aujourdhui,
-            SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) > DATE('now') AND DATE(rdv) <= DATE(DATE('now'), '+7 days') THEN 1 ELSE 0 END) as rdv_avenir,
-            SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) < DATE('now') THEN 1 ELSE 0 END) as rdv_en_retard
+            SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) > CURDATE() AND DATE(rdv) <= DATE_ADD(CURDATE(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) as rdv_avenir,
+            SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) < CURDATE() THEN 1 ELSE 0 END) as rdv_en_retard
         ', [$today->format('Y-m-d'), $today->format('Y-m-d')]);
 
         if ($etablissementId) {
