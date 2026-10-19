@@ -37,19 +37,25 @@ return new class extends Migration
 
     public function up(): void
     {
-        // 1. Élargissement de l'énum : il doit contenir les nouvelles valeurs
-        //    AVANT la mise à jour des lignes, sinon MySQL tronque silencieusement.
-        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
-            DB::statement('ALTER TABLE personnel MODIFY COLUMN poste ENUM(' . self::CANONICAL_ENUM . ') NOT NULL');
+        $isMysql = in_array(DB::getDriverName(), ['mysql', 'mariadb'], true);
+
+        // 1. Élargir l'énum pour accueillir À LA FOIS les valeurs historiques et
+        //    les rôles canoniques. On ne peut pas restreindre directement aux
+        //    seuls canoniques : tant que `gerant`/`docteur`/`infirmiere`/
+        //    `responsable` subsistent dans les lignes, MySQL lève « Data
+        //    truncated » et la migration échoue (c'était le comportement initialement
+        //    constaté). On élargit d'abord, on normalise, puis on restreint.
+        if ($isMysql) {
+            $legacyEtCanonique = "'admin','medecin','infirmier','sagefemme','pharmacien','gerant','responsable','docteur','infirmiere'";
+            DB::statement('ALTER TABLE personnel MODIFY COLUMN poste ENUM(' . $legacyEtCanonique . ') NOT NULL');
         }
 
-        if (Schema::hasTable('utilisateurs')) {
-            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
-                DB::statement('ALTER TABLE utilisateurs MODIFY COLUMN role ENUM(' . self::CANONICAL_ENUM . ") NOT NULL DEFAULT 'infirmier'");
-            }
+        if (Schema::hasTable('utilisateurs') && $isMysql) {
+            $legacyEtCanoniqueRoles = "'admin','medecin','infirmier','sagefemme','pharmacien','secretaire','laborantin'";
+            DB::statement('ALTER TABLE utilisateurs MODIFY COLUMN role ENUM(' . $legacyEtCanoniqueRoles . ") NOT NULL DEFAULT 'infirmier'");
         }
 
-        // 2. Normalisation des données existantes
+        // 2. Normalisation des données existantes vers les rôles canoniques
         foreach (self::POSTE_MAP as $ancien => $nouveau) {
             DB::table('personnel')->where('poste', $ancien)->update(['poste' => $nouveau]);
         }
@@ -58,6 +64,16 @@ return new class extends Migration
             foreach (self::ROLE_MAP as $ancien => $nouveau) {
                 DB::table('utilisateurs')->where('role', $ancien)->update(['role' => $nouveau]);
             }
+        }
+
+        // 3. Restreindre l'énum aux seuls rôles canoniques : les données sont
+        //    désormais toutes conformes, plus aucun risque de troncature.
+        if ($isMysql) {
+            DB::statement('ALTER TABLE personnel MODIFY COLUMN poste ENUM(' . self::CANONICAL_ENUM . ') NOT NULL');
+        }
+
+        if (Schema::hasTable('utilisateurs') && $isMysql) {
+            DB::statement('ALTER TABLE utilisateurs MODIFY COLUMN role ENUM(' . self::CANONICAL_ENUM . ") NOT NULL DEFAULT 'infirmier'");
         }
     }
 

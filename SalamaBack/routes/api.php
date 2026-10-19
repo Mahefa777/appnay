@@ -542,8 +542,8 @@ Route::prefix('inventory')->group(function () {
 });
 
 // â”€â”€ Auth Ã‰tablissement (public â€” pas besoin d'Ãªtre connectÃ©) â”€â”€
-Route::post('/etablissement/login',            [EtablissementAuthController::class, 'login']);
-Route::post('/etablissement/login-with-code',  [App\Http\Controllers\Api\InvitationCodeController::class, 'loginWithCode']);
+Route::post('/etablissement/login',            [EtablissementAuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/etablissement/login-with-code',  [App\Http\Controllers\Api\InvitationCodeController::class, 'loginWithCode'])->middleware('throttle:10,1');
 Route::get('/etablissement/verify-token',      [EtablissementAuthController::class, 'verifyToken']);
 
 // â”€â”€ Mon abonnement (Ã©tablissement & personnel) â”€â”€

@@ -18,7 +18,6 @@ const MODULE_DEFINITIONS = {
   settings: { name: 'Paramètres du centre', desc: 'Configuration de l\'établissement' },
   pharmacy: { name: 'Pharmacie & Médicaments', desc: 'Gestion des stocks et délivrance' },
   waiting_queue: { name: "File d'attente", desc: 'Gestion du flux de patients en direct' },
-  medical_documents: { name: 'Documents médicaux', desc: 'Archivage et pièces jointes' },
   multi_location: { name: 'Multi-sites', desc: 'Gestion de plusieurs établissements' },
   registre_pf: { name: 'Registre PF', desc: 'Planification familiale' },
   registre_cpn: { name: 'Registre CPN / Échographie', desc: 'Consultations prénatales et échographies' },

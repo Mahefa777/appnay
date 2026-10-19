@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { toast } from 'sonner';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft } from 'lucide-react';
 
 export default function SuperadminEtablissementCreatePage({ enabled = false }) {
   const [form, setForm] = useState({
@@ -89,6 +89,15 @@ export default function SuperadminEtablissementCreatePage({ enabled = false }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-2xl bg-white rounded-3xl shadow-lg p-8">
+        <div className="mb-8">
+          <Link
+            to="/tritor52"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-gray-700 bg-white rounded-lg border border-gray-300 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Dashboard
+          </Link>
+        </div>
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold text-gray-900">Créer un établissement</h1>
           <p className="text-gray-500 mt-2">

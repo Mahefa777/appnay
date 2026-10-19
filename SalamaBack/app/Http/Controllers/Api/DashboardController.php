@@ -213,12 +213,15 @@ class DashboardController extends Controller
      */
     private function getPatientStats(?int $etablissementId): array
     {
+        // Bindings plutôt que CURDATE() : cette fonction SQL appartient à MySQL
+        // et n'existe pas sur SQLite (tests). `DATE(created_at)` = 'YYYY-MM-DD'
+        // est portable et se compare à une date liée côté PHP.
         $query = Patient::selectRaw('
             COUNT(*) as patients_count,
-            SUM(CASE WHEN sexe = "M" THEN 1 ELSE 0 END) as patients_hommes,
-            SUM(CASE WHEN sexe = "F" THEN 1 ELSE 0 END) as patients_femmes,
-            SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) as patients_today
-        ');
+            SUM(CASE WHEN sexe = ? THEN 1 ELSE 0 END) as patients_hommes,
+            SUM(CASE WHEN sexe = ? THEN 1 ELSE 0 END) as patients_femmes,
+            SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END) as patients_today
+        ', ['M', 'F', Carbon::now()->toDateString()]);
 
         if ($etablissementId) {
             $query->where('etablissement_id', $etablissementId);
@@ -300,13 +303,22 @@ class DashboardController extends Controller
      */
     private function getRegistrePfStats(Carbon $today, ?int $etablissementId): array
     {
+        // Bindings plutôt que CURDATE()/DATE_ADD() (syntaxe MySQL non portable
+        // sur SQLite). `DATE(x) = ?` compare à la date formatée côté PHP, et la
+        // date de fin d'horizon est calculée avec Carbon (J+7) au lieu de SQL.
         $query = RegistrePf::selectRaw('
             COUNT(*) as registre_pf_count,
             SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END) as registre_pf_today,
             SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) = ? THEN 1 ELSE 0 END) as rdv_aujourdhui,
-            SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) > CURDATE() AND DATE(rdv) <= DATE_ADD(CURDATE(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) as rdv_avenir,
-            SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) < CURDATE() THEN 1 ELSE 0 END) as rdv_en_retard
-        ', [$today->format('Y-m-d'), $today->format('Y-m-d')]);
+            SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) > ? AND DATE(rdv) <= ? THEN 1 ELSE 0 END) as rdv_avenir,
+            SUM(CASE WHEN rdv IS NOT NULL AND DATE(rdv) < ? THEN 1 ELSE 0 END) as rdv_en_retard
+        ', [
+            $today->format('Y-m-d'),
+            $today->format('Y-m-d'),
+            $today->format('Y-m-d'),
+            $today->copy()->addDays(7)->format('Y-m-d'),
+            $today->format('Y-m-d'),
+        ]);
 
         if ($etablissementId) {
             $query->where('etablissement_id', $etablissementId);

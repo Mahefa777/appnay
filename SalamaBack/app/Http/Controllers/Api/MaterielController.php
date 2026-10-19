@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -11,17 +10,17 @@ use Illuminate\Http\JsonResponse;
 class MaterielController extends Controller
 {
     /**
-     * Récupère l'établissement_id du personnel authentifié ou depuis le token d'établissement.
+     * RÃ©cupÃ¨re l'Ã©tablissement_id du personnel authentifiÃ© ou depuis le token d'Ã©tablissement.
      */
     private function getEtablissementId(): ?int
     {
-        // Essayer d'abord depuis l'utilisateur authentifié (personnel)
+        // Essayer d'abord depuis l'utilisateur authentifiÃ© (personnel)
         $personnel = auth()->user() ?? request()->user();
         if ($personnel && isset($personnel->etablissement_id)) {
             return (int) $personnel->etablissement_id;
         }
 
-        // Sinon, essayer depuis le token d'établissement dans le header
+        // Sinon, essayer depuis le token d'Ã©tablissement dans le header
         $token = request()->header('X-Etablissement-Token') ?? request()->bearerToken();
         if ($token) {
             $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
@@ -36,15 +35,15 @@ class MaterielController extends Controller
     }
 
     /**
-     * Afficher la liste des matériels
+     * Afficher la liste des matÃ©riels
      */
     public function index(Request $request): JsonResponse
     {
         $query = Materiel::with('composants');
 
-        // Filtrer par établissement si la colonne existe
+        // Filtrer par Ã©tablissement si la colonne existe
         $etablissementId = $this->getEtablissementId();
-        $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiels', 'etablissement_id');
+        $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiel', 'etablissement_id');
         if ($hasEtablissementColumn && $etablissementId) {
             $query->where('etablissement_id', $etablissementId);
         }
@@ -55,7 +54,7 @@ class MaterielController extends Controller
             $query->where('nom', 'LIKE', "%{$search}%");
         }
 
-        // Filtrage par catégorie
+        // Filtrage par catÃ©gorie
         if ($request->filled('categorie')) {
             $query->where('categorie', $request->get('categorie'));
         }
@@ -85,7 +84,7 @@ class MaterielController extends Controller
     }
 
     /**
-     * Créer un nouveau matériel
+     * CrÃ©er un nouveau matÃ©riel
      */
     public function store(Request $request): JsonResponse
     {
@@ -99,14 +98,14 @@ class MaterielController extends Controller
                 'composants'  => 'nullable|array',
             ]);
 
-            // Séparer composants du reste
+            // SÃ©parer composants du reste
             $composants = $validated['composants'] ?? [];
             unset($validated['composants']);
 
-            // Créer le matériel
+            // CrÃ©er le matÃ©riel
             $materiel = Materiel::create($validated);
 
-            // Créer les composants si présents
+            // CrÃ©er les composants si prÃ©sents
             if (!empty($composants)) {
                 foreach ($composants as $composant) {
                     if (!empty($composant['nom_composant'])) {
@@ -119,7 +118,7 @@ class MaterielController extends Controller
             return response()->json([
                 'success' => true,
                 'data'    => $materiel->load('composants'),
-                'message' => 'Matériel créé avec succès'
+                'message' => 'MatÃ©riel crÃ©Ã© avec succÃ¨s'
             ], 201);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -137,7 +136,7 @@ class MaterielController extends Controller
     }
 
     /**
-     * Afficher un matériel spécifique
+     * Afficher un matÃ©riel spÃ©cifique
      */
     public function show($id): JsonResponse
     {
@@ -150,7 +149,7 @@ class MaterielController extends Controller
     }
 
     /**
-     * Mettre à jour un matériel
+     * Mettre Ã  jour un matÃ©riel
      */
     public function update(Request $request, $id): JsonResponse
     {
@@ -183,19 +182,19 @@ class MaterielController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => $materiel,
-                'message' => 'Matériel mis à jour avec succès'
+                'message' => 'MatÃ©riel mis Ã  jour avec succÃ¨s'
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la mise à jour: ' . $e->getMessage()
+                'message' => 'Erreur lors de la mise Ã  jour: ' . $e->getMessage()
             ], 500);
         }
     }
 
     /**
-     * Supprimer un matériel
+     * Supprimer un matÃ©riel
      */
     public function destroy($id): JsonResponse
     {
@@ -206,7 +205,7 @@ class MaterielController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Matériel supprimé avec succès'
+                'message' => 'MatÃ©riel supprimÃ© avec succÃ¨s'
             ]);
 
         } catch (\Exception $e) {
@@ -218,7 +217,7 @@ class MaterielController extends Controller
     }
 
     /**
-     * Obtenir les catégories disponibles
+     * Obtenir les catÃ©gories disponibles
      */
     public function categories(): JsonResponse
     {
@@ -228,9 +227,9 @@ class MaterielController extends Controller
                 ->distinct()
                 ->orderBy('categorie');
 
-            // Filtrer par établissement si la colonne existe
+            // Filtrer par Ã©tablissement si la colonne existe
             $etablissementId = $this->getEtablissementId();
-            $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiels', 'etablissement_id');
+            $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiel', 'etablissement_id');
             if ($hasEtablissementColumn && $etablissementId) {
                 $query->where('etablissement_id', $etablissementId);
             }
@@ -244,7 +243,7 @@ class MaterielController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la récupération des catégories: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la rÃ©cupÃ©ration des catÃ©gories: ' . $e->getMessage(),
                 'data' => []
             ], 500);
         }
@@ -258,9 +257,9 @@ class MaterielController extends Controller
         try {
             $base = Materiel::query();
 
-            // Filtrer par établissement si la colonne existe
+            // Filtrer par Ã©tablissement si la colonne existe
             $etablissementId = $this->getEtablissementId();
-            $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiels', 'etablissement_id');
+            $hasEtablissementColumn = \Illuminate\Support\Facades\Schema::hasColumn('materiel', 'etablissement_id');
             if ($hasEtablissementColumn && $etablissementId) {
                 $base->where('etablissement_id', $etablissementId);
             }
@@ -282,7 +281,7 @@ class MaterielController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la récupération des statistiques: ' . $e->getMessage(),
+                'message' => 'Erreur lors de la rÃ©cupÃ©ration des statistiques: ' . $e->getMessage(),
                 'data' => [
                     'total' => 0,
                     'ensembles' => 0,

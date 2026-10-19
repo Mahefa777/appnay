@@ -94,8 +94,8 @@ class SubscriptionPlanSeeder extends Seeder
             'name' => 'premium',
             'display_name' => 'Premium',
             'description' => 'Plan complet avec tous les modules - Pour centres médicaux avancés',
-            'price_monthly' => 79000, // 79 000 Ar/mois
-            'price_yearly' => 790000, // 790 000 Ar/an (2 mois offerts)
+            'price_monthly' => 50000, // 80 000 Ar/mois
+            'price_yearly' => 80000, // 79 000 Ar/an
             'trial_days' => 30,
             'is_active' => true,
             'is_popular' => true,

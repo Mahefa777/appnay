@@ -259,21 +259,11 @@ class Consultation extends Model
         return $this->attributes['montant'] ?? null;
     }
 
-    /**
-     * Mutator: map `notes` attribute to `hdm` DB column (observations).
-     */
-    public function setNotesAttribute($value)
-    {
-        $this->attributes['hdm'] = $value;
-    }
-
-    /**
-     * Accessor: return `hdm` when reading `notes`.
-     */
-    public function getNotesAttribute()
-    {
-        return $this->attributes['hdm'] ?? null;
-    }
+    // `notes` possède désormais sa propre colonne TEXT (cf. migration
+    // 2026_10_15_000000). On ne le redirige plus vers `hdm` : ce faisant,
+    // l'ancien mutateur écrasait « Histoire de la Maladie » et l'accessor
+    // (absent de $appends) n'était jamais sérialisé — les observations
+    // saisies n'étaient donc jamais relues côté API.
 
     /**
      * Obtenir le patient de la consultation

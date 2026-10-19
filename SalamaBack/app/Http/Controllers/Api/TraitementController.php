@@ -66,11 +66,13 @@ class TraitementController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // `age` est un INT en base et le front l'envoie en int (parseInt) :
+        // la règle `string` rejetait le payload en 422 et rien n'était inséré.
         $request->validate([
             'patient_id'   => 'nullable|integer|exists:patients,id',
             'nom'          => 'required|string|max:100',
             'prenom'       => 'required|string|max:100',
-            'age'          => 'nullable|string|max:10',
+            'age'          => 'nullable|integer|min:0|max:150',
             'adresse'      => 'nullable|string|max:255',
             'profession'   => 'nullable|string|max:100',
             'telephone'    => 'nullable|string|max:100',
@@ -316,11 +318,12 @@ class TraitementController extends Controller
     {
         $dossier = TraitementPatient::findOrFail($id);
 
+        // `age` est un INT en base : accepter int + string numérique (serialiserPlanPourApi envoie une string).
         $request->validate([
             'patient_id'   => 'nullable|integer|exists:patients,id',
             'nom'          => 'required|string|max:100',
             'prenom'       => 'required|string|max:100',
-            'age'          => 'nullable|string|max:10',
+            'age'          => 'nullable|integer|min:0|max:150',
             'adresse'      => 'nullable|string|max:255',
             'profession'   => 'nullable|string|max:100',
             'telephone'    => 'nullable|string|max:100',

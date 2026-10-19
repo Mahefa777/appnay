@@ -1,10 +1,23 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api, { apiService } from '../services/api.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { toast } from 'sonner';
-import { CreditCard, Users, Package, CheckCircle2, XCircle, AlertTriangle, Search, ChevronLeft, ChevronRight, Crown, Building2, CalendarDays, RotateCcw, Ban, Plus, Sparkles } from 'lucide-react';
+import { CreditCard, Users, Package, CheckCircle2, XCircle, AlertTriangle, Search, ChevronLeft, ChevronRight, Crown, Building2, CalendarDays, RotateCcw, Ban, Plus, Sparkles, ArrowLeft } from 'lucide-react';
 import { Spinner } from '../components/ui/Spinner.jsx';
+
+// ── AFFICHAGE UNIQUEMENT : modules masqués des cartes Plans (logique métier inchangée) ──
+const HIDDEN_PLAN_MODULES = {
+  standard: ['laboratory'],
+  premium: ['laboratory', 'medical_documents'],
+};
+
+const isModuleVisibleInPlan = (plan, mod) => {
+  const planName = (plan?.name || '').toLowerCase();
+  const hidden = HIDDEN_PLAN_MODULES[planName] || [];
+  return !hidden.includes(mod?.module_key);
+};
 
 const STATUS_STYLES = {
   active:    { bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500', label: 'Actif' },
@@ -264,9 +277,18 @@ export default function SubscriptionsManagementPage() {
           <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Abonnements</h1>
           <p className="text-sm text-gray-500 mt-1">Gérez les plans et abonnements des établissements</p>
         </div>
-        <Button onClick={() => setShowAssignModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm h-10 px-5">
-          <Crown className="w-4 h-4 mr-2" /> Assigner un plan
-        </Button>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/tritor52"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-gray-700 bg-white rounded-lg border border-gray-300 hover:bg-gray-50 hover:text-gray-900 transition-colors h-10"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Dashboard
+          </Link>
+          <Button onClick={() => setShowAssignModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm h-10 px-5">
+            <Crown className="w-4 h-4 mr-2" /> Assigner un plan
+          </Button>
+        </div>
       </div>
 
       {/* ── Stats ── */}
@@ -456,7 +478,7 @@ export default function SubscriptionsManagementPage() {
                     <div>
                       <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Modules</p>
                       <div className="flex flex-wrap gap-1.5">
-                        {(plan.enabled_modules || []).map(mod => (
+                        {(plan.enabled_modules || []).filter(mod => isModuleVisibleInPlan(plan, mod)).map(mod => ( // AFFICHAGE UNIQUEMENT
                           <span key={mod.module_key} className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-md">
                             <CheckCircle2 className="w-3 h-3" /> {mod.module_name}
                           </span>
@@ -649,7 +671,7 @@ export default function SubscriptionsManagementPage() {
                   {[
                     { key: 'max_patients', label: 'Patients max' },
                     { key: 'max_staff', label: 'Personnel max' },
-                    { key: 'max_locations', label: 'Sites max' },
+                    { key: 'max_locations', label: 'Si--tes max' },
                     { key: 'max_storage_mb', label: 'Stockage (Mo) max' },
                   ].map(field => (
                     <div key={field.key}>

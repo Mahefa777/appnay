@@ -10,6 +10,7 @@ import { LimitAlertProvider } from './contexts/LimitAlertContext.jsx';
 import { ForcedLogoutProvider } from './contexts/ForcedLogoutContext.jsx';
 import { Toaster } from 'sonner';
 import ModuleGuard from './components/ModuleGuard.jsx';
+import RoleGuard from './components/RoleGuard.jsx';
 import LimitAlertHandler from './components/LimitAlertHandler.jsx';
 import ForcedLogoutHandler from './components/ForcedLogoutHandler.jsx';
 import LimitChecker from './components/LimitChecker.jsx';
@@ -412,19 +413,29 @@ function AppRouter() {
 
             <Route
               path="/users"
-              element={<UsersPage />}
+              element={
+                <RoleGuard roles={['admin']}>
+                  <UsersPage />
+                </RoleGuard>
+              }
             />
 
             <Route
               path="/settings"
-              element={<SettingsPage />}
+              element={
+                <RoleGuard roles={['admin']}>
+                  <SettingsPage />
+                </RoleGuard>
+              }
             />
 
             <Route
               path="/transactions"
               element={
                 <ModuleGuard module="billing">
-                  <TransactionsPage />
+                  <RoleGuard roles={['admin']}>
+                    <TransactionsPage />
+                  </RoleGuard>
                 </ModuleGuard>
               }
             />
@@ -433,7 +444,9 @@ function AppRouter() {
               path="/transactions/dashboard"
               element={
                 <ModuleGuard module="billing">
-                  <FinancialDashboardPage />
+                  <RoleGuard roles={['admin']}>
+                    <FinancialDashboardPage />
+                  </RoleGuard>
                 </ModuleGuard>
               }
             />
@@ -452,7 +465,9 @@ function AppRouter() {
               path="/financial-audit"
               element={
                 <ModuleGuard module="billing">
-                  <FinancialAuditPage />
+                  <RoleGuard roles={['admin']}>
+                    <FinancialAuditPage />
+                  </RoleGuard>
                 </ModuleGuard>
               }
             />
@@ -461,7 +476,9 @@ function AppRouter() {
               path="/payments"
               element={
                 <ModuleGuard module="billing">
-                  <PaymentsPage />
+                  <RoleGuard roles={['admin']}>
+                    <PaymentsPage />
+                  </RoleGuard>
                 </ModuleGuard>
               }
             />
@@ -479,14 +496,20 @@ function AppRouter() {
               path="/multi-location"
               element={
                 <ModuleGuard module="multi_location">
-                  <MultiLocationPage />
+                  <RoleGuard roles={['admin']}>
+                    <MultiLocationPage />
+                  </RoleGuard>
                 </ModuleGuard>
               }
             />
 
             <Route
               path="/mon-abonnement"
-              element={<EstablishmentSubscriptionPage />}
+              element={
+                <RoleGuard roles={['admin']}>
+                  <EstablishmentSubscriptionPage />
+                </RoleGuard>
+              }
             />
 
             <Route

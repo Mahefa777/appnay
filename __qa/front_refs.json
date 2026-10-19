@@ -1,0 +1,1033 @@
+{
+ "components/AdvancedConsultationModal.jsx": [],
+ "components/ConsultationModal.jsx": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\AdvancedConsultationModal.jsx",
+   "lines": [
+    "AdvancedConsultationModal.jsx:34: export default function AdvancedConsultationModal({"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\OptimizedConsultationModal.jsx",
+   "lines": [
+    "OptimizedConsultationModal.jsx:134: export default function OptimizedConsultationModal({ isOpen, onClose, onSuccess, editingConsultation }) {"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\PatientSearchInput.jsx",
+   "lines": [
+    "PatientSearchInput.jsx:10: * Reproduit le fonctionnement validé dans SimpleConsultationModal :"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\SimpleConsultationModal.jsx",
+   "lines": [
+    "SimpleConsultationModal.jsx:104: export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, editingConsultation, prefillPatient }) {"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\ConsultationsPageDebug.jsx",
+   "lines": [
+    "ConsultationsPageDebug.jsx:27: import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';",
+    "ConsultationsPageDebug.jsx:512: <SimpleConsultationModal"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPage.jsx",
+   "lines": [
+    "ConsultationsPage.jsx:29: import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';",
+    "ConsultationsPage.jsx:420: <SimpleConsultationModal",
+    "ConsultationsPage.jsx:460: <SimpleConsultationModal"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageOptimized.jsx",
+   "lines": [
+    "ConsultationsPageOptimized.jsx:26: import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';",
+    "ConsultationsPageOptimized.jsx:380: <SimpleConsultationModal"
+   ]
+  }
+ ],
+ "components/OptimizedConsultationModal.jsx": [],
+ "components/SimpleConsultationModal.jsx": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\PatientSearchInput.jsx",
+   "lines": [
+    "PatientSearchInput.jsx:10: * Reproduit le fonctionnement validé dans SimpleConsultationModal :"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\ConsultationsPageDebug.jsx",
+   "lines": [
+    "ConsultationsPageDebug.jsx:27: import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';",
+    "ConsultationsPageDebug.jsx:512: <SimpleConsultationModal"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPage.jsx",
+   "lines": [
+    "ConsultationsPage.jsx:29: import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';",
+    "ConsultationsPage.jsx:420: <SimpleConsultationModal",
+    "ConsultationsPage.jsx:460: <SimpleConsultationModal"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageOptimized.jsx",
+   "lines": [
+    "ConsultationsPageOptimized.jsx:26: import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';",
+    "ConsultationsPageOptimized.jsx:380: <SimpleConsultationModal"
+   ]
+  }
+ ],
+ "components/RegistreCpnModal.jsx": [],
+ "components/RegistreEchoModal.jsx": [],
+ "components/consultations/ConsultationCard.jsx": [],
+ "components/ui/LoadingButton.jsx": [],
+ "components/ProtectedRoute.jsx": [],
+ "types.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\consultations\\ConsultationCard.jsx",
+   "lines": [
+    "ConsultationCard.jsx:59: const types = {",
+    "ConsultationCard.jsx:67: return types[type] || type;"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\HistoriqueMouvementsModal.jsx",
+   "lines": [
+    "HistoriqueMouvementsModal.jsx:32: const [types, setTypes] = useState({});",
+    "HistoriqueMouvementsModal.jsx:57: if (res.types) setTypes(res.types);",
+    "HistoriqueMouvementsModal.jsx:91: TYPE_META[t] || { label: types[t] || t || '—', cls: 'bg-gray-50 text-gray-700 border-gray-200' };"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\lib\\statusUtils.js",
+   "lines": [
+    "statusUtils.js:142: { value: '', label: 'Tous les types' },"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\MaterielPage.jsx",
+   "lines": [
+    "MaterielPage.jsx:314: <SelectItem value=\"\">Tous les types</SelectItem>"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\TraitementsPage.jsx",
+   "lines": [
+    "TraitementsPage.jsx:300: <option value=\"\">Tous les types</option>"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\TransactionsPage.jsx",
+   "lines": [
+    "TransactionsPage.jsx:372: <option value=\"\">Tous les types</option>"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageEnhanced.jsx",
+   "lines": [
+    "ConsultationsPageEnhanced.jsx:456: <option value=\"all\">Tous les types</option>"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageFinal.jsx",
+   "lines": [
+    "ConsultationsPageFinal.jsx:278: const types = {",
+    "ConsultationsPageFinal.jsx:286: return types[type] || type;"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageNew.jsx",
+   "lines": [
+    "ConsultationsPageNew.jsx:244: const types = {",
+    "ConsultationsPageNew.jsx:252: return types[type] || type;"
+   ]
+  }
+ ],
+ "context/AppContext.jsx": [],
+ "constants.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\App.jsx",
+   "lines": [
+    "App.jsx:18: import { normalizeRole, ROLE_ADMIN } from './constants/roles.js';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\LayoutNew.jsx",
+   "lines": [
+    "LayoutNew.jsx:40: import { normalizeRole, ROLE_ADMIN, ROLE_MEDECIN, ROLE_PHARMACIEN } from '../constants/roles.js';",
+    "LayoutNew.jsx:42: // Familles de rôles utilisées par la navigation (cf. constants/roles.js)"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\LimitExceededModal.jsx",
+   "lines": [
+    "LimitExceededModal.jsx:14: import { normalizeRole, ROLE_ADMIN } from '../constants/roles.js';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\RoleGuard.jsx",
+   "lines": [
+    "RoleGuard.jsx:3: import { normalizeRole } from '../constants/roles.js';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\context\\AppContext.jsx",
+   "lines": [
+    "AppContext.jsx:3: import { MOCK_USER } from '../constants.js';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\contexts\\PersonnelContext.jsx",
+   "lines": [
+    "PersonnelContext.jsx:13: } from '../constants/roles.js';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\PersonnelRegisterPage.jsx",
+   "lines": [
+    "PersonnelRegisterPage.jsx:12: import { ROLES } from '../constants/roles.js';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\SuperAdminUsersPage.jsx",
+   "lines": [
+    "SuperAdminUsersPage.jsx:14: import { ROLES, ROLES_BADGE, normalizeRole, roleLabel } from '../constants/roles.js';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\UsersPage.jsx",
+   "lines": [
+    "UsersPage.jsx:15: import { ROLES, ROLES_BADGE, normalizeRole, roleLabel } from '../constants/roles.js';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\services\\authService.js",
+   "lines": [
+    "authService.js:10: } from '../constants/roles.js';"
+   ]
+  }
+ ],
+ "services/dashboardService.js": [],
+ "services/doctorService.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\AdvancedConsultationModal.jsx",
+   "lines": [
+    "AdvancedConsultationModal.jsx:32: import { doctorService } from '../services/doctorService.js';",
+    "AdvancedConsultationModal.jsx:92: const response = await doctorService.getDoctors();"
+   ]
+  }
+ ],
+ "services/api.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\AdvancedConsultationModal.jsx",
+   "lines": [
+    "AdvancedConsultationModal.jsx:31: import { apiService } from '../services/api.js';",
+    "AdvancedConsultationModal.jsx:101: const response = await apiService.getPatient(patientId);",
+    "AdvancedConsultationModal.jsx:125: response = await apiService.updateConsultation(consultation.id, formData);",
+    "AdvancedConsultationModal.jsx:128: response = await apiService.createConsultation(formData);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\AnalyseRegistreModal.jsx",
+   "lines": [
+    "AnalyseRegistreModal.jsx:9: import apiService from '../services/apiService.js';",
+    "AnalyseRegistreModal.jsx:263: ? await apiService.updateAnalyseRegistre(editingAnalyse.id, payload)",
+    "AnalyseRegistreModal.jsx:264: : await apiService.createAnalyseRegistre(payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\GlobalSearchInput.jsx",
+   "lines": [
+    "GlobalSearchInput.jsx:4: import { apiService } from '../services/apiService.js';",
+    "GlobalSearchInput.jsx:55: const response = await apiService.globalSearch({ q: term, active_modules: activeModules });"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\HistoriqueMouvementsModal.jsx",
+   "lines": [
+    "HistoriqueMouvementsModal.jsx:12: import apiService from '../services/apiService.js';",
+    "HistoriqueMouvementsModal.jsx:13: import { capitalizeWords } from '../lib/utils.js';",
+    "HistoriqueMouvementsModal.jsx:51: const res = await apiService.getAllMedicineStockMovements(params);",
+    "HistoriqueMouvementsModal.jsx:102: 'Effectué par': capitalizeWords(m.personnel_libelle),"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\LayoutNew.jsx",
+   "lines": [
+    "LayoutNew.jsx:223: ? `${(import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').replace(/\\/api\\/?$/, '')}/${rawLogoSrc.replace(/^\\//, '')}"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\LimitExceededModal.jsx",
+   "lines": [
+    "LimitExceededModal.jsx:144: <span className=\"font-medium capitalize\">{displayName}</span>"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\MaterielModal.jsx",
+   "lines": [
+    "MaterielModal.jsx:8: import apiService from '../services/apiService.js';",
+    "MaterielModal.jsx:53: const response = await apiService.getMaterielCategories();",
+    "MaterielModal.jsx:156: ? await apiService.updateMateriel(editingMateriel.id, payload)",
+    "MaterielModal.jsx:157: : await apiService.createMateriel(payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\NotificationDropdown.jsx",
+   "lines": [
+    "NotificationDropdown.jsx:4: import apiService from '../services/apiService.js';",
+    "NotificationDropdown.jsx:37: const res = await apiService.getNotifications();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\OptimizedConsultationModal.jsx",
+   "lines": [
+    "OptimizedConsultationModal.jsx:10: import apiService from '../services/apiService.js';",
+    "OptimizedConsultationModal.jsx:56: const response = await apiService.getPatients({ search: term, limit: 5 });",
+    "OptimizedConsultationModal.jsx:245: response = await apiService.updateConsultation(editingConsultation.id, consultationData);",
+    "OptimizedConsultationModal.jsx:250: response = await apiService.createConsultation(consultationData);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\PatientHistory.jsx",
+   "lines": [
+    "PatientHistory.jsx:3: import { apiService as apiLegacy } from '../services/api.js';",
+    "PatientHistory.jsx:26: apiLegacy.patients.getById(patientId)"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\PatientSearchInput.jsx",
+   "lines": [
+    "PatientSearchInput.jsx:3: import { apiService } from '../services/apiService.js';",
+    "PatientSearchInput.jsx:39: const response = await apiService.searchPatients({ q: term.trim() });"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\RegistreCpnEchoModal.jsx",
+   "lines": [
+    "RegistreCpnEchoModal.jsx:9: import apiService from '../services/apiService.js';",
+    "RegistreCpnEchoModal.jsx:244: ? await apiService.updateRegistreCpnEcho(editingEntry.id, payload)",
+    "RegistreCpnEchoModal.jsx:245: : await apiService.createRegistreCpnEcho(payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\RegistreCpnModal.jsx",
+   "lines": [
+    "RegistreCpnModal.jsx:8: import apiService from '../services/apiService.js';",
+    "RegistreCpnModal.jsx:126: response = await apiService.updateRegistreCpn(editingEntry.id, dataToSubmit);",
+    "RegistreCpnModal.jsx:128: response = await apiService.createRegistreCpn(dataToSubmit);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\RegistreEchoModal.jsx",
+   "lines": [
+    "RegistreEchoModal.jsx:8: import apiService from '../services/apiService.js';",
+    "RegistreEchoModal.jsx:141: response = await apiService.updateRegistreEcho(editingEntry.id, dataToSubmit);",
+    "RegistreEchoModal.jsx:143: response = await apiService.createRegistreEcho(dataToSubmit);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\RegistrePfModal.jsx",
+   "lines": [
+    "RegistrePfModal.jsx:11: import { apiService } from '../services/api.js';",
+    "RegistrePfModal.jsx:86: apiService.personnel.getAll()",
+    "RegistrePfModal.jsx:486: <span className=\"text-xs text-gray-400 capitalize\">{person.poste}</span>"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\ResultatAnalyseModal.jsx",
+   "lines": [
+    "ResultatAnalyseModal.jsx:6: import apiService from '../services/apiService.js';",
+    "ResultatAnalyseModal.jsx:156: const response = await apiService.updateAnalyseRegistre(analyse.id, payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\SimpleConsultationModal.jsx",
+   "lines": [
+    "SimpleConsultationModal.jsx:29: import { apiService } from '../services/apiService.js';",
+    "SimpleConsultationModal.jsx:331: response = await apiService.updateConsultation(editingConsultation.id, consultationData);",
+    "SimpleConsultationModal.jsx:336: response = await apiService.createConsultation(consultationData);",
+    "SimpleConsultationModal.jsx:359: const apiPatient = response.data?.patient || response.patient || {};"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\SupportContactModal.jsx",
+   "lines": [
+    "SupportContactModal.jsx:17: import apiService from '../services/apiService.js';",
+    "SupportContactModal.jsx:45: const res = await apiService.getPlatformInfo();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\traitement\\MedicamentLigne.jsx",
+   "lines": [
+    "MedicamentLigne.jsx:4: import apiService from '../../services/apiService.js';",
+    "MedicamentLigne.jsx:125: const response = await apiService.getMedicines({ search: query.trim(), per_page: 100 });"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\traitement\\SignesVitauxHistory.jsx",
+   "lines": [
+    "SignesVitauxHistory.jsx:6: import apiService from '../../services/apiService.js';",
+    "SignesVitauxHistory.jsx:42: const response = await apiService.getTraitementSignesVitauxHistory(traitementId);",
+    "SignesVitauxHistory.jsx:63: const response = await apiService.addTraitementSignesVitaux(traitementId, formData);",
+    "SignesVitauxHistory.jsx:101: const response = await apiService.updateTraitementSigneVital(traitementId, editingId, editData);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\TraitementDetailModal.jsx",
+   "lines": [
+    "TraitementDetailModal.jsx:9: import apiService from '../services/apiService.js';",
+    "TraitementDetailModal.jsx:30: const response = await apiService.getTraitement(entry.id);",
+    "TraitementDetailModal.jsx:404: {/* Récapitulatif */}"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\TraitementModal.jsx",
+   "lines": [
+    "TraitementModal.jsx:14: import apiService from '../services/apiService.js';",
+    "TraitementModal.jsx:334: ? await apiService.updateTraitement(editingEntry.id, payload)",
+    "TraitementModal.jsx:335: : await apiService.createTraitement(payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\constants.js",
+   "lines": [
+    "constants.js:6: avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Mahefa'",
+    "constants.js:52: photo: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Jean',"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\context\\AppContext.jsx",
+   "lines": [
+    "AppContext.jsx:2: import { apiService } from '../services/api.js';",
+    "AppContext.jsx:31: const patientsResponse = await apiService.patients.getAll();",
+    "AppContext.jsx:35: const appointmentsResponse = await apiService.appointments.getAll();",
+    "AppContext.jsx:40: const inventoryResponse = await apiService.inventory.getAll();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\contexts\\AbonnementContext.jsx",
+   "lines": [
+    "AbonnementContext.jsx:3: import apiService from '../services/apiService.js';",
+    "AbonnementContext.jsx:4: import api from '../services/api.js';",
+    "AbonnementContext.jsx:83: const modulesRes = await apiService.getModulesAutorises();",
+    "AbonnementContext.jsx:109: const subscriptionRes = await api.get('/subscription/current');"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\contexts\\EtablissementContext.jsx",
+   "lines": [
+    "EtablissementContext.jsx:2: import apiService from '../services/apiService.js';",
+    "EtablissementContext.jsx:54: const res = await apiService.verifyEtablissementToken(token);",
+    "EtablissementContext.jsx:83: const res = await apiService.loginEtablissement({ email, password });",
+    "EtablissementContext.jsx:101: const res = await apiService.loginEtablissementWithCode(code);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\contexts\\PersonnelContext.jsx",
+   "lines": [
+    "PersonnelContext.jsx:2: import apiService from '../services/apiService.js';",
+    "PersonnelContext.jsx:61: const res = await apiService.verifyPersonnelToken(token);",
+    "PersonnelContext.jsx:114: const res = await apiService.loginPersonnel({",
+    "PersonnelContext.jsx:130: await apiService.logoutPersonnel();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\contexts\\SettingsContext.jsx",
+   "lines": [
+    "SettingsContext.jsx:3: import apiService from '../services/apiService.js';",
+    "SettingsContext.jsx:16: const res = await apiService.getParametresCentre();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useApi.js",
+   "lines": [
+    "useApi.js:2: import { apiService } from '../services/api';",
+    "useApi.js:5: export const useApi = (apiCall, dependencies = []) => {",
+    "useApi.js:14: const response = await apiCall(...args);",
+    "useApi.js:36: return useApi(apiService.patients.getAll);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useConsultations.js",
+   "lines": [
+    "useConsultations.js:2: import apiService from '../services/apiService.js';",
+    "useConsultations.js:36: const response = await apiService.getConsultations(queryParams);",
+    "useConsultations.js:59: const response = await apiService.createConsultation(consultationData);",
+    "useConsultations.js:82: const response = await apiService.updateConsultation(id, consultationData);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useConsultationsDebug.js",
+   "lines": [
+    "useConsultationsDebug.js:2: import apiService from '../services/apiService.js';",
+    "useConsultationsDebug.js:18: const response = await apiService.getConsultations();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useSimpleConsultations.js",
+   "lines": [
+    "useSimpleConsultations.js:2: import apiService from '../services/apiService.js';",
+    "useSimpleConsultations.js:34: const response = await apiService.getConsultations(queryParams);",
+    "useSimpleConsultations.js:36: // apiService.handleResponse() retourne déjà l'objet traité",
+    "useSimpleConsultations.js:82: const response = await apiService.createConsultation(consultationData);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useSimpleConsultationsDebug.js",
+   "lines": [
+    "useSimpleConsultationsDebug.js:2: import apiService from '../services/apiService.js';",
+    "useSimpleConsultationsDebug.js:30: const response = await apiService.getConsultations(queryParams);",
+    "useSimpleConsultationsDebug.js:74: const response = await apiService.deleteConsultation(id);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useTokenPolling.js",
+   "lines": [
+    "useTokenPolling.js:2: import apiService from '../services/apiService';",
+    "useTokenPolling.js:49: const result = await apiService.verifyEtablissementToken(token);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\lib\\utils.js",
+   "lines": [
+    "utils.js:87: export function capitalizeWords(value) {",
+    "utils.js:101: if (typeof person === 'string') return capitalizeWords(person);",
+    "utils.js:103: if (full) return capitalizeWords(full);",
+    "utils.js:105: return parts.length ? capitalizeWords(parts.join(' ')) : '';"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\AnalysesRegistrePage.jsx",
+   "lines": [
+    "AnalysesRegistrePage.jsx:14: import apiService from '../services/apiService.js';",
+    "AnalysesRegistrePage.jsx:68: const response = await apiService.getAnalysesRegistre(params);",
+    "AnalysesRegistrePage.jsx:89: const response = await apiService.getAnalysesRegistreStats();",
+    "AnalysesRegistrePage.jsx:176: const response = await apiService.deleteAnalyseRegistre(analyse.id);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\CareSessionsPage.jsx",
+   "lines": [
+    "CareSessionsPage.jsx:22: import apiService from '../services/apiService.js';",
+    "CareSessionsPage.jsx:50: const res = await apiService.getCareSessions({",
+    "CareSessionsPage.jsx:75: const res = await apiService.getCareSessionTimeline(session.id);",
+    "CareSessionsPage.jsx:86: const res = await apiService.markCareSessionReadyToBill(id);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\DashboardPageWorking.jsx",
+   "lines": [
+    "DashboardPageWorking.jsx:8: import apiService from '../services/apiService.js';",
+    "DashboardPageWorking.jsx:160: apiService.getDashboardStats(),",
+    "DashboardPageWorking.jsx:161: apiService.getRecentConsultations(5),",
+    "DashboardPageWorking.jsx:162: apiService.getMonthlyStats(),"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\EstablishmentSubscriptionPage.jsx",
+   "lines": [
+    "EstablishmentSubscriptionPage.jsx:2: import { apiService as api } from '../services/api.js';",
+    "EstablishmentSubscriptionPage.jsx:44: const res = await api.subscriptions.getMine();",
+    "EstablishmentSubscriptionPage.jsx:55: const res = await api.subscriptions.getAvailablePlans();",
+    "EstablishmentSubscriptionPage.jsx:66: const res = await api.upgradeRequests.getMine();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\FinancialAuditPage.jsx",
+   "lines": [
+    "FinancialAuditPage.jsx:17: import apiService from '../services/apiService.js';",
+    "FinancialAuditPage.jsx:30: const res = await apiService.getFinancialAuditLogs({"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\FinancialDashboardPage.jsx",
+   "lines": [
+    "FinancialDashboardPage.jsx:2: import apiService from '../services/apiService.js';",
+    "FinancialDashboardPage.jsx:62: apiService.getAdminTransactionStats(params),",
+    "FinancialDashboardPage.jsx:63: apiService.getAdminCombinedStats(params),",
+    "FinancialDashboardPage.jsx:64: apiService.getAdminInvoiceStats(params),"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\MaterielPage.jsx",
+   "lines": [
+    "MaterielPage.jsx:12: import apiService from '../services/apiService.js';",
+    "MaterielPage.jsx:143: const response = await apiService.getMateriel(params);",
+    "MaterielPage.jsx:162: const response = await apiService.getMaterielStatistiques();",
+    "MaterielPage.jsx:171: const response = await apiService.getMaterielCategories();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\MedicinesPage.jsx",
+   "lines": [
+    "MedicinesPage.jsx:11: import apiService from '../services/apiService.js';",
+    "MedicinesPage.jsx:65: const res = await apiService.getMedicineCategories();",
+    "MedicinesPage.jsx:89: apiService.getMedicines(params),",
+    "MedicinesPage.jsx:90: apiService.getStatistiquesMedicines()"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\PatientsPage.jsx",
+   "lines": [
+    "PatientsPage.jsx:22: import api, { apiService as apiLegacy } from '../services/api.js';",
+    "PatientsPage.jsx:23: import apiService from '../services/apiService.js';",
+    "PatientsPage.jsx:86: apiLegacy.personnel.getAll()",
+    "PatientsPage.jsx:136: const response = await apiService.getPatients({"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\PaymentsPage.jsx",
+   "lines": [
+    "PaymentsPage.jsx:2: import apiService from '../services/apiService.js';",
+    "PaymentsPage.jsx:51: const res = await apiService.getPayments(params);",
+    "PaymentsPage.jsx:73: const res = await apiService.get('/invoices');",
+    "PaymentsPage.jsx:123: const res = await apiService.createPayment(form);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\PersonnelRegisterPage.jsx",
+   "lines": [
+    "PersonnelRegisterPage.jsx:8: import apiService from '../services/apiService.js';",
+    "PersonnelRegisterPage.jsx:51: const res = await apiService.registerPersonnel({"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\PharmacyPage.jsx",
+   "lines": [
+    "PharmacyPage.jsx:12: import api from '../services/api.js';",
+    "PharmacyPage.jsx:57: const { data } = await api.get('/pharmacies');",
+    "PharmacyPage.jsx:74: const { data } = await api.get('/pharmacies/pharmaciens');",
+    "PharmacyPage.jsx:115: ? await api.put(`/pharmacies/${selectedPharmacy.id}`, payload)"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\RegistreCpnEchoPfPage.jsx",
+   "lines": [
+    "RegistreCpnEchoPfPage.jsx:16: import apiService from '../services/apiService.js';",
+    "RegistreCpnEchoPfPage.jsx:69: let response = await apiService.getRegistreCpnEcho(params);",
+    "RegistreCpnEchoPfPage.jsx:88: let response = await apiService.getStatistiquesCpnEcho();",
+    "RegistreCpnEchoPfPage.jsx:183: let response = await apiService.deleteRegistreCpnEcho(entry.id);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\RendezVousPage.jsx",
+   "lines": [
+    "RendezVousPage.jsx:12: import apiService from '../services/apiService.js';",
+    "RendezVousPage.jsx:55: const res = await apiService.get('/utilisateurs/liste');",
+    "RendezVousPage.jsx:66: const res = await apiService.getRdv(params);",
+    "RendezVousPage.jsx:87: const res = await apiService.searchPatients({ q: searchPatient, per_page: 10 });"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\SettingsPage.jsx",
+   "lines": [
+    "SettingsPage.jsx:3: import apiService from '../services/apiService.js';",
+    "SettingsPage.jsx:146: const res = await apiService.getBillingCatalog();",
+    "SettingsPage.jsx:196: const res = await apiService.uploadLogoParametres(logoFile);",
+    "SettingsPage.jsx:235: const res = await apiService.updateParametresCentre(payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\StatisticsPage.jsx",
+   "lines": [
+    "StatisticsPage.jsx:9: import apiService from '../services/apiService.js';",
+    "StatisticsPage.jsx:73: apiService.getStatsOverview(p),",
+    "StatisticsPage.jsx:74: apiService.getStatsConsultations(p),",
+    "StatisticsPage.jsx:75: apiService.getStatsRevenus(p),"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\SubscriptionsManagementPage.jsx",
+   "lines": [
+    "SubscriptionsManagementPage.jsx:2: import api, { apiService } from '../services/api.js';",
+    "SubscriptionsManagementPage.jsx:75: const res = await apiService.upgradeRequests.getAll({ per_page: 10, status: upgradeFilter || undefined, page: upgradePage });",
+    "SubscriptionsManagementPage.jsx:96: const res = await apiService.upgradeRequests.respond(respondTarget.request.id, {",
+    "SubscriptionsManagementPage.jsx:118: apiService.subscriptions.getAll({ page, search, per_page: 20 }),"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\SuperAdminDashboardPage.jsx",
+   "lines": [
+    "SuperAdminDashboardPage.jsx:3: import apiService from '../services/apiService.js';",
+    "SuperAdminDashboardPage.jsx:168: const res = await apiService.get('/admin/stats');",
+    "SuperAdminDashboardPage.jsx:177: const res = await apiService.getEtablissements(search ? { search } : {});",
+    "SuperAdminDashboardPage.jsx:275: res = await apiService.createAdminEtablissement(etabForm);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\SuperadminEtablissementCreatePage.jsx",
+   "lines": [
+    "SuperadminEtablissementCreatePage.jsx:3: import apiService from '../services/apiService.js';",
+    "SuperadminEtablissementCreatePage.jsx:54: const res = await apiService.createEtablissement(form);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\SuperAdminSettingsPage.jsx",
+   "lines": [
+    "SuperAdminSettingsPage.jsx:3: import apiService from '../services/apiService.js';",
+    "SuperAdminSettingsPage.jsx:116: const res = await apiService.getSuperadminSettings();",
+    "SuperAdminSettingsPage.jsx:196: const res = await apiService.uploadSuperadminLogo(logoFile);",
+    "SuperAdminSettingsPage.jsx:255: const res = await apiService.updateSuperadminSettings(payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\SuperAdminUsersPage.jsx",
+   "lines": [
+    "SuperAdminUsersPage.jsx:3: import apiService from '../services/apiService.js';",
+    "SuperAdminUsersPage.jsx:56: const res = await apiService.getUtilisateurs(params);",
+    "SuperAdminUsersPage.jsx:115: res = await apiService.createUtilisateur(form);",
+    "SuperAdminUsersPage.jsx:125: res = await apiService.updateUtilisateur(selectedUser.id, data);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\TraitementPlanPage.jsx",
+   "lines": [
+    "TraitementPlanPage.jsx:9: import apiService from '../services/apiService.js';",
+    "TraitementPlanPage.jsx:41: const res = await apiService.getTraitement(id);",
+    "TraitementPlanPage.jsx:75: const res = await apiService.updateTraitement(id, serialiserPlanPourApi(planARenvoyer));"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\TraitementsPage.jsx",
+   "lines": [
+    "TraitementsPage.jsx:12: import apiService from '../services/apiService.js';",
+    "TraitementsPage.jsx:47: apiService.getTraitements({",
+    "TraitementsPage.jsx:55: apiService.getStatistiquesTraitements()",
+    "TraitementsPage.jsx:167: const res = await apiService.deleteTraitement(id);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\TransactionsPage.jsx",
+   "lines": [
+    "TransactionsPage.jsx:2: import apiService from '../services/apiService.js';",
+    "TransactionsPage.jsx:141: const res = await apiService.getAdminTransactions(params);",
+    "TransactionsPage.jsx:190: const res = await apiService.getAdminInvoiceDetail(tx.id);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\UsersPage.jsx",
+   "lines": [
+    "UsersPage.jsx:2: import apiService from '../services/apiService.js';",
+    "UsersPage.jsx:79: const res = await apiService.getUtilisateurs(params);",
+    "UsersPage.jsx:97: const res = await apiService.getInvitationCodes();",
+    "UsersPage.jsx:184: const res = await apiService.createUtilisateur(payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\WaitingQueuePage.jsx",
+   "lines": [
+    "WaitingQueuePage.jsx:8: import apiService from '../services/apiService.js';",
+    "WaitingQueuePage.jsx:36: const res = await apiService.getWaitingQueues();",
+    "WaitingQueuePage.jsx:50: const res = await apiService.updateQueueStatus(id, status);",
+    "WaitingQueuePage.jsx:65: const res = await apiService.addPatientToQueue({"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\services\\apiService.js",
+   "lines": [
+    "apiService.js:1: import { apiClient } from './authService';",
+    "apiService.js:46: const response = await apiClient.get('/patients', { params });",
+    "apiService.js:55: const response = await apiClient.get(`/patients/${id}`);",
+    "apiService.js:64: const response = await apiClient.post('/patients', data);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\services\\authService.js",
+   "lines": [
+    "authService.js:13: const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';",
+    "authService.js:16: const apiClient = axios.create({",
+    "authService.js:30: apiClient.interceptors.request.use(",
+    "authService.js:41: apiClient.interceptors.response.use("
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\services\\dashboardService.js",
+   "lines": [
+    "dashboardService.js:1: import { apiClient } from './authService';",
+    "dashboardService.js:31: const response = await apiClient.get('/dashboard/stats');",
+    "dashboardService.js:40: const response = await apiClient.get('/dashboard/monthly-stats');",
+    "dashboardService.js:49: const response = await apiClient.post('/dashboard/clear-cache');"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\services\\doctorService.js",
+   "lines": [
+    "doctorService.js:1: import { apiClient } from './authService';",
+    "doctorService.js:30: const response = await apiClient.get('/doctors', { params });",
+    "doctorService.js:39: const response = await apiClient.get(`/doctors/${id}`);",
+    "doctorService.js:48: const response = await apiClient.post('/doctors', data);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\services\\registrePfService.js",
+   "lines": [
+    "registrePfService.js:1: import apiService from './apiService.js';",
+    "registrePfService.js:7: const response = await apiService.get('/registre-pf', params);",
+    "registrePfService.js:18: const response = await apiService.post('/registre-pf', data);",
+    "registrePfService.js:29: const response = await apiService.get(`/registre-pf/${id}`);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\utils\\fixNavigation.js",
+   "lines": [
+    "fixNavigation.js:1: // Script pour corriger rapidement la navigation en remplaçant les hooks API par des données mockées"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPage.jsx",
+   "lines": [
+    "ConsultationsPage.jsx:31: import apiService from '../services/apiService.js';",
+    "ConsultationsPage.jsx:74: const response = await apiService.deleteConsultation(consultationToDelete.id);",
+    "ConsultationsPage.jsx:191: const response = await apiService.getConsultations();",
+    "ConsultationsPage.jsx:207: const response = await apiService.getPatients();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageEnhanced.jsx",
+   "lines": [
+    "ConsultationsPageEnhanced.jsx:32: import api from '../services/api.js';",
+    "ConsultationsPageEnhanced.jsx:100: const { data } = await api.get(`/consultations?${params}`);",
+    "ConsultationsPageEnhanced.jsx:117: const { data } = await api.get('/patients');",
+    "ConsultationsPageEnhanced.jsx:129: const { data } = await api.get('/doctors');"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageFinal.jsx",
+   "lines": [
+    "ConsultationsPageFinal.jsx:31: import apiService from '../services/apiService';",
+    "ConsultationsPageFinal.jsx:84: const response = await apiService.getConsultations();",
+    "ConsultationsPageFinal.jsx:103: const response = await apiService.getPatients();",
+    "ConsultationsPageFinal.jsx:175: const response = await apiService.createConsultation(payload);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageNew.jsx",
+   "lines": [
+    "ConsultationsPageNew.jsx:43: import apiService from '../services/apiService';",
+    "ConsultationsPageNew.jsx:92: const response = await apiService.getConsultations();",
+    "ConsultationsPageNew.jsx:108: const response = await apiService.getPatients();",
+    "ConsultationsPageNew.jsx:157: const response = await apiService.createConsultation(formData);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\DashboardPage.jsx",
+   "lines": [
+    "DashboardPage.jsx:20: import { apiService } from '../services/apiService.js';",
+    "DashboardPage.jsx:56: const statsResponse = await apiService.getDashboardStats();",
+    "DashboardPage.jsx:62: const consultationsResponse = await apiService.getConsultations({ limit: 5 });",
+    "DashboardPage.jsx:68: const monthlyResponse = await apiService.getMonthlyStats();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\DashboardPageNew.jsx",
+   "lines": [
+    "DashboardPageNew.jsx:20: import apiService from '../services/apiService';",
+    "DashboardPageNew.jsx:34: const response = await apiService.getStatsOverview();",
+    "DashboardPageNew.jsx:241: Actions rapides",
+    "DashboardPageNew.jsx:244: Accès rapide aux fonctionnalités principales"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\DiagnosisPage.jsx",
+   "lines": [
+    "DiagnosisPage.jsx:333: <div className={`text-sm font-semibold px-2 py-1 rounded capitalize border ${getSeverityColor(diagnosis.severity)}`}>",
+    "DiagnosisPage.jsx:339: <div className={`text-sm font-semibold px-2 py-1 rounded capitalize ${diagnosis.status === 'actif' ? 'bg-red-100 text-red-800' : d"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\MedicinesPageEnhanced.jsx",
+   "lines": [
+    "MedicinesPageEnhanced.jsx:39: import api from '../services/api.js';",
+    "MedicinesPageEnhanced.jsx:125: const { data } = await api.get(`/medicines?${params}`);",
+    "MedicinesPageEnhanced.jsx:142: const { data } = await api.get('/medicines/categories');",
+    "MedicinesPageEnhanced.jsx:154: const { data } = await api.get('/pharmacies');"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\PatientsPageEnhanced.jsx",
+   "lines": [
+    "PatientsPageEnhanced.jsx:39: import api from '../services/api.js';",
+    "PatientsPageEnhanced.jsx:114: const { data } = await api.get(`/patients/search?${params}`);",
+    "PatientsPageEnhanced.jsx:177: const { data } = await api.post('/patients', submitData);",
+    "PatientsPageEnhanced.jsx:224: const { data } = await api.get(`/patients/export?${params}`);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\PersonnelPageEnhanced.jsx",
+   "lines": [
+    "PersonnelPageEnhanced.jsx:13: import api from '../services/api.js';",
+    "PersonnelPageEnhanced.jsx:75: const { data } = await api.get(`/staff?${params}`);",
+    "PersonnelPageEnhanced.jsx:128: const { data } = await api.post('/staff', formData);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\PrescriptionsPage.jsx",
+   "lines": [
+    "PrescriptionsPage.jsx:11: import apiService from '../services/apiService.js';",
+    "PrescriptionsPage.jsx:206: const response = await apiService.getMedicines({ search: query.trim(), per_page: 50 });"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\RegistrePfPageEnhanced.jsx",
+   "lines": [
+    "RegistrePfPageEnhanced.jsx:31: import api from '../services/api.js';",
+    "RegistrePfPageEnhanced.jsx:85: const { data } = await api.get(`/registre-pf?${params}`);",
+    "RegistrePfPageEnhanced.jsx:135: const { data } = await api.post('/registre-pf', formData);",
+    "RegistrePfPageEnhanced.jsx:214: const { data } = await api.get(`/registre-pf/export?${params}`);"
+   ]
+  }
+ ],
+ "mocks/pharmacyData.js": [],
+ "utils/fixNavigation.js": [],
+ "hooks/useApi.js": [],
+ "hooks/useFormatCurrency.js": [],
+ "hooks/useSimpleConsultations.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useSimpleConsultationsDebug.js",
+   "lines": [
+    "useSimpleConsultationsDebug.js:5: export const useSimpleConsultationsDebug = () => {"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\ConsultationsPageDebug.jsx",
+   "lines": [
+    "ConsultationsPageDebug.jsx:32: import { useSimpleConsultationsDebug } from '../hooks/useSimpleConsultationsDebug.js';",
+    "ConsultationsPageDebug.jsx:55: } = useSimpleConsultationsDebug();"
+   ]
+  }
+ ],
+ "hooks/useConsultationsDebug.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageOptimized.jsx",
+   "lines": [
+    "ConsultationsPageOptimized.jsx:28: import { useConsultationsDebug } from '../hooks/useConsultationsDebug.js';",
+    "ConsultationsPageOptimized.jsx:46: } = useConsultationsDebug();"
+   ]
+  }
+ ],
+ "hooks/useSimpleConsultationsDebug.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\ConsultationsPageDebug.jsx",
+   "lines": [
+    "ConsultationsPageDebug.jsx:32: import { useSimpleConsultationsDebug } from '../hooks/useSimpleConsultationsDebug.js';",
+    "ConsultationsPageDebug.jsx:55: } = useSimpleConsultationsDebug();"
+   ]
+  }
+ ],
+ "hooks/useTokenPolling.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\contexts\\EtablissementContext.jsx",
+   "lines": [
+    "EtablissementContext.jsx:3: import { useTokenPolling } from '../hooks/useTokenPolling.js';",
+    "EtablissementContext.jsx:27: useTokenPolling(isAuthenticated && !needsReauth, 3000); // Vérifier toutes les 3 secondes"
+   ]
+  }
+ ],
+ "hooks/useConsultations.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useApi.js",
+   "lines": [
+    "useApi.js:60: export const useConsultations = () => {"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\hooks\\useConsultationsDebug.js",
+   "lines": [
+    "useConsultationsDebug.js:5: export const useConsultationsDebug = () => {"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageOptimized.jsx",
+   "lines": [
+    "ConsultationsPageOptimized.jsx:28: import { useConsultationsDebug } from '../hooks/useConsultationsDebug.js';",
+    "ConsultationsPageOptimized.jsx:46: } = useConsultationsDebug();"
+   ]
+  }
+ ],
+ "hooks/useDebounce.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\ConsultationsPageDebug.jsx",
+   "lines": [
+    "ConsultationsPageDebug.jsx:33: import { useDebounce } from '../hooks/useDebounce.js';",
+    "ConsultationsPageDebug.jsx:178: const debouncedFilters = useDebounce(filters, 300);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\PatientsPage.jsx",
+   "lines": [
+    "PatientsPage.jsx:3: import { useDebounce } from '../hooks/useDebounce.js';",
+    "PatientsPage.jsx:77: const debouncedSearch = useDebounce(searchTerm, 300);"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\RegistrePfPage.jsx",
+   "lines": [
+    "RegistrePfPage.jsx:2: import { useDebounce } from '../hooks/useDebounce.js';",
+    "RegistrePfPage.jsx:45: const debouncedSearch = useDebounce(searchTerm, 300);"
+   ]
+  }
+ ],
+ "hooks/usePermissions.jsx": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\contexts\\AuthContext.jsx",
+   "lines": [
+    "AuthContext.jsx:267: export const usePermissions = () => {"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\pages\\CareSessionsPage.jsx",
+   "lines": [
+    "CareSessionsPage.jsx:23: import { usePermissions } from '../hooks/usePermissions.jsx';",
+    "CareSessionsPage.jsx:28: const { canViewPrices, canManageInvoices } = usePermissions();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageFinal.jsx",
+   "lines": [
+    "ConsultationsPageFinal.jsx:30: import { usePermissions } from '../hooks/usePermissions.jsx';",
+    "ConsultationsPageFinal.jsx:40: const { canAccessConsultations, canCreateConsultations, canEditConsultations, canDeleteConsultations } = usePermissions();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\ConsultationsPageNew.jsx",
+   "lines": [
+    "ConsultationsPageNew.jsx:42: import { usePermissions } from '../hooks/usePermissions.jsx';",
+    "ConsultationsPageNew.jsx:49: const { canAccessConsultations, canCreateConsultations, canEditConsultations, canDeleteConsultations } = usePermissions();"
+   ]
+  },
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\_ARCHIVED_PAGES\\DashboardPageNew.jsx",
+   "lines": [
+    "DashboardPageNew.jsx:19: import { usePermissions } from '../contexts/AuthContext';",
+    "DashboardPageNew.jsx:26: const { canAccessPatients, canAccessConsultations, canAccessAnalyses, canAccessTraitements, canAccessMedicaments, canAccessRDV } ="
+   ]
+  }
+ ],
+ "lib/exportUtils.ts": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\ExportButton.jsx",
+   "lines": [
+    "ExportButton.jsx:5: import { exportToExcel, exportToPDF } from '../lib/exportUtils.js';"
+   ]
+  }
+ ],
+ "lib/exportUtils.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\components\\ExportButton.jsx",
+   "lines": [
+    "ExportButton.jsx:5: import { exportToExcel, exportToPDF } from '../lib/exportUtils.js';"
+   ]
+  }
+ ],
+ "config/periodes.config.js": [
+  {
+   "file": "d:\\www\\Rossini\\Salama_front\\src\\utils\\traitementUtils.js",
+   "lines": [
+    "traitementUtils.js:1: import PERIODES from '../config/periodes.config.js';"
+   ]
+  }
+ ]
+}
