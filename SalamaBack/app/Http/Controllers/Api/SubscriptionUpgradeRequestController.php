@@ -187,6 +187,10 @@ class SubscriptionUpgradeRequestController extends Controller
             });
         }
 
+        if ($request->filled('requested_plan_id')) {
+            $query->where('requested_plan_id', $request->requested_plan_id);
+        }
+
         $perPage = $request->get('per_page', 15);
         $data = $query->paginate($perPage);
 

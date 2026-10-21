@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\DashboardController;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Consultation;
@@ -13,6 +14,7 @@ use App\Models\RegistrePf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 
 class AdminTransactionController extends Controller
 {
@@ -272,6 +274,65 @@ class AdminTransactionController extends Controller
                 'last_page'    => max(1, (int) ceil($total / $perPage)),
             ],
         ]);
+    }
+
+    /** Mettre à jour le statut de paiement d'une transaction (consultation, analyse, facture, paiement) */
+    public function updatePaymentStatus(Request $request, $id): JsonResponse
+    {
+        $request->validate([
+            'type'  => 'required|in:consultation,analyse,invoice,payment',
+            'statut'=> 'required|string',
+        ]);
+
+        $personnel = auth()->user() ?? $request->user();
+        $etabId    = $personnel?->etablissement_id;
+
+        try {
+            switch ($request->type) {
+                case 'consultation':
+                    $model = Consultation::where('id', $id)
+                        ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                        ->firstOrFail();
+                    $model->update(['statut_paiement' => $request->statut]);
+                    break;
+
+                case 'analyse':
+                    $model = AnalyseRegistre::where('id', $id)
+                        ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                        ->firstOrFail();
+                    $model->update(['statut_paiement' => $request->statut]);
+                    break;
+
+                case 'invoice':
+                    $model = Invoice::where('id', $id)
+                        ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                        ->firstOrFail();
+                    $newStatus = in_array($request->statut, ['paye', 'paid', 'payee']) ? 'paid' : 'unpaid';
+                    $model->update(['status' => $newStatus]);
+                    break;
+
+                case 'payment':
+                    $model = Payment::where('id', $id)
+                        ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
+                        ->firstOrFail();
+                    $model->update(['status' => $request->statut]);
+                    break;
+            }
+
+            if (isset($etabId)) {
+                DashboardController::purgerCache($etabId);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Statut de paiement mis à jour avec succès',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la mise à jour: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function stats(Request $request)

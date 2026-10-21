@@ -1197,7 +1197,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                 <TableHead>Patient</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Médecin traitant</TableHead>
-                <TableHead>Statut</TableHead>
+                {/* <TableHead>Statut</TableHead> */}
                 <TableHead>Date</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -1221,12 +1221,12 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                   <TableRow key={patient.id} className="hover:bg-gray-50">
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10">
+                        {/* <Avatar className="h-10 w-10">
                           <AvatarImage src={patient.photo} />
                           <AvatarFallback>
                             {(patient.name || '').split(' ').map(n => n[0]).join('').toUpperCase()}
                           </AvatarFallback>
-                        </Avatar>
+                        </Avatar> */}
                         <div>
                           <div className="font-medium">{patient.name}</div>
                           <div className="text-sm text-gray-500">
@@ -1243,7 +1243,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                           {patient.phone}
                         </div>
                         {patient.address && (
-                          <div className="flex items-center gap-1 text-gray-500">
+                          <div className="flex items-center gap-1 text-gray-500 first-letter:capitalize">
                             <MapPin className="h-3 w-3" />
                             {patient.address}
                           </div>
@@ -1255,9 +1255,9 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                         {formatPersonName(patient.personnel) || 'Non assigné'}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    {/* <TableCell>
                       {getStatusBadge(patient.status ?? patient.actif, patient.urgence, patient.statut)}
-                    </TableCell>
+                    </TableCell> */}
                     <TableCell>
                       <span className="text-sm text-gray-600">
                         {patient.created_at ? new Date(patient.created_at).toLocaleDateString('fr-FR') : ''}

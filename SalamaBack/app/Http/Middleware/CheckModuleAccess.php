@@ -12,10 +12,26 @@ use Carbon\Carbon;
 class CheckModuleAccess
 {
     /**
-     * Nombre de jours de grâce après expiration de l'abonnement.
+     * Nombre de jours de grâce par défaut après expiration de l'abonnement.
      * Pendant cette période, seuls les modules "toujours disponibles" sont accessibles.
+     * La valeur effective est overridée par le réglage superadmin `alerte_expiration_jours`.
      */
-    const GRACE_DAYS = 3;
+    const DEFAULT_GRACE_DAYS = 3;
+
+    /**
+     * Durée de grâce effective (en jours), lue depuis les paramètres globaux.
+     */
+    public static function getGraceDays(): int
+    {
+        try {
+            $settings = \App\Models\SuperadminSetting::getSettings();
+            $value = $settings->alerte_expiration_jours ?? self::DEFAULT_GRACE_DAYS;
+
+            return (int) max(1, $value);
+        } catch (\Throwable $e) {
+            return self::DEFAULT_GRACE_DAYS;
+        }
+    }
 
     public function handle(Request $request, Closure $next, string $moduleKey, ...$params)
     {
@@ -68,7 +84,7 @@ class CheckModuleAccess
 
         if ($expiryDate) {
             $daysSinceExpiry = (int) $expiryDate->diffInDays(Carbon::now());
-            $graceDaysLeft   = max(0, self::GRACE_DAYS - $daysSinceExpiry);
+            $graceDaysLeft   = max(0, self::getGraceDays() - $daysSinceExpiry);
 
             if ($graceDaysLeft > 0) {
                 // Période de grâce : modules toujours disponibles seulement

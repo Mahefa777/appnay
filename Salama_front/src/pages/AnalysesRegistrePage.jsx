@@ -384,12 +384,11 @@ export default function AnalysesRegistrePage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="hidden sm:table-cell">Date</TableHead>
-                    <TableHead>Nom Prénom</TableHead>
+                    <TableHead>Nom & Prénom</TableHead>
                     <TableHead className="hidden md:table-cell">Âge</TableHead>
                     <TableHead className="hidden lg:table-cell">Adresse</TableHead>
                     <TableHead className="hidden md:table-cell">Téléphone</TableHead>
                     <TableHead className="hidden xl:table-cell">Examens</TableHead>
-                    <TableHead className="hidden sm:table-cell">Prix ({devise})</TableHead>
                     <TableHead>Statut</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -400,8 +399,10 @@ export default function AnalysesRegistrePage() {
                       <TableCell className="hidden sm:table-cell text-xs text-gray-700 whitespace-nowrap">{formatDate(item.date_analyse)}</TableCell>
                       <TableCell className="font-semibold text-gray-900">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-1">
-                          <span>{item.nom} {item.prenom}</span>
+                          <span>
+                            {item.nom} {item.prenom} 
                           {item.sexe && <span className="text-xs text-gray-500 font-normal">({item.sexe})</span>}
+                          </span>
                         </div>
                         <div className="sm:hidden text-xs text-teal-600 mt-1">{formatDate(item.date_analyse)}</div>
                       </TableCell>
@@ -430,13 +431,13 @@ export default function AnalysesRegistrePage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell text-sm font-semibold text-gray-900 whitespace-nowrap">
+                      {/* <TableCell className="hidden sm:table-cell text-sm font-semibold text-gray-900 whitespace-nowrap">
                         {item.montant != null && Number(item.montant) > 0 ? (
                           `${Number(item.montant).toLocaleString('fr-FR')} ${devise}`
                         ) : (
                           <span className="text-xs text-gray-400 font-normal">0 {devise}</span>
                         )}
-                      </TableCell>
+                      </TableCell> */}
                       <TableCell>{getStatutBadge(item.statut_paiement)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1 flex-wrap">

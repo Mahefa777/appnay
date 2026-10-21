@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import apiService from '../services/apiService.js';
 import authService from '../services/authService.js';
@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { toast } from 'sonner';
 import {
   Building2, Users, Settings, ArrowLeft, Hash, Activity,
-  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard, LogOut, Trash2, AlertTriangle
+  Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard, LogOut, Trash2, AlertTriangle, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { Spinner } from '../components/ui/Spinner.jsx';
 
@@ -131,12 +131,46 @@ function DeleteEtablissementModal({ etablissement, confirmText, setConfirmText, 
   );
 }
 
+// Convertit la période de création choisie en intervalle [début, fin] (AAAA-MM-JJ)
+function computeCreatedRange(period, debut, fin) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const toISO = (d) => d.toISOString().slice(0, 10);
+  switch (period) {
+    case 'today':
+      return { created_debut: toISO(today), created_fin: toISO(today) };
+    case 'week': {
+      const d = new Date(today);
+      d.setDate(today.getDate() - today.getDay());
+      return { created_debut: toISO(d), created_fin: toISO(today) };
+    }
+    case 'month': {
+      const d = new Date(now.getFullYear(), now.getMonth(), 1);
+      return { created_debut: toISO(d), created_fin: toISO(today) };
+    }
+    case 'custom':
+      return { created_debut: debut || '', created_fin: fin || '' };
+    default:
+      return { created_debut: '', created_fin: '' };
+  }
+}
+
 export default function SuperAdminDashboardPage() {
   const [stats, setStats]           = useState(null);
   const [etablissements, setEtablissements] = useState([]);
   const [loadingStats, setLoadingStats]     = useState(true);
   const [loadingEtab, setLoadingEtab]       = useState(true);
   const [search, setSearch]                 = useState('');
+  const [searchDebounce, setSearchDebounce] = useState('');
+  const [statusFilter, setStatusFilter]     = useState('');   // is_active: 1 | 0
+  const [planFilter, setPlanFilter]         = useState('');   // subscription_plan_id
+  const [subStatusFilter, setSubStatusFilter] = useState(''); // subscription_status
+  const [createdPeriod, setCreatedPeriod]   = useState('all'); // all | today | week | month | custom
+  const [createdDebut, setCreatedDebut]     = useState('');
+  const [createdFin, setCreatedFin]         = useState('');
+  const [page, setPage]                     = useState(1);
+  const [pagination, setPagination]         = useState(null);
+  const [plans, setPlans]                   = useState([]);
   const navigate = useNavigate();
   const [showLogin, setShowLogin]           = useState(false);
   const [loginForm, setLoginForm]           = useState({ email: '', password: '' });
@@ -170,16 +204,77 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
     } catch {} finally { setLoadingStats(false); }
   }, [isLoggedIn]);
 
+    // ── Filtres : état actif + réinitialisation ──
+  const hasActiveFilters = !(
+    (!searchDebounce && !statusFilter && !planFilter && !subStatusFilter &&
+      (!createdPeriod || createdPeriod === 'all'))
+  );
+
+  const resetFilters = () => {
+    setSearch('');
+    setSearchDebounce('');
+    setStatusFilter('');
+    setPlanFilter('');
+    setSubStatusFilter('');
+    setCreatedPeriod('all');
+    setCreatedDebut('');
+    setCreatedFin('');
+    setPage(1);
+  };
+
   const loadEtablissements = useCallback(async () => {
     if (!isLoggedIn) return;
     setLoadingEtab(true);
     try {
-      const res = await apiService.getEtablissements(search ? { search } : {});
-      if (res.success) setEtablissements(res.data || []);
-      else toast.error(res.message || 'Erreur de chargement');
-    } catch { toast.error('Erreur de chargement des établissements'); }
+      const { created_debut, created_fin } = computeCreatedRange(createdPeriod, createdDebut, createdFin);
+      const res = await apiService.getEtablissements({
+        page,
+        per_page: 20,
+        search: searchDebounce || undefined,
+        is_active: statusFilter !== '' ? statusFilter : undefined,
+        subscription_status: subStatusFilter || undefined,
+        plan: planFilter || undefined,
+        date_debut: created_debut || undefined,
+        date_fin: created_fin || undefined,
+      });
+      if (res.success) {
+        setEtablissements(res.data || []);
+        if (res.total !== undefined) {
+          setPagination({
+            current_page: res.current_page || page,
+            last_page: res.last_page || 1,
+            total: res.total,
+          });
+        } else {
+          setPagination(null);
+        }
+      } else toast.error(res.message || 'Erreur de chargement');
+    } catch { toast.error('Erreur de chargement des Ã©tablissements'); }
     finally { setLoadingEtab(false); }
-  }, [search, isLoggedIn]);
+  }, [searchDebounce, statusFilter, planFilter, subStatusFilter, createdPeriod, createdDebut, createdFin, page, isLoggedIn]);
+
+  // Liste des plans (pour le filtre "type d'abonnement")
+  const loadPlans = useCallback(async () => {
+    try {
+      const res = await apiService.get('/admin/subscriptions/plans');
+      if (res.success) setPlans(res.data || []);
+    } catch { /* sans plans, le filtre plan reste vide */ }
+  }, []);
+
+  // Recherche textuelle : rechargement automatique sans recharger la page (anti-rebond 350 ms)
+  const searchTimer = useRef(null);
+  useEffect(() => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      setSearchDebounce((prev) => (prev === search ? prev : search));
+      setPage(1);
+    }, 350);
+    return () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    };
+  }, [search]);
+
+  useEffect(() => { setPage(1); }, [statusFilter, planFilter, subStatusFilter, createdPeriod, createdDebut, createdFin]);
 
   useEffect(() => {
     const token = authService.getToken()
@@ -198,8 +293,16 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
     loadStats();
+  }, [loadStats]);
+
+  useEffect(() => {
+    loadPlans();
+  }, [loadPlans]);
+
+  // Rechargement des établissements à chaque changement de filtre / page / recherche
+  useEffect(() => {
     loadEtablissements();
-  }, [loadStats, loadEtablissements]);
+  }, [loadEtablissements]);
 
   useEffect(() => {
       if (!authService.getToken()) {
@@ -439,7 +542,7 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                 <div className="p-2 bg-teal-100 rounded-lg"><Building2 className="h-5 w-5 text-teal-700" /></div>
                 <div>
                   <CardTitle>Établissements</CardTitle>
-                  <p className="text-sm text-gray-500 mt-0.5">{etablissements.length} centre(s) enregistré(s)</p>
+                  <p className="text-sm text-gray-500 mt-0.5">{(pagination?.total ?? etablissements.length)} centre(s) enregistré(s)</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -461,6 +564,141 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
               </div>
             </div>
           </CardHeader>
+          {/* ── Barre de filtres ── */}
+          <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Statut de l'établissement */}
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Statut de l'établissement</label>
+                <select
+                  value={statusFilter}
+                  onChange={e => setStatusFilter(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                >
+                  <option value="">Tous</option>
+                  <option value="1">Actif</option>
+                  <option value="0">Inactif</option>
+                </select>
+              </div>
+
+              {/* Type d'abonnement associé */}
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Type d'abonnement</label>
+                <select
+                  value={planFilter}
+                  onChange={e => setPlanFilter(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                >
+                  <option value="">Tous les plans</option>
+                  {plans.map(plan => (
+                    <option key={plan.id} value={plan.id}>{plan.display_name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Statut de l'abonnement */}
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Statut de l'abonnement</label>
+                <select
+                  value={subStatusFilter}
+                  onChange={e => setSubStatusFilter(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                >
+                  <option value="">Tous les statuts</option>
+                  <option value="trial">Essai</option>
+                  <option value="active">Actif</option>
+                  <option value="past_due">En retard</option>
+                  <option value="expired">Expiré</option>
+                  <option value="cancelled">Annulé</option>
+                  <option value="on_hold">En pause</option>
+                </select>
+              </div>
+
+              {/* Date d'inscription */}
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Date d'inscription</label>
+                <select
+                  value={createdPeriod}
+                  onChange={e => setCreatedPeriod(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                >
+                  <option value="all">Toutes les périodes</option>
+                  <option value="today">Aujourd'hui</option>
+                  <option value="week">Cette semaine</option>
+                  <option value="month">Ce mois-ci</option>
+                  <option value="custom">Période personnalisée</option>
+                </select>
+              </div>
+            </div>
+
+          
+            {/* Dates personnalisées d'inscription */}
+            {createdPeriod === 'custom' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Inscrit du</label>
+                  <input
+                    type="date"
+                    value={createdDebut}
+                    onChange={e => setCreatedDebut(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Inscrit au</label>
+                  <input
+                    type="date"
+                    value={createdFin}
+                    onChange={e => setCreatedFin(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Filtres actifs + réinitialisation */}
+            {hasActiveFilters && (
+              <div className="flex flex-wrap items-center gap-2 mt-4">
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Filtres actifs :</span>
+                {searchDebounce && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                    Recherche : {searchDebounce}
+                    <button onClick={() => { setSearch(''); setSearchDebounce(''); }} className="hover:text-teal-900" aria-label="Retirer la recherche">×</button>
+                  </span>
+                )}
+                {statusFilter !== '' && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                    Statut : {statusFilter === '1' ? 'Actif' : 'Inactif'}
+                    <button onClick={() => setStatusFilter('')} className="hover:text-teal-900" aria-label="Retirer le filtre statut établissement">×</button>
+                  </span>
+                )}
+                {planFilter && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                    Plan : {plans.find(pl => String(pl.id) === String(planFilter))?.display_name || planFilter}
+                    <button onClick={() => setPlanFilter('')} className="hover:text-teal-900" aria-label="Retirer le filtre plan">×</button>
+                  </span>
+                )}
+                {subStatusFilter && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                    Abonnement : {{ trial: 'Essai', active: 'Actif', past_due: 'En retard', expired: 'Expiré', cancelled: 'Annulé', on_hold: 'En pause' }[subStatusFilter] || subStatusFilter}
+                    <button onClick={() => setSubStatusFilter('')} className="hover:text-teal-900" aria-label="Retirer le filtre abonnement">×</button>
+                  </span>
+                )}
+                {createdPeriod !== 'all' && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                    Inscription : {{ today: "Aujourd'hui", week: 'Cette semaine', month: 'Ce mois-ci', custom: `${createdDebut || '…'} → ${createdFin || '…'}` }[createdPeriod]}
+                    <button onClick={() => { setCreatedPeriod('all'); setCreatedDebut(''); setCreatedFin(''); }} className="hover:text-teal-900" aria-label="Retirer la période d'inscription">×</button>
+                  </span>
+                )}
+                <button
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 px-3 py-1.5 rounded-full transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Réinitialiser les filtres
+                </button>
+              </div>
+            )}
+          </div>
 
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -472,21 +710,30 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                     <th className="text-left px-4 py-3 font-medium text-gray-600">Téléphone</th>
                     <th className="text-left px-4 py-3 font-medium text-gray-600">Ville</th>
                     <th className="text-center px-4 py-3 font-medium text-gray-600">Personnel</th>
+                    <th className="text-left px-4 py-3 font-medium text-gray-600">Abonnement</th>
                     <th className="text-center px-4 py-3 font-medium text-gray-600">Statut</th>
                     <th className="text-right px-4 py-3 font-medium text-gray-600">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loadingEtab ? (
-                    <tr><td colSpan={7} className="text-center py-12">
+                    <tr><td colSpan={8} className="text-center py-12">
                       <div className="flex items-center justify-center gap-2 text-gray-500">
                         <Spinner size={20} />
                         Chargement...
                       </div>
                     </td></tr>
                   ) : etablissements.length === 0 ? (
-                    <tr><td colSpan={7} className="text-center py-12 text-gray-500">
+                    <tr><td colSpan={8} className="text-center py-12 text-gray-500">
                       Aucun établissement trouvé
+                      {hasActiveFilters ? (
+                        <>
+                          <p className="text-sm text-gray-400 mt-1">Aucun résultat ne correspond aux filtres sélectionnés.</p>
+                          <button onClick={resetFilters} className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-teal-600 border border-teal-200 hover:bg-teal-50 px-3 py-1.5 rounded-lg transition-colors">
+                            <RefreshCw className="w-4 h-4" /> Réinitialiser les filtres
+                          </button>
+                        </>
+                      ) : null}
                     </td></tr>
                   ) : etablissements.map(etab => (
                     <tr key={etab.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
@@ -497,6 +744,24 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                       <td className="px-4 py-3 text-center">
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 bg-blue-50 px-2 py-1 rounded-full">
                           <Users className="h-3 w-3" />{etab.personnel_count ?? 0}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="inline-flex flex-col items-start gap-0.5">
+                          <span className="text-xs font-medium text-gray-900">{etab.plan || 'Aucun'}</span>
+                          {etab.subscription_status ? (
+                            <span className={`inline-flex items-center text-[11px] px-2 py-0.5 rounded-full ${
+                              etab.subscription_status === 'active' ? 'bg-emerald-50 text-emerald-700' :
+                              etab.subscription_status === 'trial' ? 'bg-blue-50 text-blue-700' :
+                              etab.subscription_status === 'expired' ? 'bg-red-50 text-red-700' :
+                              etab.subscription_status === 'past_due' ? 'bg-amber-50 text-amber-700' :
+                              'bg-gray-100 text-gray-600'
+                            }`}>
+                              {{ trial: 'Essai', active: 'Actif', past_due: 'En retard', expired: 'Expiré', cancelled: 'Annulé', on_hold: 'En pause' }[etab.subscription_status] || etab.subscription_status}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-gray-400">Sans abonnement</span>
+                          )}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -529,6 +794,32 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                   ))}
                 </tbody>
               </table>
+            
+              {pagination && pagination.last_page > 1 && (
+                <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-gray-50">
+                  <p className="text-xs text-gray-500">
+                    Page {pagination.current_page || page} sur {pagination.last_page || 1} — {pagination.total ?? ''} établissement(s)
+                  </p>
+                  <div className="flex gap-1">
+                    <button
+                      onClick={() => setPage(pg => Math.max(1, pg - 1))}
+                      disabled={page <= 1 || loadingEtab}
+                      className="p-2 rounded-md border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      aria-label="Page précédente"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => setPage(pg => pg + 1)}
+                      disabled={page >= (pagination.last_page || 1) || loadingEtab}
+                      className="p-2 rounded-md border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      aria-label="Page suivante"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

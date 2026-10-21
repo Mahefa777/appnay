@@ -15,7 +15,7 @@ import {
 } from '../components/ui/DropdownMenu.jsx';
 import { exportInvoiceToWord, exportInvoiceToPdf } from '../lib/exportInvoice.js';
 import { toast } from 'sonner';
-import { Search, ChevronLeft, ChevronRight, DollarSign, FileText, ArrowUpCircle, AlertTriangle, Eye, Calendar, X, Download, FileType, FileSpreadsheet } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, DollarSign, FileText, ArrowUpCircle, AlertTriangle, Eye, Calendar, X, Download, FileType, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { Spinner } from '../components/ui/Spinner.jsx';
 
 const STATUS_LABELS = {
@@ -197,6 +197,40 @@ export default function TransactionsPage() {
       }
     } else {
       setSelectedTx(tx);
+    }
+  };
+
+  // Mettre à jour le statut de paiement d'une transaction
+  const handleUpdatePaymentStatus = async (tx, newStatut) => {
+    try {
+      const res = await apiService.updateTransactionPaymentStatus(tx.id, {
+        type: tx.type,
+        statut: newStatut,
+      });
+      if (res.success) {
+        toast.success('Statut de paiement mis à jour');
+
+        // Mise à jour immédiate de l'état local pour que montant_paye / reste soient corrects
+        const isPaye = newStatut === 'paye';
+        const m = Number(tx.montant) || 0;
+        setTransactions(prev => prev.map(t => {
+          if (t.id === tx.id && t.type === tx.type) {
+            return {
+              ...t,
+              status: newStatut,
+              montant_paye: isPaye ? m : (t.montant_paye ?? 0),
+              reste: isPaye ? 0 : (t.reste ?? m),
+            };
+          }
+          return t;
+        }));
+
+        loadTransactions();
+      } else {
+        toast.error(res.message || 'Erreur lors de la mise à jour du statut');
+      }
+    } catch {
+      toast.error('Erreur de connexion au serveur');
     }
   };
 
@@ -401,7 +435,7 @@ export default function TransactionsPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[800px] text-sm">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50">
                   <th className="text-left px-4 py-3 font-medium text-gray-600">Type</th>
@@ -410,22 +444,21 @@ export default function TransactionsPage() {
                   <th className="text-right px-4 py-3 font-medium text-gray-600">Montant</th>
                   <th className="text-right px-4 py-3 font-medium text-gray-600">Paye</th>
                   <th className="text-right px-4 py-3 font-medium text-gray-600">Reste</th>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Methode</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">Statut</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">Date</th>
-                  <th className="text-center px-4 py-3 font-medium text-gray-600">Detail</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-600 min-w-[120px]">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={10} className="text-center py-12 text-gray-500">
+                  <tr><td colSpan={11} className="text-center py-12 text-gray-500">
                     <div className="flex items-center justify-center gap-2">
                       <Spinner size={20} />
                       Chargement des mouvements...
                     </div>
                   </td></tr>
                 ) : transactions.length === 0 ? (
-                  <tr><td colSpan={10} className="text-center py-12 text-gray-500">
+                  <tr><td colSpan={11} className="text-center py-12 text-gray-500">
                     <div className="flex flex-col items-center gap-2">
                       <Calendar className="h-8 w-8 text-gray-300" />
                       <span>Aucun mouvement financier trouve pour {periodLabel}</span>
@@ -435,41 +468,53 @@ export default function TransactionsPage() {
                   const cfg = TYPE_CONFIG[tx.type] || { label: tx.type, variant: 'default' };
                   return (
                     <tr key={`${tx.type}-${tx.id}-${idx}`} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <Badge variant={cfg.variant}>{cfg.label}</Badge>
                       </td>
-                      <td className="px-4 py-3 font-medium text-gray-900">{tx.reference}</td>
+                      <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{tx.reference}</td>
                       <td className="px-4 py-3 text-gray-700 font-medium">
                         {tx.patient_nom}
                         {tx.notes && <p className="text-xs text-gray-400 font-normal truncate max-w-xs">{tx.notes}</p>}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-gray-900">
+                      <td className="px-4 py-3 text-right font-semibold text-gray-900 whitespace-nowrap">
                         {Number(tx.montant).toLocaleString('fr-FR')} {devise}
                       </td>
-                      <td className="px-4 py-3 text-right text-green-700 font-medium">
+                      <td className="px-4 py-3 text-right text-green-700 font-medium whitespace-nowrap">
                         {tx.montant_paye !== null && tx.montant_paye !== undefined
                           ? `${Number(tx.montant_paye).toLocaleString('fr-FR')} ${devise}`
                           : '-'}
                       </td>
-                      <td className="px-4 py-3 text-right text-red-600 font-medium">
+                      <td className="px-4 py-3 text-right text-red-600 font-medium whitespace-nowrap">
                         {tx.reste !== null && tx.reste !== undefined
                           ? `${Number(tx.reste).toLocaleString('fr-FR')} ${devise}`
                           : '-'}
                       </td>
-                      <td className="px-4 py-3 text-gray-500 text-xs">
-                        {tx.methode ? (METHOD_LABELS[tx.methode] || tx.methode) : '-'}
-                      </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <Badge variant={STATUS_VARIANTS[tx.status] || 'default'}>
                           {STATUS_LABELS[tx.status] || tx.status}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">{tx.date}</td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
                         <button onClick={() => handleDetail(tx)}
                           className="p-1.5 rounded-md hover:bg-gray-100 text-gray-500 hover:text-teal-700 transition-colors" title="Voir les details">
                           <Eye className="h-4 w-4" />
-                        </button>
+                        </button>                      
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="h-8 w-8 p-0 border-0" title="Changer le statut de paiement">
+                              <RefreshCw className="h-3 w-3" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(tx, 'paye')}>
+                              Marquer comme Payé
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleUpdatePaymentStatus(tx, 'non_paye')}>
+                              Marquer comme Non payé
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </td>
                     </tr>
                   );

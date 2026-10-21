@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
@@ -8,7 +8,7 @@ import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Mo
 import { Badge } from '../components/ui/Badge.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { toast } from 'sonner';
-import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, ArrowLeft, UserCog, Eye, EyeOff } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, ArrowLeft, UserCog, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { Spinner } from '../components/ui/Spinner.jsx';
 
 import { ROLES, ROLES_BADGE, normalizeRole, roleLabel } from '../constants/roles.js';
@@ -29,6 +29,8 @@ export default function SuperAdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [actifFilter, setActifFilter] = useState(''); // '' | '1' | '0'
+  const [searchDebounce, setSearchDebounce] = useState('');
   const [page, setPage] = useState(1);
 
   const [modalMode, setModalMode] = useState(null);
@@ -51,8 +53,9 @@ export default function SuperAdminUsersPage() {
     setLoading(true);
     try {
       const params = { page };
-      if (search) params.search = search;
+      if (searchDebounce) params.search = searchDebounce;
       if (roleFilter) params.role = roleFilter;
+      if (actifFilter !== '') params.actif = actifFilter;
       const res = await apiService.getUtilisateurs(params);
       if (res.success) {
         setUtilisateurs(res.data || []);
@@ -65,10 +68,33 @@ export default function SuperAdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, roleFilter]);
+  }, [page, searchDebounce, roleFilter, actifFilter]);
 
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
-  useEffect(() => { setPage(1); }, [search, roleFilter]);
+  useEffect(() => { setPage(1); }, [searchDebounce, roleFilter, actifFilter]);
+
+  // Recherche textuelle : rechargement automatique sans recharger la page (anti-rebond 350 ms)
+  const searchTimer = useRef(null);
+  useEffect(() => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      setSearchDebounce((prev) => (prev === search ? prev : search));
+      setPage(1);
+    }, 350);
+    return () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    };
+  }, [search]);
+
+  // ── Filtres : état actif + réinitialisation ──
+  const hasActiveFilters = !!(searchDebounce || roleFilter || actifFilter !== '');
+  const resetFilters = () => {
+    setSearch('');
+    setSearchDebounce('');
+    setRoleFilter('');
+    setActifFilter('');
+    setPage(1);
+  };
 
   const openCreate = () => {
     setSelectedUser(null);
@@ -254,7 +280,45 @@ export default function SuperAdminUsersPage() {
                   <option key={r.value} value={r.value}>{r.label}</option>
                 ))}
               </select>
+              <select
+                value={actifFilter}
+                onChange={(e) => setActifFilter(e.target.value)}
+                className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+              >
+                <option value="">Tous les statuts</option>
+                <option value="1">Actif</option>
+                <option value="0">Inactif</option>
+              </select>
+              {hasActiveFilters && (
+                <Button onClick={resetFilters} variant="outline" className="h-10 text-red-600 border-red-200 hover:bg-red-50">
+                  <RotateCcw className="w-4 h-4 mr-2" /> Réinitialiser les filtres
+                </Button>
+              )}
             </div>
+            {/* Filtres actifs */}
+            {hasActiveFilters && (
+              <div className="flex flex-wrap items-center gap-2 pt-3">
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Filtres actifs :</span>
+                {searchDebounce && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                    Recherche : {searchDebounce}
+                    <button onClick={() => { setSearch(''); setSearchDebounce(''); }} className="hover:text-teal-900" aria-label="Retirer la recherche">×</button>
+                  </span>
+                )}
+                {roleFilter && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                    Rôle : {ROLES.find(r => r.value === roleFilter)?.label || roleFilter}
+                    <button onClick={() => setRoleFilter('')} className="hover:text-teal-900" aria-label="Retirer le filtre rôle">×</button>
+                  </span>
+                )}
+                {actifFilter !== '' && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                    Statut : {actifFilter === '1' ? 'Actif' : 'Inactif'}
+                    <button onClick={() => setActifFilter('')} className="hover:text-teal-900" aria-label="Retirer le filtre statut">×</button>
+                  </span>
+                )}
+              </div>
+            )}
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -283,6 +347,14 @@ export default function SuperAdminUsersPage() {
                     <tr>
                       <td colSpan={6} className="text-center py-12 text-gray-500">
                         Aucun utilisateur trouvé
+                        {hasActiveFilters ? (
+                          <>
+                            <p className="text-sm text-gray-400 mt-1">Aucun résultat ne correspond aux filtres sélectionnés.</p>
+                            <Button onClick={resetFilters} variant="outline" size="sm" className="mt-3 text-red-600 border-red-200 hover:bg-red-50">
+                              <RotateCcw className="w-4 h-4 mr-2" /> Réinitialiser les filtres
+                            </Button>
+                          </>
+                        ) : null}
                       </td>
                     </tr>
                   ) : (

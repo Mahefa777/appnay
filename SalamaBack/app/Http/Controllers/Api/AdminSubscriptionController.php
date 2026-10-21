@@ -149,6 +149,28 @@ class AdminSubscriptionController extends Controller
             $query->where('etablissement_id', $request->etablissement_id);
         }
 
+        if ($request->filled('subscription_plan_id')) {
+            $query->where('subscription_plan_id', $request->subscription_plan_id);
+        }
+
+        if ($request->filled('billing_cycle')) {
+            $query->where('billing_cycle', $request->billing_cycle);
+        }
+
+        if ($request->filled('date_debut') && $request->filled('date_fin')) {
+            $query->whereBetween('starts_at', [
+                Carbon::parse($request->date_debut)->startOfDay(),
+                Carbon::parse($request->date_fin)->endOfDay(),
+            ]);
+        }
+
+        if ($request->filled('created_debut') && $request->filled('created_fin')) {
+            $query->whereBetween('created_at', [
+                Carbon::parse($request->created_debut)->startOfDay(),
+                Carbon::parse($request->created_fin)->endOfDay(),
+            ]);
+        }
+
         if ($request->search) {
             $query->whereHas('etablissement', function ($q) use ($request) {
                 $q->where('nom', 'like', "%{$request->search}%")

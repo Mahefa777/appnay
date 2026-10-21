@@ -1,0 +1,96 @@
+﻿ D SalamaBack/__qa_api.php
+ D SalamaBack/__qa_api2.php
+ D SalamaBack/__qa_complete.php
+ D SalamaBack/__qa_consultation_cols.php
+ D SalamaBack/__qa_counts.php
+ D SalamaBack/__qa_finish.php
+ D SalamaBack/__qa_fix_materiel.php
+ D SalamaBack/__qa_patient_cols.php
+ D SalamaBack/__qa_schema.php
+ D SalamaBack/__qa_schema_cols.php
+ D SalamaBack/__qa_seed.php
+ D SalamaBack/__qa_systeme.php
+ M SalamaBack/app/Http/Controllers/Api/AdminSubscriptionController.php
+ M SalamaBack/app/Http/Controllers/Api/AdminTransactionController.php
+ M SalamaBack/app/Http/Controllers/Api/CareSessionController.php
+ M SalamaBack/app/Http/Controllers/Api/EtablissementManagerController.php
+ M SalamaBack/app/Http/Controllers/Api/MaterielController.php
+ M SalamaBack/app/Http/Controllers/Api/SubscriptionUpgradeRequestController.php
+ M SalamaBack/app/Models/Materiel.php
+ M SalamaBack/app/Services/CareSessionService.php
+ M SalamaBack/routes/api.php
+ M Salama_front/src/components/LayoutNew.jsx
+ M Salama_front/src/lib/exportInvoice.js
+ M Salama_front/src/pages/AnalysesRegistrePage.jsx
+ M Salama_front/src/pages/CareSessionsPage.jsx
+ M Salama_front/src/pages/PatientsPage.jsx
+ M Salama_front/src/pages/SubscriptionsManagementPage.jsx
+ M Salama_front/src/pages/SuperAdminDashboardPage.jsx
+ M Salama_front/src/pages/SuperAdminUsersPage.jsx
+ M Salama_front/src/pages/TransactionsPage.jsx
+ M Salama_front/src/services/apiService.js
+?? SalamaBack/$
+?? SalamaBack/database/migrations/2026_10_19_000000_add_etablissement_id_to_materiel_table.php
+?? Salama_front/__eslint_out.txt
+?? __ARCHIVED_COMPONENTS/
+?? __qa/git_status.txt
+?? _d1.txt
+?? _d2.txt
+?? _d3.txt
+?? _gitstatus.txt
+27feaac after test
+2a31a24 16 Oct 2026
+abd5ef8 dernier commit
+879cdff correction
+3ee5e29 avant universel audit
+2a684af 1er lettre en majuscule
+7d6191b historique medic
+23a96c3 5 r├┤les
+e2ef773 fix(analyses): restore prescription/exams/conclusion/payment fields in AnalyseRegistreModal
+396513e extstant
+0993574 avant champs patient ├®xistant
+b720c42 bloc de statistique chang├®
+def2cec erreur pharmacie en cours (not terminated)
+1e7dd98 token
+7f01e88 facturation
+git : warning: in the working copy of 'Salama_front/src/pages/CareSessionsPage.jsx', LF will be replaced 
+by CRLF the next time Git touches it
+Au caractère Ligne:1 : 207
++ ... utf8 d:\www\Rossini\__qa\git_status.txt; git diff --stat 2>&1 | Out-F ...
++                                              ~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (warning: in the... Git touches it:String) [], RemoteExceptio 
+   n
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ SalamaBack/__qa_api.php                            |  80 -----
+ SalamaBack/__qa_api2.php                           | 145 --------
+ SalamaBack/__qa_complete.php                       |  95 -----
+ SalamaBack/__qa_consultation_cols.php              |  25 --
+ SalamaBack/__qa_counts.php                         |   9 -
+ SalamaBack/__qa_finish.php                         |  97 -----
+ SalamaBack/__qa_fix_materiel.php                   |  27 --
+ SalamaBack/__qa_patient_cols.php                   |  27 --
+ SalamaBack/__qa_schema.php                         |  14 -
+ SalamaBack/__qa_schema_cols.php                    |  52 ---
+ SalamaBack/__qa_seed.php                           |  17 -
+ SalamaBack/__qa_systeme.php                        |  96 -----
+ .../Api/AdminSubscriptionController.php            |  22 ++
+ .../Controllers/Api/AdminTransactionController.php |  61 ++++
+ .../Http/Controllers/Api/CareSessionController.php |   4 +-
+ .../Api/EtablissementManagerController.php         |  54 ++-
+ .../Http/Controllers/Api/MaterielController.php    |   6 +
+ .../Api/SubscriptionUpgradeRequestController.php   |   4 +
+ SalamaBack/app/Models/Materiel.php                 |   1 +
+ SalamaBack/app/Services/CareSessionService.php     |   2 +
+ SalamaBack/routes/api.php                          |   1 +
+ Salama_front/src/components/LayoutNew.jsx          |   2 +-
+ Salama_front/src/lib/exportInvoice.js              |   4 +-
+ Salama_front/src/pages/AnalysesRegistrePage.jsx    |  11 +-
+ Salama_front/src/pages/CareSessionsPage.jsx        | 163 ++++++++-
+ Salama_front/src/pages/PatientsPage.jsx            |  12 +-
+ .../src/pages/SubscriptionsManagementPage.jsx      | 395 +++++++++++++++++++--
+ Salama_front/src/pages/SuperAdminDashboardPage.jsx | 313 +++++++++++++++-
+ Salama_front/src/pages/SuperAdminUsersPage.jsx     |  82 ++++-
+ Salama_front/src/pages/TransactionsPage.jsx        |  79 ++++-
+ Salama_front/src/services/apiService.js            |  26 ++
+ 31 files changed, 1148 insertions(+), 778 deletions(-)

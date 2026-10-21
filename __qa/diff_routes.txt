@@ -1,0 +1,60 @@
+﻿diff --git a/SalamaBack/routes/api.php b/SalamaBack/routes/api.php
+index 15f3e75..e63b9e5 100644
+--- a/SalamaBack/routes/api.php
++++ b/SalamaBack/routes/api.php
+@@ -771,6 +771,7 @@
+             Route::get('/payment-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'paymentStats']);
+             Route::get('/combined-stats', [App\Http\Controllers\Api\AdminTransactionController::class, 'combinedStats']);
+             Route::get('/invoices/{id}', [App\Http\Controllers\Api\AdminTransactionController::class, 'invoiceDetail']);
++            Route::patch('/{id}/payment-status', [App\Http\Controllers\Api\AdminTransactionController::class, 'updatePaymentStatus']);
+         });
+     });
+ });
+diff --git a/SalamaBack/app/Http/Controllers/Api/AdminSubscriptionController.php b/SalamaBack/app/Http/Controllers/Api/AdminSubscriptionController.php
+index b55c1bb..b5940e9 100644
+--- a/SalamaBack/app/Http/Controllers/Api/AdminSubscriptionController.php
++++ b/SalamaBack/app/Http/Controllers/Api/AdminSubscriptionController.php
+@@ -149,6 +149,28 @@ public function index(Request $request)
+             $query->where('etablissement_id', $request->etablissement_id);
+         }
+ 
++        if ($request->filled('subscription_plan_id')) {
++            $query->where('subscription_plan_id', $request->subscription_plan_id);
++        }
++
++        if ($request->filled('billing_cycle')) {
++            $query->where('billing_cycle', $request->billing_cycle);
++        }
++
++        if ($request->filled('date_debut') && $request->filled('date_fin')) {
++            $query->whereBetween('starts_at', [
++                Carbon::parse($request->date_debut)->startOfDay(),
++                Carbon::parse($request->date_fin)->endOfDay(),
++            ]);
++        }
++
++        if ($request->filled('created_debut') && $request->filled('created_fin')) {
++            $query->whereBetween('created_at', [
++                Carbon::parse($request->created_debut)->startOfDay(),
++                Carbon::parse($request->created_fin)->endOfDay(),
++            ]);
++        }
++
+         if ($request->search) {
+             $query->whereHas('etablissement', function ($q) use ($request) {
+                 $q->where('nom', 'like', "%{$request->search}%")
+diff --git a/SalamaBack/app/Http/Controllers/Api/SubscriptionUpgradeRequestController.php b/SalamaBack/app/Http/Controllers/Api/SubscriptionUpgradeRequestController.php
+index 2eb52be..4760449 100644
+--- a/SalamaBack/app/Http/Controllers/Api/SubscriptionUpgradeRequestController.php
++++ b/SalamaBack/app/Http/Controllers/Api/SubscriptionUpgradeRequestController.php
+@@ -187,6 +187,10 @@ public function index(Request $request): JsonResponse
+             });
+         }
+ 
++        if ($request->filled('requested_plan_id')) {
++            $query->where('requested_plan_id', $request->requested_plan_id);
++        }
++
+         $perPage = $request->get('per_page', 15);
+         $data = $query->paginate($perPage);
+ 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Etablissement;
 use App\Models\Personnel;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class EtablissementManagerController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $query = Etablissement::query();
+            $query = Etablissement::with(['subscription.plan']);
 
             if ($request->filled('search')) {
                 $s = $request->search;
@@ -39,27 +40,52 @@ class EtablissementManagerController extends Controller
                 $query->where('is_active', $request->boolean('is_active'));
             }
 
-            $etablissements = $query->orderBy('created_at', 'desc')->get()->map(function ($e) {
+            if ($request->filled('subscription_status')) {
+                $query->where('subscription_status', $request->subscription_status);
+            }
+
+            if ($request->filled('plan')) {
+                $query->whereHas('subscription', function ($q) use ($request) {
+                    $q->where('subscription_plan_id', $request->plan);
+                });
+            }
+
+            if ($request->filled('date_debut') && $request->filled('date_fin')) {
+                $query->whereBetween('created_at', [
+                    Carbon::parse($request->date_debut)->startOfDay(),
+                    Carbon::parse($request->date_fin)->endOfDay(),
+                ]);
+            }
+
+            $perPage = (int) ($request->per_page ?? 20);
+            $etablissements = $query->orderBy('created_at', 'desc')->paginate($perPage)->through(function ($e) {
                 $personnelCount = Personnel::where('etablissement_id', $e->id)->count();
                 $patientCount   = DB::table('patients')->where('etablissement_id', $e->id)->count();
+                $plan = $e->subscription?->plan;
                 return [
-                    'id'          => $e->id,
-                    'nom'         => $e->nom,
-                    'email'       => $e->email,
-                    'telephone'   => $e->telephone,
-                    'adresse'     => $e->adresse,
-                    'ville'       => $e->ville,
-                    'is_active'   => (bool) $e->is_active,
-                    'personnel_count' => $personnelCount,
-                    'patient_count'   => $patientCount,
-                    'created_at'  => $e->created_at?->format('d/m/Y'),
+                    'id'                  => $e->id,
+                    'nom'                 => $e->nom,
+                    'email'               => $e->email,
+                    'telephone'           => $e->telephone,
+                    'adresse'             => $e->adresse,
+                    'ville'               => $e->ville,
+                    'is_active'           => (bool) $e->is_active,
+                    'subscription_status' => $e->subscription_status,
+                    'plan'                => $plan?->display_name ?? ($plan?->name ?? 'Aucun'),
+                    'plan_id'             => $plan?->id ?? null,
+                    'personnel_count'     => $personnelCount,
+                    'patient_count'       => $patientCount,
+                    'created_at'          => $e->created_at?->format('d/m/Y'),
                 ];
             });
 
             return response()->json([
                 'success' => true,
-                'data'    => $etablissements,
-                'total'   => $etablissements->count(),
+                'data'    => $etablissements->items(),
+                'total'   => $etablissements->total(),
+                'current_page' => $etablissements->currentPage(),
+                'last_page'    => $etablissements->lastPage(),
+                'per_page'     => $etablissements->perPage(),
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);

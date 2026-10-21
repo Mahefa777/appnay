@@ -111,8 +111,8 @@ function buildModel(invoice, settings = {}) {
       notes: invoice?.notes || '',
     },
     patient: {
-      nom: patient.nom_complet || invoice?.patient_nom || 'N/A',
-      adresse: patient.adresse || '',
+      nom: patient.nom_complet || (patient.nom && patient.prenom ? `${patient.prenom} ${patient.nom}` : (patient.nom || invoice?.patient_nom || 'N/A')),
+      adresse: patient.adresse || patient.address || '',
       telephone: patient.telephone || patient.phone || '',
       dateNaissance: formatFrenchDate(patient.date_of_birth),
     },

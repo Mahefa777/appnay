@@ -175,6 +175,8 @@ class CareSessionService
             'traitementsPatients.traitements',
             'billingItems',
             'invoices.payments',
+            'invoices.invoiceItems',
+            'invoices.patient',
         ]);
 
         return [

@@ -103,6 +103,12 @@ class MaterielController extends Controller
             unset($validated['composants']);
 
             // CrÃ©er le matÃ©riel
+            // Attach equipment to the connected user's establishment
+            $etablissementId = $this->getEtablissementId();
+            if ($etablissementId) {
+                $validated['etablissement_id'] = $etablissementId;
+            }
+
             $materiel = Materiel::create($validated);
 
             // CrÃ©er les composants si prÃ©sents

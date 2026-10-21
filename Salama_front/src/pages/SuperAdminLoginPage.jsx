@@ -6,7 +6,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { toast } from 'sonner';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
 export default function SuperAdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -39,7 +39,7 @@ export default function SuperAdminLoginPage() {
 
       if (result.success) {
         const user = authService.getUser();
-        
+
         // Vérifier que l'utilisateur a le rôle superadmin ou admin
         if (user?.role === 'superadmin' || user?.role === 'admin') {
           toast.success('Connexion réussie');
@@ -59,31 +59,25 @@ export default function SuperAdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-900">
-      <div className="bg-gray-800 rounded-2xl shadow-lg p-8 w-full max-w-md border border-gray-700">
-        <div className="text-center mb-8">
-          <div className="mx-auto mb-4 w-14 h-14 rounded-full bg-indigo-600 flex items-center justify-center">
-            <svg
-              className="w-7 h-7 text-white"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-              />
-            </svg>
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 sm:p-8">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sm:p-8 w-full max-w-md">
+        <div className="text-center mb-6">
+          <div className="inline-flex p-3 rounded-2xl bg-blue-50 text-blue-600 mb-3 shadow-inner">
+            <ShieldCheck className="h-8 w-8" />
           </div>
-          <h1 className="text-2xl font-bold text-white">Accès Super Admin</h1>
-          <p className="text-gray-400 mt-1">Espace d'administration</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Accès Super Admin</h1>
+          <p className="text-sm text-slate-500 mt-1">Espace d'administration</p>
         </div>
+
+        {fieldErrors._form && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-4 text-xs font-medium text-red-600 text-center">
+            {fieldErrors._form}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <Label className="text-gray-300">
+            <Label className="text-slate-700 font-medium block">
               Email <span className="text-red-500">*</span>
             </Label>
             <Input
@@ -96,20 +90,17 @@ export default function SuperAdminLoginPage() {
                 }
               }}
               placeholder="superadmin@example.com"
-              className={
-                'mt-1 bg-gray-700 border-gray-600 text-white placeholder:text-gray-500' +
-                (fieldErrors.email ? ' border-red-500' : '')
-              }
+              className={`mt-1 ${fieldErrors.email ? 'border-red-500 ring-1 ring-red-500' : ''}`}
               disabled={loading}
               autoFocus
             />
             {fieldErrors.email && (
-              <p className="text-red-500 text-sm mt-1">{fieldErrors.email}</p>
+              <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.email}</p>
             )}
           </div>
 
           <div>
-            <Label className="text-gray-300">
+            <Label className="text-slate-700 font-medium block">
               Mot de passe <span className="text-red-500">*</span>
             </Label>
             <div className="relative mt-1">
@@ -123,30 +114,27 @@ export default function SuperAdminLoginPage() {
                   }
                 }}
                 placeholder="••••••••"
-                className={
-                  'bg-gray-700 border-gray-600 text-white placeholder:text-gray-500 pr-10' +
-                  (fieldErrors.password ? ' border-red-500' : '')
-                }
+                className={fieldErrors.password ? 'border-red-500 pr-10 ring-1 ring-red-500' : 'pr-10'}
                 disabled={loading}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 disabled={loading}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             {fieldErrors.password && (
-              <p className="text-red-500 text-sm mt-1">{fieldErrors.password}</p>
+              <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.password}</p>
             )}
           </div>
 
           <Button
             type="submit"
             loading={loading}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white h-11 text-sm font-semibold shadow-md shadow-blue-600/20"
           >
             {loading ? 'Connexion...' : 'Se connecter'}
           </Button>

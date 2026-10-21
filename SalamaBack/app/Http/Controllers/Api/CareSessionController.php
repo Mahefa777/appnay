@@ -20,7 +20,7 @@ class CareSessionController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = CareSession::with(['patient', 'openedBy']);
+        $query = CareSession::with(['patient', 'openedBy', 'invoices.invoiceItems', 'invoices.payments', 'invoices.patient']);
 
         if ($request->filled('patient_id')) {
             $query->where('patient_id', $request->get('patient_id'));
@@ -73,7 +73,7 @@ class CareSessionController extends Controller
      */
     public function show($id): JsonResponse
     {
-        $session = CareSession::with(['patient', 'openedBy', 'billingItems', 'invoices'])->findOrFail($id);
+        $session = CareSession::with(['patient', 'openedBy', 'billingItems', 'invoices.invoiceItems', 'invoices.payments', 'invoices.patient'])->findOrFail($id);
 
         return response()->json([
             'success' => true,

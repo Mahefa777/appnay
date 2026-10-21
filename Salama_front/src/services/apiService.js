@@ -1548,6 +1548,23 @@ class ApiService {
     }
   }
 
+  async updateTransactionPaymentStatus(id, { type, statut }) {
+    try {
+      const response = await apiClient.patch(`/admin/transactions/${id}/payment-status`, {
+        type,
+        statut,
+      });
+      const payload = response.data;
+      return {
+        success: payload.success !== false,
+        data: payload.data || payload,
+        message: payload.message,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // ============= GLOBAL SEARCH =============
 
   async globalSearch(params = {}) {
@@ -1851,6 +1868,15 @@ class ApiService {
   }
 
   // ============= FACTURES & RÈGLEMENTS =============
+
+  async getInvoice(id) {
+    try {
+      const response = await apiClient.get(`/invoices/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
 
   async issueInvoice(id) {
     try {

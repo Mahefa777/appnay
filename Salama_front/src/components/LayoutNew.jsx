@@ -133,7 +133,7 @@ const navigation = [
   //   roles: ROLES_ADMIN,
   // },
   {
-    name: 'Registre CPN/Echo/PF',
+    name: 'Registre CPN/Echo',
     href: '/registre-cpn-echo-pf',
     icon: HeartPulse,
     module: 'registre_cpn',

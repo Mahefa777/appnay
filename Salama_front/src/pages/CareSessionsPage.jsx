@@ -11,7 +11,10 @@ import {
   RefreshCw,
   User,
   CreditCard,
-  Plus
+  Plus,
+  Download,
+  FileType,
+  FileSpreadsheet
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -19,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Modal, ModalHeader, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Modal.jsx';
+import { exportInvoiceToWord, exportInvoiceToPdf } from '../lib/exportInvoice.js';
 import apiService from '../services/apiService.js';
 import { usePermissions } from '../hooks/usePermissions.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
@@ -26,7 +30,8 @@ import { toast } from 'sonner';
 
 export default function CareSessionsPage() {
   const { canViewPrices, canManageInvoices } = usePermissions();
-  const { devise } = useSettings();
+  const { settings, devise } = useSettings();
+  const [exportingId, setExportingId] = useState(null);
 
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -43,6 +48,9 @@ export default function CareSessionsPage() {
   // Invoice generation state
   const [isGenerateInvoiceOpen, setIsGenerateInvoiceOpen] = useState(false);
   const [generatingInvoice, setGeneratingInvoice] = useState(false);
+
+  // Export de facture state (choix du format)
+  const [exportSession, setExportSession] = useState(null);
 
   const fetchSessions = useCallback(async () => {
     setLoading(true);
@@ -128,6 +136,49 @@ export default function CareSessionsPage() {
       toast.error('Erreur lors de la génération');
     } finally {
       setGeneratingInvoice(false);
+    }
+  };
+
+  const handleExportInvoice = async (invoice, format, session = null) => {
+    if (!invoice) return;
+    const exportKey = `${invoice.id}-${format}`;
+    setExportingId(exportKey);
+    try {
+      let fullInvoice = invoice;
+      const rawLines = Array.isArray(fullInvoice?.invoice_items) && fullInvoice.invoice_items.length
+        ? fullInvoice.invoice_items
+        : (Array.isArray(fullInvoice?.invoiceItems) && fullInvoice.invoiceItems.length
+            ? fullInvoice.invoiceItems
+            : (Array.isArray(fullInvoice?.items) ? fullInvoice.items : []));
+
+      // Si les lignes ou le patient ne sont pas chargés, charger le détail complet depuis l'API
+      if (!rawLines.length || !fullInvoice.patient) {
+        const res = await apiService.getInvoice(invoice.id);
+        if (res.success && res.data) {
+          fullInvoice = res.data;
+        }
+      }
+
+      // Si le patient manque encore, compléter avec le patient de la session
+      const patientFallback = session?.patient || selectedSession?.patient;
+      if (!fullInvoice.patient && patientFallback) {
+        fullInvoice = { ...fullInvoice, patient: patientFallback };
+      }
+
+      if (format === 'word') {
+        exportInvoiceToWord(fullInvoice, settings);
+        toast.success(`Facture ${fullInvoice.invoice_number || ''} exportée en Word (.doc)`);
+      } else {
+        exportInvoiceToPdf(fullInvoice, settings);
+        toast.success(`Facture ${fullInvoice.invoice_number || ''} exportée en PDF`);
+      }
+      // Fermer le sélecteur de format une fois le document généré
+      setExportSession(null);
+    } catch (err) {
+      console.error(`Erreur export ${format}:`, err);
+      toast.error(`Erreur lors de l'exportation de la facture en ${format === 'word' ? 'Word' : 'PDF'}`);
+    } finally {
+      setExportingId(null);
     }
   };
 
@@ -256,6 +307,17 @@ export default function CareSessionsPage() {
                           Facturer
                         </Button>
                       )}
+                      {canViewPrices() && session.invoices?.length > 0 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="gap-1.5"
+                          onClick={() => setExportSession(session)}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Facture
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -336,12 +398,36 @@ export default function CareSessionsPage() {
                         <div className="font-mono text-xs font-bold text-emerald-800">{inv.invoice_number}</div>
                         <div className="text-xs text-slate-500">Statut : {inv.status}</div>
                       </div>
-                      <div className="text-right">
-                        <div className="text-sm font-bold text-slate-900">
-                          Total : {Number(inv.total_amount).toLocaleString('fr-FR')} {devise || 'Ar'}
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <div className="text-sm font-bold text-slate-900">
+                            Total : {Number(inv.total_amount).toLocaleString('fr-FR')} {devise || 'Ar'}
+                          </div>
+                          <div className="text-xs text-emerald-700">
+                            Payé : {Number(inv.paid_amount).toLocaleString('fr-FR')} {devise || 'Ar'}
+                          </div>
                         </div>
-                        <div className="text-xs text-emerald-700">
-                          Payé : {Number(inv.paid_amount).toLocaleString('fr-FR')} {devise || 'Ar'}
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            title="Télécharger la facture en PDF"
+                            className="px-2"
+                            disabled={exportingId === `${inv.id}-pdf`}
+                            onClick={() => handleExportInvoice(inv, 'pdf', selectedSession)}
+                          >
+                            <FileType className="w-4 h-4 text-red-600" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            title="Télécharger la facture en Word (.doc)"
+                            className="px-2"
+                            disabled={exportingId === `${inv.id}-word`}
+                            onClick={() => handleExportInvoice(inv, 'word', selectedSession)}
+                          >
+                            <FileSpreadsheet className="w-4 h-4 text-blue-600" />
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -381,6 +467,69 @@ export default function CareSessionsPage() {
           confirmText={generatingInvoice ? "Génération..." : "Générer la facture"}
           confirmVariant="primary"
         />
+      )}
+      {/* Modal Export de facture — choix du format (PDF / Word) */}
+      {exportSession && (
+        <Modal
+          isOpen={Boolean(exportSession)}
+          onClose={() => setExportSession(null)}
+          title={`Exporter la facture — Session ${exportSession.session_number}`}
+          size="md"
+        >
+          <ModalBody>
+            <p className="text-sm text-slate-500 mb-4">
+              Choisissez le format de téléchargement de la facture.
+            </p>
+            <div className="space-y-3">
+              {(exportSession.invoices || []).map((inv) => (
+                <div
+                  key={inv.id}
+                  className="rounded-lg border border-slate-200 bg-slate-50/50 p-3"
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <div className="font-mono text-sm font-bold text-slate-800">
+                        {inv.invoice_number || `Facture #${inv.id}`}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        Total : {Number(inv.total_amount || 0).toLocaleString('fr-FR')} {devise || 'Ar'}
+                        {' · '}Payé : {Number(inv.paid_amount || 0).toLocaleString('fr-FR')} {devise || 'Ar'}
+                      </div>
+                    </div>
+                    <Badge variant="outline">{inv.status}</Badge>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 gap-2"
+                      disabled={exportingId === `${inv.id}-pdf`}
+                      onClick={() => handleExportInvoice(inv, 'pdf', exportSession)}
+                    >
+                      <FileType className="h-4 w-4 text-red-600" />
+                      Document PDF (.pdf)
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 gap-2"
+                      disabled={exportingId === `${inv.id}-word`}
+                      onClick={() => handleExportInvoice(inv, 'word', exportSession)}
+                    >
+                      <FileSpreadsheet className="h-4 w-4 text-blue-600" />
+                      Document Word (.doc)
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ModalBody>
+          <ModalFooter className="justify-end">
+            <Button variant="outline" onClick={() => setExportSession(null)}>
+              Fermer
+            </Button>
+          </ModalFooter>
+        </Modal>
       )}
     </div>
   );

@@ -70,6 +70,16 @@ api.interceptors.response.use(
           detail: data
         }));
       }
+      // Abonnement expiré au-delà de la période de grâce → déconnexion forcée immédiate
+      if (data?.code === 'SUBSCRIPTION_EXPIRED' && data?.force_logout === true) {
+        window.dispatchEvent(new CustomEvent('forcedLogout', {
+          detail: {
+            reason: data?.message || 'Votre abonnement a expiré. Veuillez vous réabonner pour continuer.'
+          }
+        }));
+        // Résoudre comme une réponse normale pour éviter les logs d'erreur non gérés
+        return Promise.resolve(error.response);
+      }
     }
     return Promise.reject(error);
   }

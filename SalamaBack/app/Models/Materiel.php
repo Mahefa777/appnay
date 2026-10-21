@@ -14,6 +14,7 @@ class Materiel extends Model
     protected $table = 'materiel';
 
     protected $fillable = [
+        'etablissement_id',
         'nom',
         'quantite',
         'categorie',

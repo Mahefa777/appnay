@@ -1,0 +1,41 @@
+﻿git : warning: in the working copy of 'Salama_front/src/pages/CareSessionsPage.jsx', LF will be replaced 
+by CRLF the next time Git touches it
+Au caractère Ligne:1 : 20
++ cd d:\www\Rossini; git --no-pager diff --stat 2>&1 | Out-File -Encodi ...
++                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (warning: in the... Git touches it:String) [], RemoteExceptio 
+   n
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ SalamaBack/__qa_api.php                            |  80 -----
+ SalamaBack/__qa_api2.php                           | 145 --------
+ SalamaBack/__qa_complete.php                       |  95 -----
+ SalamaBack/__qa_consultation_cols.php              |  25 --
+ SalamaBack/__qa_counts.php                         |   9 -
+ SalamaBack/__qa_finish.php                         |  97 -----
+ SalamaBack/__qa_fix_materiel.php                   |  27 --
+ SalamaBack/__qa_patient_cols.php                   |  27 --
+ SalamaBack/__qa_schema.php                         |  14 -
+ SalamaBack/__qa_schema_cols.php                    |  52 ---
+ SalamaBack/__qa_seed.php                           |  17 -
+ SalamaBack/__qa_systeme.php                        |  96 -----
+ .../Api/AdminSubscriptionController.php            |  22 ++
+ .../Controllers/Api/AdminTransactionController.php |  61 ++++
+ .../Http/Controllers/Api/CareSessionController.php |   4 +-
+ .../Api/EtablissementManagerController.php         |  54 ++-
+ .../Http/Controllers/Api/MaterielController.php    |   6 +
+ .../Api/SubscriptionUpgradeRequestController.php   |   4 +
+ SalamaBack/app/Models/Materiel.php                 |   1 +
+ SalamaBack/app/Services/CareSessionService.php     |   2 +
+ SalamaBack/routes/api.php                          |   1 +
+ Salama_front/src/components/LayoutNew.jsx          |   2 +-
+ Salama_front/src/lib/exportInvoice.js              |   4 +-
+ Salama_front/src/pages/AnalysesRegistrePage.jsx    |  11 +-
+ Salama_front/src/pages/CareSessionsPage.jsx        | 163 ++++++++-
+ Salama_front/src/pages/PatientsPage.jsx            |  12 +-
+ .../src/pages/SubscriptionsManagementPage.jsx      | 395 +++++++++++++++++++--
+ Salama_front/src/pages/SuperAdminDashboardPage.jsx | 313 +++++++++++++++-
+ Salama_front/src/pages/SuperAdminUsersPage.jsx     |  82 ++++-
+ Salama_front/src/pages/TransactionsPage.jsx        |  79 ++++-
+ Salama_front/src/services/apiService.js            |  26 ++
+ 31 files changed, 1148 insertions(+), 778 deletions(-)
