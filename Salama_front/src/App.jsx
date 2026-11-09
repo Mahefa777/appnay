@@ -1,9 +1,12 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { PlatformProvider } from './contexts/PlatformContext.jsx';
+import { OfflineProvider } from './contexts/OfflineContext.jsx';
 import { useEffect, useState } from 'react';
 import { EtablissementProvider, useEtablissement } from './contexts/EtablissementContext.jsx';
 import { PersonnelProvider, usePersonnel } from './contexts/PersonnelContext.jsx';
 import { PatientTransferProvider } from './contexts/PatientTransferContext.jsx';
 import { AuthProvider, useAuth } from './contexts/AuthContext.jsx';
+import authService from './services/authService.js';
 import { SettingsProvider } from './contexts/SettingsContext.jsx';
 import { AbonnementProvider } from './contexts/AbonnementContext.jsx';
 import { LimitAlertProvider } from './contexts/LimitAlertContext.jsx';
@@ -18,10 +21,9 @@ import { Spinner } from './components/ui/Spinner.jsx';
 import { normalizeRole, ROLE_ADMIN } from './constants/roles.js';
 
 import LayoutNew from './components/LayoutNew';
+import SuperAdminLayout from './components/SuperAdminLayout.jsx';
 
-import EtablissementLoginPage from './pages/EtablissementLoginPage.jsx';
-import PersonnelLoginPage from './pages/PersonnelLoginPage.jsx';
-import PersonnelRegisterPage from './pages/PersonnelRegisterPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
 import SuperAdminDashboardPage from './pages/SuperAdminDashboardPage.jsx';
 import SuperAdminUsersPage from './pages/SuperAdminUsersPage.jsx';
 import SuperAdminSettingsPage from './pages/SuperAdminSettingsPage.jsx';
@@ -109,7 +111,7 @@ function EtablissementGuard() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/etablissement-login" replace />;
+    return <Navigate to="/login" replace />;
   }
 
   return <Outlet />;
@@ -139,6 +141,7 @@ function PersonnelGuard() {
 
 function SuperAdminGuard() {
   const { isAuthenticated, user, loading } = useAuth();
+  const token = authService.getToken();
 
   if (loading) {
     return (
@@ -148,11 +151,15 @@ function SuperAdminGuard() {
     );
   }
 
-  if (!isAuthenticated || (user?.role !== 'superadmin' && user?.role !== 'admin')) {
+  if (!isAuthenticated || !token || (user?.role !== 'superadmin' && user?.role !== 'admin')) {
     return <Navigate to="/tritor52/login" replace />;
   }
 
-  return <Outlet />;
+  return (
+    <SuperAdminLayout>
+      <Outlet />
+    </SuperAdminLayout>
+  );
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -170,16 +177,6 @@ function AppRouter() {
   const personnel = personnelCtx?.personnel;
   const navigate = useNavigate();
   const [secretRouteEnabled, setSecretRouteEnabled] = useState(false);
-  
-  // Vérifier si l'utilisateur vient de la connexion établissement via localStorage
-  const fromEtablissementLogin = localStorage.getItem('from_etablissement_login') === 'true';
-  
-  // Nettoyer le flag après l'avoir lu
-  useEffect(() => {
-    if (fromEtablissementLogin) {
-      localStorage.removeItem('from_etablissement_login');
-    }
-  }, [fromEtablissementLogin]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -247,52 +244,19 @@ function AppRouter() {
           />
         </Route>
 
-        {/* Login établissement */}
-        <Route
-          path="/etablissement-login"
-          element={
-            etablissementReady ? (
-              <Navigate to="/login" replace />
-            ) : (
-              <EtablissementLoginPage />
-            )
-          }
-        />
-
-        {/* Login personnel */}
+        {/* Connexion unifiée */}
+        <Route path="/etablissement-login" element={<Navigate to="/login" replace />} />
         <Route
           path="/login"
           element={
-            fromEtablissementLogin ? (
-              // Si vient de la connexion établissement, toujours afficher la page login personnel
-              <PersonnelLoginPage />
-            ) : etablissementReady ? (
-              personnelAuth ? (
-                <Navigate to="/dashboard" replace />
-              ) : (
-                <PersonnelLoginPage />
-              )
+            personnelAuth ? (
+              <Navigate to="/dashboard" replace />
             ) : (
-              <EtablissementLoginPage />
+              <LoginPage />
             )
           }
         />
-
-        {/* Register personnel */}
-        <Route
-          path="/register"
-          element={
-            etablissementReady ? (
-              personnelAuth ? (
-                <Navigate to="/dashboard" replace />
-              ) : (
-                <PersonnelRegisterPage />
-              )
-            ) : (
-              <Navigate to="/etablissement-login" replace />
-            )
-          }
-        />
+        <Route path="/register" element={<Navigate to="/login" replace />} />
 
         {/* Protection personnel uniquement - l'établissement doit être connecté via le login personnel */}
         <Route element={<PersonnelGuard />}>
@@ -531,7 +495,9 @@ function AppRouter() {
 
 export default function App() {
   return (
-    <AuthProvider>
+    <PlatformProvider>
+      <OfflineProvider>
+        <AuthProvider>
     <PatientTransferProvider>
       <EtablissementProvider>
       <PersonnelProvider>
@@ -540,7 +506,15 @@ export default function App() {
       <LimitAlertProvider>
       <ForcedLogoutProvider>
         <BrowserRouter>
-          <Toaster position="top-right" />
+          <Toaster 
+            position="top-center" 
+            expand={true}
+            richColors
+            closeButton
+            visibleToasts={3}
+            duration={4000}
+            gap={12}
+          />
           <LimitAlertHandler />
           <ForcedLogoutHandler />
           <LimitChecker />
@@ -554,5 +528,7 @@ export default function App() {
     </EtablissementProvider>
     </PatientTransferProvider>
     </AuthProvider>
+      </OfflineProvider>
+    </PlatformProvider>
   );
 }

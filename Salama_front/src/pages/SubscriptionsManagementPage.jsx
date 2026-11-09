@@ -1,10 +1,16 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import Pagination from '../components/ui/Pagination.jsx';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import api, { apiService } from '../services/api.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { toast } from 'sonner';
-import { CreditCard, Users, Package, CheckCircle2, XCircle, AlertTriangle, Search, ChevronLeft, ChevronRight, Crown, Building2, CalendarDays, RotateCcw, Ban, Plus, Sparkles, ArrowLeft } from 'lucide-react';
+import {
+  CreditCard, Users, Package, CheckCircle2, XCircle, AlertTriangle,
+  Search, ChevronLeft, ChevronRight, Crown, Building2, CalendarDays,
+  RotateCcw, Ban, Plus, Sparkles, ArrowLeft, LogOut, Filter, ArrowUpDown, ArrowUp, ArrowDown, RefreshCw, X
+} from 'lucide-react';
 import { Spinner } from '../components/ui/Spinner.jsx';
 
 // ── AFFICHAGE UNIQUEMENT : modules masqués des cartes Plans (logique métier inchangée) ──
@@ -49,38 +55,192 @@ const StatCard = ({ icon: Icon, label, value, color }) => (
 );
 
 export default function SubscriptionsManagementPage() {
-  const [subscriptions, setSubscriptions] = useState([]);
-  const [plans, setPlans] = useState([]);
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState(null);
-  const [selectedSub, setSelectedSub] = useState(null);
-  const [showAssignModal, setShowAssignModal] = useState(false);
-  const [etablissements, setEtablissements] = useState([]);
-  const [assignForm, setAssignForm] = useState({
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      toast.success('Déconnexion réussie');
+      navigate('/tritor52/login', { replace: true });
+    }
+  };
+  const [subscriptions, setSubscriptions]       = useState([]);
+  const [plans, setPlans]                       = useState([]);
+  const [stats, setStats]                       = useState(null);
+  const [loading, setLoading]                   = useState(true);
+  const [search, setSearch]                     = useState('');
+  const [searchDebounce, setSearchDebounce]     = useState('');
+  const [statusFilter, setStatusFilter]         = useState(''); // '' | 'active' | 'trial' | 'past_due' | 'expired' | 'cancelled'
+  const [planFilter, setPlanFilter]             = useState(''); // '' | subscription_plan_id
+  const [cycleFilter, setCycleFilter]           = useState(''); // '' | 'monthly' | 'yearly'
+  const [etabFilter, setEtabFilter]             = useState(''); // '' | etablissement_id
+  const [dateDebut, setDateDebut]               = useState('');
+  const [dateFin, setDateFin]                   = useState('');
+  const [quickTab, setQuickTab]                 = useState('all'); // all | active | trial | past_due | expired | cancelled
+  const [sortBy, setSortBy]                     = useState('created_at');
+  const [sortOrder, setSortOrder]               = useState('desc');
+  const [counts, setCounts]                     = useState(null);
+  const [page, setPage]                         = useState(1);
+  const [pagination, setPagination]             = useState(null);
+  const [selectedSub, setSelectedSub]           = useState(null);
+  const [showAssignModal, setShowAssignModal]   = useState(false);
+  const [etablissements, setEtablissements]     = useState([]);
+  const [assignForm, setAssignForm]             = useState({
     etablissement_id: '',
     subscription_plan_id: '',
     billing_cycle: 'monthly',
   });
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editingPlan, setEditingPlan] = useState(null);
-  const [editPlanForm, setEditPlanForm] = useState({});
-  const [savingPlan, setSavingPlan] = useState(false);
-  const [togglingModule, setTogglingModule] = useState(null);
+  const [showEditModal, setShowEditModal]       = useState(false);
+  const [editingPlan, setEditingPlan]           = useState(null);
+  const [editPlanForm, setEditPlanForm]         = useState({});
+  const [savingPlan, setSavingPlan]             = useState(false);
+  const [togglingModule, setTogglingModule]     = useState(null);
 
   // ── Demandes d'upgrade ──
-  const [upgradeRequests, setUpgradeRequests] = useState([]);
-  const [upgradeLoading, setUpgradeLoading] = useState(false);
-  const [upgradeFilter, setUpgradeFilter] = useState('');
-  const [upgradePage, setUpgradePage] = useState(1);
+  const [upgradeRequests, setUpgradeRequests]   = useState([]);
+  const [upgradeLoading, setUpgradeLoading]     = useState(false);
+  const [upgradeFilter, setUpgradeFilter]       = useState('');
+  const [upgradePage, setUpgradePage]           = useState(1);
   const [upgradePagination, setUpgradePagination] = useState(null);
-  const [respondTarget, setRespondTarget] = useState(null);
-  const [respondNotes, setRespondNotes] = useState('');
-  const [responding, setResponding] = useState(false);
+  const [respondTarget, setRespondTarget]       = useState(null);
+  const [respondNotes, setRespondNotes]         = useState('');
+  const [responding, setResponding]             = useState(false);
 
-  useEffect(() => { loadData(); }, []);
+  // Recherche anti-rebond (350 ms)
+  const searchTimer = useRef(null);
+  useEffect(() => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      setSearchDebounce((prev) => (prev === search ? prev : search));
+      setPage(1);
+    }, 350);
+    return () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    };
+  }, [search]);
+
+  // État des filtres actifs
+  const hasActiveFilters = Boolean(
+    searchDebounce ||
+    statusFilter ||
+    planFilter ||
+    cycleFilter ||
+    etabFilter ||
+    dateDebut ||
+    dateFin ||
+    sortBy !== 'created_at' ||
+    sortOrder !== 'desc' ||
+    quickTab !== 'all'
+  );
+
+  const resetFilters = () => {
+    setSearch('');
+    setSearchDebounce('');
+    setStatusFilter('');
+    setPlanFilter('');
+    setCycleFilter('');
+    setEtabFilter('');
+    setDateDebut('');
+    setDateFin('');
+    setSortBy('created_at');
+    setSortOrder('desc');
+    setQuickTab('all');
+    setPage(1);
+  };
+
+  const handleQuickTab = (tab) => {
+    setQuickTab(tab);
+    setPage(1);
+    if (tab === 'all') {
+      setStatusFilter('');
+    } else {
+      setStatusFilter(tab);
+    }
+  };
+
+  const handleSort = (field) => {
+    if (sortBy === field) {
+      setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortOrder('asc');
+    }
+    setPage(1);
+  };
+
+  const loadSubscriptions = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiService.subscriptions.getAll({
+        page,
+        per_page: 10,
+        search: searchDebounce || undefined,
+        status: statusFilter || undefined,
+        subscription_plan_id: planFilter || undefined,
+        billing_cycle: cycleFilter || undefined,
+        etablissement_id: etabFilter || undefined,
+        date_debut: dateDebut || undefined,
+        date_fin: dateFin || undefined,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+      });
+
+      const pData = res.data?.data;
+      if (pData?.data && Array.isArray(pData.data)) {
+        setSubscriptions(pData.data);
+        setPagination({
+          current_page: pData.current_page || page,
+          last_page: pData.last_page || 1,
+          total: pData.total ?? pData.data.length,
+        });
+      } else if (Array.isArray(pData)) {
+        setSubscriptions(pData);
+        setPagination(null);
+      } else {
+        setSubscriptions([]);
+        setPagination(null);
+      }
+
+      if (res.data?.counts) {
+        setCounts(res.data.counts);
+      }
+    } catch {
+      toast.error('Erreur chargement des abonnements');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, searchDebounce, statusFilter, planFilter, cycleFilter, etabFilter, dateDebut, dateFin, sortBy, sortOrder]);
+
+  useEffect(() => {
+    loadSubscriptions();
+  }, [loadSubscriptions]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, planFilter, cycleFilter, etabFilter, dateDebut, dateFin, sortBy, sortOrder]);
+
+  const loadInitialData = async () => {
+    try {
+      const [plansRes, statsRes, etabRes] = await Promise.all([
+        apiService.subscriptions.getPlans(),
+        apiService.subscriptions.getStats(),
+        api.get('/admin/etablissements?per_page=100'),
+      ]);
+      setPlans(plansRes.data?.data || []);
+      setStats(statsRes.data?.data || null);
+      setEtablissements(etabRes.data?.data?.data || etabRes.data?.data || []);
+    } catch {
+      toast.error('Erreur chargement des informations');
+    }
+  };
+
+  useEffect(() => {
+    loadInitialData();
+  }, []);
 
   const loadUpgradeRequests = async () => {
     setUpgradeLoading(true);
@@ -115,45 +275,14 @@ export default function SubscriptionsManagementPage() {
         setRespondTarget(null);
         setRespondNotes('');
         loadUpgradeRequests();
-        loadData();
+        loadSubscriptions();
+        loadInitialData();
       }
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Erreur lors de la réponse');
     } finally {
       setResponding(false);
     }
-  };
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [subsRes, plansRes, statsRes, etabRes] = await Promise.all([
-        apiService.subscriptions.getAll({ page, search, per_page: 20 }),
-        apiService.subscriptions.getPlans(),
-        apiService.subscriptions.getStats(),
-        api.get('/admin/etablissements?per_page=100'),
-      ]);
-      setSubscriptions(subsRes.data.data?.data || subsRes.data.data || []);
-      setPagination(subsRes.data.data?.pagination || null);
-      setPlans(plansRes.data.data || []);
-      setStats(statsRes.data.data || null);
-      setEtablissements(etabRes.data.data?.data || etabRes.data.data || []);
-    } catch (err) {
-      toast.error('Erreur chargement données');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSearch = async () => {
-    setPage(1);
-    setLoading(true);
-    try {
-      const res = await apiService.subscriptions.getAll({ search, page: 1, per_page: 20 });
-      setSubscriptions(res.data.data?.data || res.data.data || []);
-      setPagination(res.data.data?.pagination || null);
-    } catch { toast.error('Erreur recherche'); }
-    finally { setLoading(false); }
   };
 
   const handleAssign = async () => {
@@ -167,7 +296,8 @@ export default function SubscriptionsManagementPage() {
         toast.success(res.data.message);
         setShowAssignModal(false);
         setAssignForm({ etablissement_id: '', subscription_plan_id: '', billing_cycle: 'monthly' });
-        loadData();
+        loadSubscriptions();
+        loadInitialData();
       }
     } catch { toast.error('Erreur assignation plan'); }
   };
@@ -231,7 +361,8 @@ export default function SubscriptionsManagementPage() {
       const res = await apiService.subscriptions.toggleModule(planId, moduleId);
       if (res.data.success) {
         toast.success(res.data.message);
-        loadData();
+        loadSubscriptions();
+        loadInitialData();
         // Déclencher un événement pour recharger les modules côté établissement
         window.dispatchEvent(new CustomEvent('abonnement:reload'));
       }
@@ -278,13 +409,6 @@ export default function SubscriptionsManagementPage() {
           <p className="text-sm text-gray-500 mt-1">Gérez les plans et abonnements des établissements</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            to="/tritor52"
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-gray-700 bg-white rounded-lg border border-gray-300 hover:bg-gray-50 hover:text-gray-900 transition-colors h-10"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Dashboard
-          </Link>
           <Button onClick={() => setShowAssignModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm h-10 px-5">
             <Crown className="w-4 h-4 mr-2" /> Assigner un plan
           </Button>
@@ -321,9 +445,6 @@ export default function SubscriptionsManagementPage() {
                 <option value="rejected">Rejetées</option>
                 <option value="cancelled">Annulées</option>
               </select>
-              <Button onClick={loadUpgradeRequests} size="sm" variant="outline" className="h-9">
-                Actualiser
-              </Button>
             </div>
           </div>
 
@@ -411,33 +532,13 @@ export default function SubscriptionsManagementPage() {
                   })}
                 </tbody>
               </table>
-              {upgradePagination && upgradePagination.last_page > 1 && (
-                <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-gray-50">
-                  <p className="text-xs text-gray-500">
-                    Page {upgradePagination.current_page || 1} sur {upgradePagination.last_page || 1}
-                  </p>
-                  <div className="flex gap-1">
-                    <Button
-                      onClick={() => setUpgradePage(p => Math.max(1, p - 1))}
-                      disabled={upgradePage <= 1}
-                      size="sm"
-                      variant="outline"
-                      className="h-8 w-8 p-0"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      onClick={() => setUpgradePage(p => p + 1)}
-                      disabled={upgradePage >= (upgradePagination.last_page || 1)}
-                      size="sm"
-                      variant="outline"
-                      className="h-8 w-8 p-0"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
+              <Pagination
+                currentPage={upgradePage}
+                totalPages={upgradePagination?.last_page || 1}
+                onPageChange={setUpgradePage}
+                totalItems={upgradePagination?.total}
+                itemName="demandes"
+              />
             </div>
           )}
         </div>
@@ -510,26 +611,204 @@ export default function SubscriptionsManagementPage() {
         </section>
       )}
 
-      {/* ── Table ── */}
+      {/* ── Table des abonnements avec filtrage complet et pagination ── */}
       <section>
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
-          <div className="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-gray-900">Abonnements des établissements</h2>
-            <div className="flex gap-2">
+          {/* En-tête de la carte */}
+          <div className="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-indigo-50 rounded-lg text-indigo-600">
+                <CreditCard className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Abonnements des établissements</h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {pagination?.total ?? subscriptions.length} abonnement(s) enregistré(s)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <Input
-                  placeholder="Rechercher..."
+                  placeholder="Rechercher par nom, email, ville, plan..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                  className="w-56 pl-9 h-9 text-sm"
+                  className="w-64 pl-9 h-9 text-xs"
                 />
               </div>
-              <Button onClick={handleSearch} size="sm" variant="outline" className="h-9">
-                Rechercher
-              </Button>
             </div>
+          </div>
+
+          {/* Onglets de filtrage rapide (Quick Tabs) */}
+          <div className="px-6 pt-3 pb-0 border-b border-gray-100 bg-white">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'all', label: 'Tous', count: counts?.total ?? pagination?.total ?? subscriptions.length },
+                { id: 'active', label: 'Actifs', count: counts?.active, color: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+                { id: 'trial', label: 'En essai', count: counts?.trial, color: 'text-blue-700 bg-blue-50 border-blue-200' },
+                { id: 'past_due', label: 'En retard', count: counts?.past_due, color: 'text-amber-700 bg-amber-50 border-amber-200' },
+                { id: 'expired', label: 'Expirés', count: counts?.expired, color: 'text-rose-700 bg-rose-50 border-rose-200' },
+                { id: 'cancelled', label: 'Annulés', count: counts?.cancelled, color: 'text-gray-700 bg-gray-50 border-gray-200' },
+              ].map(tab => {
+                const isActive = quickTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleQuickTab(tab.id)}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                      isActive
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.count !== undefined && tab.count !== null && (
+                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                        isActive ? 'bg-indigo-700 text-white' : 'bg-gray-200 text-gray-700'
+                      }`}>
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ── Grille de filtres avancés ── */}
+          <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+              {/* Statut d'abonnement */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">État abonnement</label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => { setStatusFilter(e.target.value); setQuickTab('custom'); }}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                >
+                  <option value="">Tous les états</option>
+                  <option value="active">Actif</option>
+                  <option value="trial">Période d'essai</option>
+                  <option value="past_due">En retard</option>
+                  <option value="expired">Expiré</option>
+                  <option value="cancelled">Annulé</option>
+                  <option value="on_hold">En pause</option>
+                </select>
+              </div>
+
+              {/* Plan */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Plan</label>
+                <select
+                  value={planFilter}
+                  onChange={(e) => setPlanFilter(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                >
+                  <option value="">Tous les plans</option>
+                  {plans.map(p => (
+                    <option key={p.id} value={p.id}>{p.display_name || p.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Cycle de facturation */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Cycle de facturation</label>
+                <select
+                  value={cycleFilter}
+                  onChange={(e) => setCycleFilter(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                >
+                  <option value="">Tous les cycles</option>
+                  <option value="monthly">Mensuel</option>
+                  <option value="yearly">Annuel</option>
+                </select>
+              </div>
+
+              {/* Établissement spécifique */}
+              {/* <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Établissement</label>
+                <select
+                  value={etabFilter}
+                  onChange={(e) => setEtabFilter(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                >
+                  <option value="">Tous les établissements</option>
+                  {etablissements.map(e => (
+                    <option key={e.id} value={e.id}>{e.nom}</option>
+                  ))}
+                </select>
+              </div> */}
+
+              {/* Tri */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Trier par</label>
+                <select
+                  value={`${sortBy}-${sortOrder}`}
+                  onChange={(e) => {
+                    const [s, o] = e.target.value.split('-');
+                    setSortBy(s);
+                    setSortOrder(o);
+                  }}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                >
+                  <option value="created_at-desc">Plus récents d'abord</option>
+                  <option value="created_at-asc">Plus anciens d'abord</option>
+                  <option value="starts_at-desc">Date début (récente)</option>
+                  <option value="starts_at-asc">Date début (ancienne)</option>
+                  <option value="ends_at-asc">Expiration prochaine</option>
+                  <option value="status-asc">Statut (A → Z)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Badges de filtres actifs */}
+            {hasActiveFilters && (
+              <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-gray-200/60">
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                  <Filter className="w-3 h-3 text-indigo-600" /> Filtres actifs :
+                </span>
+                {searchDebounce && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full border border-indigo-200">
+                    Recherche : {searchDebounce}
+                    <button onClick={() => { setSearch(''); setSearchDebounce(''); }} className="hover:text-indigo-900 ml-0.5">×</button>
+                  </span>
+                )}
+                {statusFilter && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full border border-indigo-200">
+                    Statut : {{ active: 'Actif', trial: 'Essai', past_due: 'En retard', expired: 'Expiré', cancelled: 'Annulé', on_hold: 'En pause' }[statusFilter] || statusFilter}
+                    <button onClick={() => setStatusFilter('')} className="hover:text-indigo-900 ml-0.5">×</button>
+                  </span>
+                )}
+                {planFilter && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full border border-indigo-200">
+                    Plan : {plans.find(p => String(p.id) === String(planFilter))?.display_name || planFilter}
+                    <button onClick={() => setPlanFilter('')} className="hover:text-indigo-900 ml-0.5">×</button>
+                  </span>
+                )}
+                {cycleFilter && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full border border-indigo-200">
+                    Cycle : {cycleFilter === 'monthly' ? 'Mensuel' : 'Annuel'}
+                    <button onClick={() => setCycleFilter('')} className="hover:text-indigo-900 ml-0.5">×</button>
+                  </span>
+                )}
+                {etabFilter && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full border border-indigo-200">
+                    Établissement : {etablissements.find(e => String(e.id) === String(etabFilter))?.nom || etabFilter}
+                    <button onClick={() => setEtabFilter('')} className="hover:text-indigo-900 ml-0.5">×</button>
+                  </span>
+                )}
+                {(sortBy !== 'created_at' || sortOrder !== 'desc') && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full border border-indigo-200">
+                    Tri : {sortBy} ({sortOrder})
+                    <button onClick={() => { setSortBy('created_at'); setSortOrder('desc'); }} className="hover:text-indigo-900 ml-0.5">×</button>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {loading ? (
@@ -540,15 +819,72 @@ export default function SubscriptionsManagementPage() {
             <div className="text-center py-16">
               <Package className="w-12 h-12 text-gray-300 mx-auto mb-3" />
               <p className="text-gray-500 font-medium">Aucun abonnement trouvé</p>
+              {hasActiveFilters && (
+                <>
+                  <p className="text-sm text-gray-400 mt-1">Aucun abonnement ne correspond aux filtres appliqués.</p>
+                </>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200">
-                    {['Établissement', 'Plan', 'Statut', 'Cycle', 'Début', 'Fin', ''].map(h => (
-                      <th key={h} className="text-left py-3.5 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
-                    ))}
+                  <tr className="bg-gray-50 border-b border-gray-200 text-xs">
+                    <th className="text-left py-3.5 px-4 font-semibold text-gray-600">Établissement</th>
+                    <th className="text-left py-3.5 px-4 font-semibold text-gray-600">Plan</th>
+                    <th className="text-left py-3.5 px-4 font-semibold text-gray-600">
+                      <button
+                        onClick={() => handleSort('status')}
+                        className="inline-flex items-center gap-1 hover:text-indigo-600 transition-colors"
+                      >
+                        <span>Statut</span>
+                        {sortBy === 'status' ? (
+                          sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-left py-3.5 px-4 font-semibold text-gray-600">
+                      <button
+                        onClick={() => handleSort('billing_cycle')}
+                        className="inline-flex items-center gap-1 hover:text-indigo-600 transition-colors"
+                      >
+                        <span>Cycle</span>
+                        {sortBy === 'billing_cycle' ? (
+                          sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-left py-3.5 px-4 font-semibold text-gray-600">
+                      <button
+                        onClick={() => handleSort('starts_at')}
+                        className="inline-flex items-center gap-1 hover:text-indigo-600 transition-colors"
+                      >
+                        <span>Début</span>
+                        {sortBy === 'starts_at' ? (
+                          sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-left py-3.5 px-4 font-semibold text-gray-600">
+                      <button
+                        onClick={() => handleSort('ends_at')}
+                        className="inline-flex items-center gap-1 hover:text-indigo-600 transition-colors"
+                      >
+                        <span>Fin</span>
+                        {sortBy === 'ends_at' ? (
+                          sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-indigo-600" /> : <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-right py-3.5 px-4 font-semibold text-gray-600">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -587,21 +923,16 @@ export default function SubscriptionsManagementPage() {
                   ))}
                 </tbody>
               </table>
-              {pagination && (
-                <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-gray-50">
-                  <p className="text-xs text-gray-500">
-                    Page {pagination.current_page || page} sur {pagination.last_page || 1}
-                  </p>
-                  <div className="flex gap-1">
-                    <Button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} variant="outline" size="sm" className="h-8 w-8 p-0">
-                      <ChevronLeft className="w-4 h-4" />
-                    </Button>
-                    <Button onClick={() => setPage(p => p + 1)} disabled={page >= (pagination.last_page || 1)} variant="outline" size="sm" className="h-8 w-8 p-0">
-                      <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
+
+              {/* ── Pagination ── */}
+              <Pagination
+                currentPage={page}
+                totalPages={pagination?.last_page || 1}
+                onPageChange={setPage}
+                disabled={loading}
+                totalItems={pagination?.total ?? subscriptions.length}
+                itemName="abonnements"
+              />
             </div>
           )}
         </div>

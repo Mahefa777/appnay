@@ -204,7 +204,7 @@ export default function ResultatAnalyseModal({
                   value={formData.medecin_prescripteur}
                   onChange={e => setFormData(prev => ({ ...prev, medecin_prescripteur: e.target.value }))}
                   disabled={loading}
-                  className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                 />
               </div>
 
@@ -218,7 +218,7 @@ export default function ResultatAnalyseModal({
                   value={formData.renseignement_clinique}
                   onChange={e => setFormData(prev => ({ ...prev, renseignement_clinique: e.target.value }))}
                   disabled={loading}
-                  className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                 />
               </div>
 
@@ -232,7 +232,7 @@ export default function ResultatAnalyseModal({
                   value={formData.type_analyse}
                   onChange={e => setFormData(prev => ({ ...prev, type_analyse: e.target.value }))}
                   disabled={loading}
-                  className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 uppercase font-medium"
+                  className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 uppercase font-medium"
                 />
               </div>
             </div>
@@ -294,7 +294,7 @@ export default function ResultatAnalyseModal({
                     value={examen.nom_examen}
                     onChange={e => handleExamenChange(index, 'nom_examen', e.target.value)}
                     disabled={loading}
-                    className={`mt-1.5 w-full font-bold text-gray-900 rounded-lg border ${errors[`examen_${index}_nom`] ? 'border-red-500' : 'border-gray-300'} bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500`}
+                    className={`mt-1.5 w-full font-bold text-gray-900 rounded-lg border ${errors[`examen_${index}_nom`] ? 'border-red-500' : 'border-gray-300'} bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400`}
                   />
                   {errors[`examen_${index}_nom`] && (
                     <p className="text-red-500 text-xs mt-1">{errors[`examen_${index}_nom`]}</p>
@@ -315,7 +315,7 @@ export default function ResultatAnalyseModal({
                     value={examen.resultat || ''}
                     onChange={e => handleExamenChange(index, 'resultat', e.target.value)}
                     disabled={loading}
-                    className="w-full text-xs font-mono rounded-lg border border-gray-300 bg-gray-50/50 p-3.5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 leading-relaxed"
+                    className="w-full text-xs font-mono rounded-lg border border-gray-300 bg-gray-50/50 p-3.5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 leading-relaxed"
                   />
                 </div>
               </div>
@@ -353,7 +353,7 @@ export default function ResultatAnalyseModal({
                 value={formData.technicien}
                 onChange={e => setFormData(prev => ({ ...prev, technicien: e.target.value }))}
                 disabled={loading}
-                className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
               />
             </div>
 
@@ -367,7 +367,7 @@ export default function ResultatAnalyseModal({
                 value={formData.conclusion}
                 onChange={e => setFormData(prev => ({ ...prev, conclusion: e.target.value }))}
                 disabled={loading}
-                className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="mt-1.5 w-full text-xs rounded-lg border border-gray-300 bg-gray-50/50 p-3 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
               />
             </div>
           </div>

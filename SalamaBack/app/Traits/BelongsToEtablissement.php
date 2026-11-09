@@ -55,6 +55,10 @@ trait BelongsToEtablissement
         });
 
         static::creating(function ($model) {
+            $table = $model->getTable();
+            if (!\Illuminate\Support\Facades\Schema::hasColumn($table, 'etablissement_id')) {
+                return;
+            }
             if (empty($model->etablissement_id)) {
                 if (auth()->check() && isset(auth()->user()->etablissement_id)) {
                     $model->etablissement_id = auth()->user()->etablissement_id;

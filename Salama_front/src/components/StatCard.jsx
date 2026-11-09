@@ -38,11 +38,13 @@ export default function StatCard({
   sub,
   color = 'teal',
   valueClassName = 'text-gray-900',
+  className = '',
+  ...props
 }) {
   const palette = STAT_COLORS[color] || STAT_COLORS.teal;
 
   return (
-    <Card>
+    <Card className={className} {...props}>
       <CardContent className="p-4 flex items-center gap-3">
         <div className={`p-2 rounded-lg shrink-0 ${palette.bg}`}>
           {Icon ? <Icon className={`h-5 w-5 ${palette.text}`} /> : null}

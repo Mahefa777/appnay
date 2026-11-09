@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+﻿import { createContext, useContext, useState, useEffect } from 'react';
 import apiService from '../services/apiService.js';
 import { useTokenPolling } from '../hooks/useTokenPolling.js';
 import {
@@ -77,6 +77,19 @@ export function EtablissementProvider({ children }) {
 
   useEffect(() => {
     verifyTokenServer();
+  }, []);
+
+  // Synchronisation depuis la connexion unifiee du personnel
+  useEffect(() => {
+    const handleSynced = (e) => {
+      if (e.detail) {
+        setEtablissement(e.detail);
+        setIsAuthenticated(true);
+        setNeedsReauth(false);
+      }
+    };
+    window.addEventListener('etablissement:synced', handleSynced);
+    return () => window.removeEventListener('etablissement:synced', handleSynced);
   }, []);
 
   const login = async (email, password) => {

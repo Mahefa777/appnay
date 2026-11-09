@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import { 
   ShieldAlert, 
   Search, 
-  RefreshCw, 
   Calendar, 
   ChevronLeft, 
   ChevronRight, 
@@ -74,12 +74,6 @@ export default function FinancialAuditPage() {
             Traçabilité intégrale et immuable de toutes les opérations financières, émissions et annulations.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchLogs} disabled={loading}>
-            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
-        </div>
       </div>
 
       {/* Tableau d'audit */}
@@ -135,19 +129,11 @@ export default function FinancialAuditPage() {
       </Card>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex justify-between items-center text-sm text-slate-500">
-          <span>Page {page} sur {totalPages}</span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              <ChevronLeft className="w-4 h-4 mr-1" /> Précédent
-            </Button>
-            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-              Suivant <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

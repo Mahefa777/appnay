@@ -33,7 +33,6 @@ import {
 import { Button } from './ui/Button.jsx';
 import { Input } from './ui/Input.jsx';
 import NotificationDropdown from './NotificationDropdown.jsx';
-import GlobalSearchInput from './GlobalSearchInput.jsx';
 import { useAbonnement } from '../contexts/AbonnementContext.jsx';
 import SubscriptionAlert from './SubscriptionAlert.jsx';
 import { toast } from 'sonner';
@@ -391,18 +390,14 @@ export default function LayoutNew() {
         {/* Top bar */}
         <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs shadow-xs border-b border-gray-200">
           <div className="flex items-center justify-between h-14 sm:h-16 px-3 sm:px-4 lg:px-6">
-            <div className="flex items-center flex-1 min-w-0 mr-2">
+            <div className="flex items-center">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden p-2 -ml-1.5 mr-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:outline-none transition-colors"
+                className="lg:hidden p-2 -ml-1.5 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:outline-none transition-colors"
                 aria-label="Ouvrir le menu"
               >
                 <Menu className="h-5 w-5 sm:h-6 sm:w-6" />
               </button>
-              
-              <div className="flex-1 max-w-xs sm:max-w-sm md:max-w-md">
-                <GlobalSearchInput />
-              </div>
             </div>
 
             <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">

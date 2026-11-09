@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import { useDebounce } from '../hooks/useDebounce.js';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
-import { Plus, Edit, Trash2, Calendar, Search, Filter, Download, AlertCircle, CheckCircle, Clock, ChevronLeft, ChevronRight, Eye, RefreshCw } from 'lucide-react';
+import { Plus, Edit, Trash2, Calendar, Search, Filter, Download, AlertCircle, CheckCircle, Clock, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -233,10 +234,6 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
           <p className="text-gray-600 mt-1">Planification Familiale - Centre Médical Salama</p>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline" onClick={fetchRegistres} disabled={loading} className="flex items-center gap-2">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
           <ExportButton
             data={registres.map(r => ({
               'Date Registre': formatDate(r.date_registre) || '',
@@ -382,11 +379,6 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
               </Select>
             </div>
           </div>
-          <div className="flex justify-end mt-4">
-            <Button variant="outline" onClick={resetFilters} size="sm">
-              Réinitialiser
-            </Button>
-          </div>
         </CardContent>
       </Card>
 
@@ -505,36 +497,13 @@ const RegistrePfPage = React.memo(function RegistrePfPage() {
       </Card>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <div className="text-sm text-gray-700">
-            Affichage de {((currentPage - 1) * 15) + 1} à {Math.min(currentPage * 15, totalItems)} sur {totalItems} entrées
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(currentPage - 1)}
-              disabled={currentPage === 1}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Précédent
-            </Button>
-            <span className="text-sm text-gray-700">
-              Page {currentPage} sur {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(currentPage + 1)}
-              disabled={currentPage === totalPages}
-            >
-              Suivant
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={totalItems}
+        itemName="dossiers"
+      />
 
       {/* Modal */}
       <RegistrePfModal

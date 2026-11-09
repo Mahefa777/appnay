@@ -76,7 +76,7 @@ export default function WaitingQueuePage() {
         toast.error(res.message || 'Erreur lors de l\'ajout');
       }
     } catch (err) {
-      toast.error('Erreur lors de l\'ajout à la file d\'attente');
+      toast.error(err.response?.data?.message || 'Erreur lors de l\'ajout à la file d\'attente');
     } finally {
       setIsAddingVisitor(false);
     }
@@ -203,9 +203,6 @@ export default function WaitingQueuePage() {
             <Printer className="w-4 h-4 mr-2" />
             Imprimer Planche (A4)
           </Button>
-          <Button variant="outline" onClick={loadQueues} disabled={loading}>
-            Rafraîchir
-          </Button>
         </div>
       </div>
 
@@ -242,7 +239,7 @@ export default function WaitingQueuePage() {
                 <input
                   type="text"
                   placeholder="Prénom ou Nom du visiteur"
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                   value={newVisitorName}
                   onChange={(e) => { setNewVisitorName(e.target.value); setQueuePatient(null); }}
                   disabled={!!queuePatient}
@@ -251,7 +248,7 @@ export default function WaitingQueuePage() {
               <div>
                 <label className="text-sm text-gray-500 mb-1 block">Priorité</label>
                 <select
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                   value={newVisitorPriority}
                   onChange={(e) => setNewVisitorPriority(e.target.value)}
                 >

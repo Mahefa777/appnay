@@ -1,6 +1,7 @@
+import Pagination from './ui/Pagination.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import {
-  History, Search, RefreshCw, ChevronLeft, ChevronRight, X,
+  History, Search, ChevronLeft, ChevronRight, X,
   Package, User, ArrowDownCircle, ArrowUpCircle, ArrowLeftRight
 } from 'lucide-react';
 import { Button } from './ui/Button.jsx';
@@ -156,16 +157,6 @@ export default function HistoriqueMouvementsModal({ open, onOpenChange }) {
             <span className="text-gray-400 text-xs">→</span>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} title="Date de fin" />
           </div>
-
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={fetchAll} disabled={loading} className="flex-1 flex items-center justify-center gap-2">
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Actualiser
-            </Button>
-            <Button variant="ghost" onClick={resetFilters} title="Réinitialiser les filtres">
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
         </div>
 
         {/* Totaux */}
@@ -273,19 +264,13 @@ export default function HistoriqueMouvementsModal({ open, onOpenChange }) {
             )}
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1 || loading}>
-                <ChevronLeft className="h-4 w-4" />
-                Précédent
-              </Button>
-              <span className="text-sm text-gray-600 px-2">{page} / {totalPages}</span>
-              <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages || loading}>
-                Suivant
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            disabled={loading}
+            className="py-1"
+          />
         </div>
       </DialogContent>
     </Dialog>

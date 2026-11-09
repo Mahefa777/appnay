@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
-import { Plus, Eye, Edit, Trash2, Calendar, Search, Filter, Download, AlertCircle, CheckCircle, Clock, ChevronLeft, ChevronRight, Users, Heart, Activity, RefreshCw } from 'lucide-react';
+import { Plus, Eye, Edit, Trash2, Calendar, Search, Filter, Download, AlertCircle, CheckCircle, Clock, ChevronLeft, ChevronRight, Users, Heart, Activity } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -245,10 +246,6 @@ export default function RegistreCpnEchoPfPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
           <Button onClick={handleAddEntry} className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
             Nouveau
@@ -349,11 +346,6 @@ export default function RegistreCpnEchoPfPage() {
               </Select>
             </div>
           </div>
-          <div className="flex justify-end mt-4">
-            <Button variant="outline" onClick={resetFilters} size="sm">
-              Réinitialiser
-            </Button>
-          </div>
         </CardContent>
       </Card>
 
@@ -440,36 +432,13 @@ export default function RegistreCpnEchoPfPage() {
       </Card>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            Affichage de {((page - 1) * 15) + 1} à {Math.min(page * 15, totalItems)} sur {totalItems} entrées
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Précédent
-            </Button>
-            <span className="text-sm text-gray-600">
-              Page {page} sur {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages}
-            >
-              Suivant
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        totalItems={totalItems}
+        itemName="entrées"
+      />
 
       {/* Modals */}
       <RegistreCpnEchoModal

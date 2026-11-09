@@ -22,7 +22,9 @@ class ApiService {
       return {
         success: false,
         message: response.data?.message || 'Accès refusé',
-        status: 403
+        status: 403,
+        // Spread all fields (code, subscription_expired, support, etablissement, ends_at, etc.)
+        ...(response.data || {}),
       };
     }
     
@@ -596,6 +598,51 @@ class ApiService {
     }
   }
 
+  async updateRdvStatut(id, statut, commentaire = null) {
+    try {
+      const response = await apiClient.put(`/rdv/${id}/statut`, { statut, commentaire });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async sendRdvToWaitingRoom(id, commentaire = null) {
+    try {
+      const response = await apiClient.put(`/rdv/${id}/waiting-room`, { commentaire });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async markRdvAbsent(id, commentaire = null) {
+    try {
+      const response = await apiClient.put(`/rdv/${id}/absent`, { commentaire });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getRdvStats(period = 'month') {
+    try {
+      const response = await apiClient.get('/rdv/stats', { params: { period } });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getRdvSalles() {
+    try {
+      const response = await apiClient.get('/rdv/salles');
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // ============= STATISTIQUES =============
   
   async getStatsOverview(period = '30') {
@@ -986,9 +1033,9 @@ class ApiService {
     }
   }
 
-  async loginPersonnel(data) {
+  async loginPersonnel({ identifiant, password }) {
     try {
-      const response = await apiClient.post('/personnel/login', data);
+      const response = await apiClient.post('/personnel/login', { identifiant, password });
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);
@@ -1919,6 +1966,53 @@ class ApiService {
   async getFinancialAuditLogs(params = {}) {
     try {
       const response = await apiClient.get('/financial-audit-logs', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  // ============= PRESCRIPTIONS / ORDONNANCES =============
+
+  async getPrescriptions(params = {}) {
+    try {
+      const response = await apiClient.get('/prescriptions', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async getPrescription(id) {
+    try {
+      const response = await apiClient.get(`/prescriptions/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async createPrescription(data) {
+    try {
+      const response = await apiClient.post('/prescriptions', data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async updatePrescription(id, data) {
+    try {
+      const response = await apiClient.put(`/prescriptions/${id}`, data);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  async deletePrescription(id) {
+    try {
+      const response = await apiClient.delete(`/prescriptions/${id}`);
       return this.handleResponse(response);
     } catch (error) {
       return this.handleError(error);

@@ -134,6 +134,53 @@
   }
 }
 
+/* ─────────────────────────────────────────────────────────────
+   FOCUS UNIFIÉ DES CHAMPS DE SAISIE
+   Remplace toute couleur verte/teal au focus par un indicateur
+   neutre gris-ardoise, discret et professionnel.
+   Préserve l'accessibilité clavier (outline visible).
+   ───────────────────────────────────────────────────────────── */
+
+/* Champs texte natifs + textarea */
+input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]):focus,
+textarea:focus {
+  outline: none !important;
+  border-color: #94a3b8 !important; /* slate-400 */
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18) !important; /* ring slate-400/18% */
+}
+
+/* Select natif */
+select:focus {
+  outline: none !important;
+  border-color: #94a3b8 !important;
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18) !important;
+}
+
+/* Accessibilité clavier : focus-visible uniquement (navigation au Tab) */
+input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #94a3b8 !important;
+  outline-offset: 1px !important;
+}
+
+/* État désactivé : pas de ring */
+input:disabled:focus,
+textarea:disabled:focus,
+select:disabled:focus {
+  border-color: #d1d5db !important;
+  box-shadow: none !important;
+}
+
+/* Champs en erreur : priorité au rouge */
+input.border-red-500:focus,
+input.border-red-400:focus,
+textarea.border-red-500:focus,
+select.border-red-500:focus {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
+}
+
 /* Force dialog content dimensions */
 [data-slot="dialog-content"] {
   width: calc(100vw - 226px) !important;
@@ -382,3 +429,241 @@ h3 {
     opacity: 1;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   SYSTÈME DE NOTIFICATIONS TEMPORAIRES ET ALERTES (SONNER)
+   Positionnement rigoureusement centré (horizontal & vertical)
+   Architecture UX/UI responsive (Desktop, Tablette, Mobile)
+   Protection Z-index maximale contre l'occlusion par les modales
+   ───────────────────────────────────────────────────────────── */
+
+/* Conteneur principal Toaster Sonner */
+[data-sonner-toaster] {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  z-index: 999999999 !important;
+  pointer-events: none !important;
+  width: 440px !important;
+  max-width: min(440px, calc(100vw - 2rem)) !important;
+  box-sizing: border-box !important;
+  /* Centrage vertical calculé sur la hauteur mesurée du toast actif */
+  height: var(--front-toast-height, 60px) !important;
+  min-height: 56px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1), height 300ms ease !important;
+}
+
+/* Toast individuel au centre */
+[data-sonner-toaster] [data-sonner-toast] {
+  pointer-events: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  border-radius: 14px !important;
+  box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.2), 0 10px 15px -5px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05) !important;
+  padding: 16px 18px !important;
+  font-family: var(--font-sans), system-ui, sans-serif !important;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+/* Typographie et titre */
+[data-sonner-toaster] [data-sonner-toast] [data-title] {
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* Description / texte d'accompagnement */
+[data-sonner-toaster] [data-sonner-toast] [data-description] {
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  margin-top: 3px !important;
+  opacity: 0.92 !important;
+}
+
+/* Icônes de statut */
+[data-sonner-toaster] [data-sonner-toast] [data-icon] {
+  margin-right: 10px !important;
+  margin-left: 0 !important;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-icon] > svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+/* Boutons d'action interactifs */
+[data-sonner-toaster] [data-sonner-toast] [data-button] {
+  font-weight: 600 !important;
+  padding: 6px 14px !important;
+  height: auto !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  transition: all 150ms ease !important;
+  cursor: pointer !important;
+}
+
+/* Bouton de fermeture manuelle (croix) */
+[data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  top: 10px !important;
+  right: 10px !important;
+  left: auto !important;
+  transform: none !important;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  color: #64748b !important;
+  transition: all 150ms ease !important;
+}
+[data-sonner-toaster] [data-sonner-toast] [data-close-button]:hover {
+  background: rgba(255, 255, 255, 1) !important;
+  color: #0f172a !important;
+}
+
+/* Support dark mode pour le bouton de fermeture */
+.dark [data-sonner-toaster] [data-sonner-toast] [data-close-button] {
+  background: rgba(30, 41, 59, 0.85) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #cbd5e1 !important;
+}
+.dark [data-sonner-toaster] [data-sonner-toast] [data-close-button]:hover {
+  background: rgba(51, 65, 85, 1) !important;
+  color: #f8fafc !important;
+}
+
+/* Empilement étendu propre */
+[data-sonner-toaster] [data-sonner-toast][data-expanded='true'] {
+  box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.22), 0 8px 16px -6px rgba(0, 0, 0, 0.12) !important;
+}
+
+/* ── Adaptation Responsive : Tablette et Mobile (< 640px) ── */
+@media (max-width: 640px) {
+  [data-sonner-toaster] {
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(calc(100vw - 24px), 380px) !important;
+    max-width: calc(100vw - 24px) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  [data-sonner-toaster] [data-sonner-toast] {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 14px 16px !important;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   UNIFORMISATION DU CURSEUR (POINTER & NOT-ALLOWED)
+   Toutes les commandes interactives et cliquables affichent un
+   curseur pointer. Les éléments désactivés affichent not-allowed.
+   Les champs de saisie conservent leur curseur text.
+   ───────────────────────────────────────────────────────────── */
+
+/* 1. Éléments interactifs cliquables actifs -> cursor: pointer */
+button:not(:disabled):not([aria-disabled="true"]),
+[type="button"]:not(:disabled):not([aria-disabled="true"]),
+[type="submit"]:not(:disabled):not([aria-disabled="true"]),
+[type="reset"]:not(:disabled):not([aria-disabled="true"]),
+a[href],
+a[role="button"],
+[role="button"]:not([aria-disabled="true"]):not(:disabled),
+[role="link"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]):not(:disabled),
+[role="menuitem"]:not([aria-disabled="true"]):not(:disabled),
+[role="menuitemcheckbox"]:not([aria-disabled="true"]):not(:disabled),
+[role="menuitemradio"]:not([aria-disabled="true"]):not(:disabled),
+[role="option"]:not([aria-disabled="true"]):not(:disabled),
+[role="switch"]:not([aria-disabled="true"]):not(:disabled),
+[role="checkbox"]:not([aria-disabled="true"]):not(:disabled),
+[role="radio"]:not([aria-disabled="true"]):not(:disabled),
+[role="combobox"]:not([aria-disabled="true"]):not(:disabled),
+select:not(:disabled):not([aria-disabled="true"]),
+input[type="checkbox"]:not(:disabled):not([aria-disabled="true"]),
+input[type="radio"]:not(:disabled):not([aria-disabled="true"]),
+input[type="file"]:not(:disabled):not([aria-disabled="true"]),
+input[type="color"]:not(:disabled):not([aria-disabled="true"]),
+input[type="range"]:not(:disabled):not([aria-disabled="true"]),
+summary,
+label[for]:not([aria-disabled="true"]),
+label:has(input:not(:disabled)):not([aria-disabled="true"]),
+label:has(select:not(:disabled)):not([aria-disabled="true"]),
+[data-radix-collection-item]:not([aria-disabled="true"]),
+[data-close-button],
+.clickable,
+[clickable="true"],
+[data-clickable="true"],
+.cursor-pointer {
+  cursor: pointer !important;
+}
+
+/* 2. Éléments désactivés -> cursor: not-allowed */
+button:disabled,
+button[disabled],
+button[aria-disabled="true"],
+[type="button"]:disabled,
+[type="button"][aria-disabled="true"],
+[type="submit"]:disabled,
+[type="submit"][aria-disabled="true"],
+[type="reset"]:disabled,
+[type="reset"][aria-disabled="true"],
+[role="button"]:disabled,
+[role="button"][aria-disabled="true"],
+[role="tab"]:disabled,
+[role="tab"][aria-disabled="true"],
+[role="menuitem"]:disabled,
+[role="menuitem"][aria-disabled="true"],
+[role="option"][aria-disabled="true"],
+[role="switch"][aria-disabled="true"],
+[role="checkbox"][aria-disabled="true"],
+[role="radio"][aria-disabled="true"],
+select:disabled,
+select[disabled],
+select[aria-disabled="true"],
+input:disabled,
+input[disabled],
+input[aria-disabled="true"],
+textarea:disabled,
+textarea[disabled],
+textarea[aria-disabled="true"],
+[aria-disabled="true"],
+.disabled,
+.cursor-not-allowed {
+  cursor: not-allowed !important;
+  pointer-events: auto !important;
+}
+
+/* 3. Préservation explicite pour les zones de saisie texte normales */
+input[type="text"]:not(:disabled),
+input[type="email"]:not(:disabled),
+input[type="password"]:not(:disabled),
+input[type="number"]:not(:disabled),
+input[type="search"]:not(:disabled),
+input[type="tel"]:not(:disabled),
+input[type="url"]:not(:disabled),
+input[type="date"]:not(:disabled),
+input[type="datetime-local"]:not(:disabled),
+input[type="time"]:not(:disabled),
+input[type="month"]:not(:disabled),
+input[type="week"]:not(:disabled),
+input:not([type]):not(:disabled),
+textarea:not(:disabled) {
+  cursor: text !important;
+}
+

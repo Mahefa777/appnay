@@ -21,7 +21,7 @@ export function DialogTrigger({ children, asChild = false }) {
   }
 
   return (
-    <button onClick={() => onOpenChange(true)}>
+    <button type="button" className="cursor-pointer" onClick={() => onOpenChange(true)}>
       {children}
     </button>
   );
@@ -50,7 +50,7 @@ export function DialogContent({
         {showCloseButton && (
           <button
             onClick={() => onOpenChange(false)}
-            className="absolute right-3 sm:right-4 top-3 sm:top-4 z-10 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+            className="absolute right-3 sm:right-4 top-3 sm:top-4 z-10 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6L6 18M6 6l12 12"/>

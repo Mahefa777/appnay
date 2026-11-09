@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import authService from '../services/authService.js';
@@ -9,13 +9,21 @@ import { toast } from 'sonner';
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
 export default function SuperAdminLoginPage() {
+  const { login, logout, isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const token = authService.getToken();
+    if (isAuthenticated && token && (user?.role === 'superadmin' || user?.role === 'admin')) {
+      navigate('/tritor52', { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
-  const navigate = useNavigate();
-  const { login } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -43,10 +51,10 @@ export default function SuperAdminLoginPage() {
         // Vérifier que l'utilisateur a le rôle superadmin ou admin
         if (user?.role === 'superadmin' || user?.role === 'admin') {
           toast.success('Connexion réussie');
-          navigate('/tritor52');
+          navigate('/tritor52', { replace: true });
         } else {
           toast.error('Accès refusé : rôle non autorisé');
-          await authService.logout();
+          await logout();
         }
       } else {
         toast.error(result.message || 'Identifiants incorrects');

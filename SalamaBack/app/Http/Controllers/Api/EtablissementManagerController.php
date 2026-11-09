@@ -27,38 +27,106 @@ class EtablissementManagerController extends Controller
         try {
             $query = Etablissement::with(['subscription.plan']);
 
+            // Recherche globale
             if ($request->filled('search')) {
-                $s = $request->search;
+                $s = trim($request->search);
                 $query->where(function ($q) use ($s) {
                     $q->where('nom', 'like', "%{$s}%")
                       ->orWhere('email', 'like', "%{$s}%")
+                      ->orWhere('telephone', 'like', "%{$s}%")
+                      ->orWhere('adresse', 'like', "%{$s}%")
                       ->orWhere('ville', 'like', "%{$s}%");
                 });
             }
 
-            if ($request->filled('is_active')) {
-                $query->where('is_active', $request->boolean('is_active'));
+            // Filtre statut actif / inactif
+            if ($request->has('is_active') && $request->is_active !== '' && $request->is_active !== null) {
+                $isActive = filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($isActive !== null) {
+                    $query->where('is_active', $isActive);
+                }
             }
 
+            // Filtre statut d'abonnement
             if ($request->filled('subscription_status')) {
-                $query->where('subscription_status', $request->subscription_status);
+                $status = $request->subscription_status;
+                if ($status === 'none' || $status === 'sans_abonnement') {
+                    $query->where(function ($q) {
+                        $q->whereNull('subscription_status')
+                          ->orWhere('subscription_status', 'none')
+                          ->orWhereNull('current_subscription_id');
+                    });
+                } else {
+                    $query->where(function ($q) use ($status) {
+                        $q->where('subscription_status', $status)
+                          ->orWhereHas('subscription', function ($subQ) use ($status) {
+                              $subQ->where('status', $status);
+                          });
+                    });
+                }
             }
 
+            // Filtre par plan d'abonnement
             if ($request->filled('plan')) {
-                $query->whereHas('subscription', function ($q) use ($request) {
-                    $q->where('subscription_plan_id', $request->plan);
-                });
+                $plan = $request->plan;
+                if ($plan === 'none' || $plan === 'sans_plan') {
+                    $query->where(function ($q) {
+                        $q->whereNull('current_subscription_id')
+                          ->orWhereDoesntHave('subscription');
+                    });
+                } else {
+                    $query->whereHas('subscription', function ($q) use ($plan) {
+                        $q->where('subscription_plan_id', $plan);
+                    });
+                }
             }
 
-            if ($request->filled('date_debut') && $request->filled('date_fin')) {
-                $query->whereBetween('created_at', [
-                    Carbon::parse($request->date_debut)->startOfDay(),
-                    Carbon::parse($request->date_fin)->endOfDay(),
-                ]);
+            // Filtre par ville
+            if ($request->filled('ville')) {
+                $query->where('ville', $request->ville);
             }
 
-            $perPage = (int) ($request->per_page ?? 20);
-            $etablissements = $query->orderBy('created_at', 'desc')->paginate($perPage)->through(function ($e) {
+            // Filtres par date de création (début / fin indépendants)
+            if ($request->filled('date_debut')) {
+                $query->where('created_at', '>=', Carbon::parse($request->date_debut)->startOfDay());
+            }
+            if ($request->filled('date_fin')) {
+                $query->where('created_at', '<=', Carbon::parse($request->date_fin)->endOfDay());
+            }
+
+            // Tri personnalisé
+            $sortBy = $request->input('sort_by', 'created_at');
+            $sortOrder = strtolower($request->input('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+            if (in_array($sortBy, ['nom', 'email', 'ville', 'created_at', 'subscription_status', 'is_active'])) {
+                $query->orderBy($sortBy, $sortOrder);
+            } else {
+                $query->orderBy('created_at', 'desc');
+            }
+
+            // Liste distincte des villes disponibles pour le filtre frontend
+            $villes = Etablissement::whereNotNull('ville')
+                ->where('ville', '!=', '')
+                ->distinct()
+                ->orderBy('ville', 'asc')
+                ->pluck('ville');
+
+            // Statistiques rapides pour les onglets de filtrage
+            $counts = [
+                'total'           => Etablissement::count(),
+                'actifs'          => Etablissement::where('is_active', true)->count(),
+                'inactifs'        => Etablissement::where('is_active', false)->count(),
+                'avec_abonnement' => Etablissement::whereNotNull('current_subscription_id')->where('subscription_status', '!=', 'none')->count(),
+                'sans_abonnement' => Etablissement::where(function ($q) {
+                    $q->whereNull('current_subscription_id')
+                      ->orWhereNull('subscription_status')
+                      ->orWhere('subscription_status', 'none');
+                })->count(),
+            ];
+
+            $perPage = min((int) ($request->per_page ?? 10), 10);
+            if ($perPage < 1) $perPage = 10;
+            $etablissements = $query->paginate($perPage)->through(function ($e) {
                 $personnelCount = Personnel::where('etablissement_id', $e->id)->count();
                 $patientCount   = DB::table('patients')->where('etablissement_id', $e->id)->count();
                 $plan = $e->subscription?->plan;
@@ -80,12 +148,14 @@ class EtablissementManagerController extends Controller
             });
 
             return response()->json([
-                'success' => true,
-                'data'    => $etablissements->items(),
-                'total'   => $etablissements->total(),
+                'success'      => true,
+                'data'         => $etablissements->items(),
+                'total'        => $etablissements->total(),
                 'current_page' => $etablissements->currentPage(),
                 'last_page'    => $etablissements->lastPage(),
                 'per_page'     => $etablissements->perPage(),
+                'villes'       => $villes,
+                'counts'       => $counts,
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
@@ -118,16 +188,21 @@ class EtablissementManagerController extends Controller
         }
     }
 
-    // ── Créer un établissement ────────────────────────────────────────────
+    // ── Créer un établissement et son administrateur ─────────────────────
     public function store(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'nom'       => 'required|string|max:150',
-            'email'     => 'nullable|email|unique:etablissements,email',
-            'password'  => 'required|string|min:6|confirmed',
-            'telephone' => 'nullable|string|max:50',
-            'adresse'   => 'nullable|string|max:255',
-            'ville'     => 'nullable|string|max:100',
+            'nom'            => 'required|string|max:150',
+            'email'          => 'nullable|email',
+            'telephone'      => 'nullable|string|max:50',
+            'adresse'        => 'nullable|string|max:255',
+            'ville'          => 'nullable|string|max:100',
+            // Informations du compte administrateur
+            'admin_nom'      => 'nullable|string|max:100',
+            'admin_prenom'   => 'nullable|string|max:100',
+            'admin_email'    => 'nullable|email',
+            'password'       => 'nullable|string|min:6',
+            'admin_password' => 'nullable|string|min:6',
         ]);
 
         if ($validator->fails()) {
@@ -138,24 +213,97 @@ class EtablissementManagerController extends Controller
             ], 422);
         }
 
-        try {
-            $etablissement = Etablissement::create([
-                'nom'             => trim($request->nom),
-                'email'           => $request->email ? strtolower(trim($request->email)) : null,
-                'password'        => bcrypt($request->password),
-                'telephone'       => $request->telephone,
-                'adresse'         => $request->adresse,
-                'ville'           => $request->ville,
-                'is_active'       => true,
-                'premier_acces'   => false,
-                'token_permanent' => null,
-            ]);
-
+        $password = $request->input('admin_password') ?? $request->input('password');
+        if (!$password || strlen($password) < 6) {
             return response()->json([
-                'success' => true,
-                'message' => "Établissement '{$etablissement->nom}' créé avec succès",
-                'data'    => ['id' => $etablissement->id, 'nom' => $etablissement->nom],
-            ], 201);
+                'success' => false,
+                'message' => 'Le mot de passe de l\'administrateur est requis (min. 6 caractères)',
+                'errors'  => ['password' => ['Le mot de passe doit contenir au moins 6 caractères']],
+            ], 422);
+        }
+
+        $adminEmail = $request->input('admin_email') ?? $request->input('email');
+        if (empty($adminEmail)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'L\'identifiant ou email de connexion de l\'administrateur est obligatoire',
+                'errors'  => ['admin_email' => ['L\'email ou identifiant admin est obligatoire']],
+            ], 422);
+        }
+
+        // Vérifier si un personnel existe déjà avec cet email
+        if (Personnel::where('email', strtolower(trim($adminEmail)))->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => "Un compte utilisateur avec l'email '{$adminEmail}' existe déjà.",
+                'errors'  => ['admin_email' => ['Cet email est déjà utilisé']],
+            ], 422);
+        }
+
+        try {
+            return DB::transaction(function () use ($request, $password, $adminEmail) {
+                $tokenPermanent = bin2hex(random_bytes(40));
+
+                // 1. Création de l'établissement
+                $etablissement = Etablissement::create([
+                    'nom'             => trim($request->nom),
+                    'email'           => $request->email ? strtolower(trim($request->email)) : strtolower(trim($adminEmail)),
+                    'password'        => bcrypt($password),
+                    'telephone'       => $request->telephone,
+                    'adresse'         => $request->adresse,
+                    'ville'           => $request->ville,
+                    'is_active'       => true,
+                    'premier_acces'   => true,
+                    'token_permanent' => $tokenPermanent,
+                ]);
+
+                // 2. Création de l'abonnement initial (Essai) si un plan est configuré
+                $defaultPlan = \App\Models\SubscriptionPlan::where('is_active', true)->orderBy('price_monthly', 'asc')->first();
+                if ($defaultPlan) {
+                    $globalSettings = \App\Models\SuperadminSetting::getSettings();
+                    $trialDays = $globalSettings->duree_essai_jours ?: ($defaultPlan->trial_days ?: 14);
+                    $sub = \App\Models\Subscription::create([
+                        'etablissement_id'     => $etablissement->id,
+                        'subscription_plan_id' => $defaultPlan->id,
+                        'status'               => 'trial',
+                        'billing_cycle'        => 'monthly',
+                        'starts_at'            => now(),
+                        'trial_ends_at'        => now()->addDays($trialDays),
+                        'ends_at'              => now()->addDays($trialDays),
+                    ]);
+                    $etablissement->update(['current_subscription_id' => $sub->id]);
+                }
+
+                // 3. Création du compte administrateur initial de l'établissement
+                $adminNom = strtoupper(trim($request->input('admin_nom') ?: 'ADMIN'));
+                $adminPrenom = ucfirst(strtolower(trim($request->input('admin_prenom') ?: 'Principal')));
+
+                $admin = Personnel::create([
+                    'etablissement_id' => $etablissement->id,
+                    'nom'              => $adminNom,
+                    'prenom'           => $adminPrenom,
+                    'email'            => strtolower(trim($adminEmail)),
+                    'poste'            => \App\Support\Roles::ADMIN,
+                    'password'         => bcrypt($password),
+                    'is_active'        => true,
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => "Établissement '{$etablissement->nom}' et compte admin créés avec succès",
+                    'data'    => [
+                        'id'          => $etablissement->id,
+                        'nom'         => $etablissement->nom,
+                        'email'       => $etablissement->email,
+                        'admin'       => [
+                            'id'          => $admin->id,
+                            'nom_complet' => $admin->nom_complet,
+                            'email'       => $admin->email,
+                            'poste'       => $admin->poste,
+                        ],
+                    ],
+                ], 201);
+            });
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }

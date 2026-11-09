@@ -136,6 +136,31 @@ class SubscriptionUpgradeRequestController extends Controller
             'message' => $validated['message'] ?? null,
         ]);
 
+        // Notifier le SuperAdmin si activé dans les paramètres
+        try {
+            $settings = \App\Models\SuperadminSetting::getSettings();
+            if ($settings->notifier_demande_upgrade && !empty($settings->notification_email_admin)) {
+                \Illuminate\Support\Facades\Log::info("Notification SuperAdmin: Demande d'upgrade pour '{$etablissement->nom}' vers {$requestedPlan->display_name}");
+                if (filter_var($settings->notification_email_admin, FILTER_VALIDATE_EMAIL)) {
+                    \Illuminate\Support\Facades\Mail::raw(
+                        "Bonjour,\n\nUne nouvelle demande de mise à niveau d'abonnement a été reçue :\n\n" .
+                        "- Établissement : {$etablissement->nom}\n" .
+                        "- Plan actuel : {$currentPlan->display_name}\n" .
+                        "- Plan demandé : {$requestedPlan->display_name}\n" .
+                        "- Message : " . ($validated['message'] ?? 'Aucun message') . "\n" .
+                        "- Date : " . now()->format('d/m/Y H:i') . "\n\n" .
+                        "Rendez-vous sur votre console SuperAdmin pour répondre à cette demande.",
+                        function ($m) use ($settings, $etablissement) {
+                            $m->to($settings->notification_email_admin)
+                              ->subject("[Salama] Demande d'upgrade - {$etablissement->nom}");
+                        }
+                    );
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("Notification email upgrade échouée : " . $e->getMessage());
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Votre demande d\'upgrade a été envoyée. Un administrateur vous répondra sous 24h.',

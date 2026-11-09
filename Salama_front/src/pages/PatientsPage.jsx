@@ -1,7 +1,8 @@
+import Pagination from '../components/ui/Pagination.jsx';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDebounce } from '../hooks/useDebounce.js';
-import { Search, Plus, Filter, MoreVertical, UserPlus, FileText, History, Activity, ChevronRight, ChevronLeft, Download, FileSpreadsheet, File as FilePdf, Calendar as CalendarIcon, Clock, Archive, Check, X, AlertTriangle, Users, TrendingUp, Heart, Phone, Mail, MapPin, Camera, Upload, Eye, Edit, Trash2, Bell, Shield, FileImage, Stethoscope, Pill, TestTube, RefreshCw } from 'lucide-react';
+import { Search, Plus, Filter, MoreVertical, UserPlus, FileText, History, Activity, ChevronRight, ChevronLeft, Download, FileSpreadsheet, File as FilePdf, Calendar as CalendarIcon, Clock, Archive, Check, X, AlertTriangle, Users, TrendingUp, Heart, Phone, Mail, MapPin, Camera, Upload, Eye, Edit, Trash2, Bell, Shield, FileImage, Stethoscope, Pill, TestTube } from 'lucide-react';
 import { formatDate } from '../lib/utils.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -23,7 +24,10 @@ import api, { apiService as apiLegacy } from '../services/api.js';
 import apiService from '../services/apiService.js';
 import { formatPersonName } from '../lib/utils.js';
 import PatientHistory from '../components/PatientHistory.jsx';
+import OrdonnanceModal from '../components/OrdonnanceModal.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
+import { useSubscriptionGuard } from '../hooks/useSubscriptionGuard.js';
+import { useCrashRecovery, CrashRecoveryPrompt, AutoSaveStatus } from '../hooks/useCrashRecovery.jsx';
 
 function getPageNumbers(current, total) {
   if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
@@ -44,6 +48,8 @@ function getPageNumbers(current, total) {
 
 const PatientsPage = React.memo(function PatientsPage() {
   const { user } = useAuth();
+  const { canWrite } = useSubscriptionGuard();
+
   const navigate = useNavigate();
   const { setTransfer } = usePatientTransfer();
   const [patients, setPatients] = useState([]);
@@ -62,6 +68,13 @@ const PatientsPage = React.memo(function PatientsPage() {
   const [togglingUrgence, setTogglingUrgence] = useState(false);
   const [isQueueDialogOpen, setIsQueueDialogOpen] = useState(false);
   const [patientForQueue, setPatientForQueue] = useState(null);
+  const [isOrdonnanceModalOpen, setIsOrdonnanceModalOpen] = useState(false);
+  const [patientForOrdonnance, setPatientForOrdonnance] = useState(null);
+
+  const handleOpenOrdonnance = (patient) => {
+    setPatientForOrdonnance(patient);
+    setIsOrdonnanceModalOpen(true);
+  };
   const [queuePriority, setQueuePriority] = useState('normal');
   const [queueNotes, setQueueNotes] = useState('');
   const [viewMode, setViewMode] = useState('table'); // 'table' or 'cards'
@@ -188,6 +201,21 @@ const PatientsPage = React.memo(function PatientsPage() {
     primaryDoctorNames: [],
     notes: '',
     photo: null
+  });
+
+  // Crash Recovery pour la création de dossier patient
+  const {
+    draftInfo: patientDraftInfo,
+    lastSaved: patientLastSaved,
+    restoreDraft: restorePatientDraft,
+    discardDraft: discardPatientDraft,
+    clearDraft: clearPatientDraft,
+  } = useCrashRecovery({
+    formKey: 'patient_registration',
+    formData,
+    onRestore: (restored) => setFormData(prev => ({ ...prev, ...restored })),
+    isEditing: !!editingPatient,
+    enabled: isAddDialogOpen,
   });
 
   // Fonctions utilitaires
@@ -585,16 +613,6 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
           <p className="text-xs sm:text-sm text-gray-500">Gestion complète des patients et dossiers médicaux.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <Button
-            variant="outline"
-            onClick={loadPatients}
-            disabled={loading}
-            size="sm"
-            className="flex items-center gap-1.5 flex-1 sm:flex-initial text-xs sm:text-sm h-9"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
           <div className="flex-1 sm:flex-initial">
             <ExportButton 
               fileName={`patients_${new Date().toISOString().split('T')[0]}`}
@@ -613,7 +631,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-teal-600 hover:bg-teal-700" onClick={() => {
+              <Button disabled={!canWrite} title={!canWrite ? "Actions d'écriture restreintes (abonnement expiré)" : ""} className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed" onClick={() => {
                 resetForm();
                 setEditingPatient(null);
                 const nom = formatPersonName(user) || user?.name || '';
@@ -1274,6 +1292,9 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                         <Button variant="ghost" size="sm" onClick={() => handleOpenQueueDialog(patient)} title="Ajouter à la file d'attente">
                           <Clock className="h-4 w-4 text-orange-500" />
                         </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleOpenOrdonnance(patient)} title="Créer une ordonnance" className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50">
+                          <Pill className="h-4 w-4" />
+                        </Button>
                         <Button variant="ghost" size="sm" onClick={() => handleViewMedicalRecord(patient)} title="Dossier médical">
                           <FileText className="h-4 w-4" />
                         </Button>
@@ -1358,6 +1379,9 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                       <Button variant="ghost" size="sm" onClick={() => handleOpenQueueDialog(patient)} title="Ajouter à la file d'attente">
                         <Clock className="h-4 w-4 text-orange-500" />
                       </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handleOpenOrdonnance(patient)} title="Créer une ordonnance" className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50">
+                        <Pill className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="sm" onClick={() => handleViewMedicalRecord(patient)} title="Dossier médical">
                         <Eye className="h-4 w-4" />
                       </Button>
@@ -1371,48 +1395,13 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
       )}
 
       {/* Pagination serveur */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <div className="text-sm text-gray-500">
-            Page {currentPage} sur {totalPages} ({totalItems} patients)
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              disabled={currentPage === 1}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Précédent
-            </Button>
-            <div className="flex items-center gap-1">
-              {getPageNumbers(currentPage, totalPages).map((pageNum, idx) => (
-                pageNum === '...'
-                  ? <span key={`ellipsis-${idx}`} className="px-2 text-gray-400">...</span>
-                  : <Button
-                      key={pageNum}
-                      variant={currentPage === pageNum ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setCurrentPage(pageNum)}
-                      className="w-8 h-8 p-0"
-                    >
-                      {pageNum}
-                    </Button>
-              ))}
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              disabled={currentPage === totalPages}
-            >
-              Suivant
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={totalItems}
+        itemName="patients"
+      />
 
       {/* Dialog Dossier Médical */}
       <Dialog open={isMedicalRecordOpen} onOpenChange={setIsMedicalRecordOpen}>
@@ -1526,12 +1515,13 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                   </Button>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => setIsMedicalRecordOpen(false)}>
-                    Fermer
-                  </Button>
                   <Button onClick={() => { setIsMedicalRecordOpen(false); handleEdit(selectedPatient); }}>
                     <Edit className="mr-2 h-4 w-4" />
                     Modifier
+                  </Button>
+                  <Button variant="outline" className="text-emerald-700 border-emerald-300 hover:bg-emerald-50" onClick={() => handleOpenOrdonnance(selectedPatient)}>
+                    <Pill className="mr-2 h-4 w-4" />
+                    Nouvelle ordonnance
                   </Button>
                   <Button className="bg-teal-600 hover:bg-teal-700" onClick={() => {
                     const patientForTransfer = {
@@ -1630,7 +1620,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
             <div className="space-y-2">
               <Label>Priorité</Label>
               <select 
-                className="w-full border rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="w-full border rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                 value={queuePriority}
                 onChange={(e) => setQueuePriority(e.target.value)}
               >
@@ -1642,7 +1632,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
             <div className="space-y-2">
               <Label>Notes (optionnel)</Label>
               <textarea 
-                className="w-full border rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="w-full border rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                 rows="3"
                 placeholder="Ex: Patient fiévreux, à voir rapidement"
                 value={queueNotes}
@@ -1656,6 +1646,16 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal Ordonnance */}
+      <OrdonnanceModal
+        isOpen={isOrdonnanceModalOpen}
+        onClose={() => {
+          setIsOrdonnanceModalOpen(false);
+          setPatientForOrdonnance(null);
+        }}
+        patient={patientForOrdonnance}
+      />
     </div>
   );
 });

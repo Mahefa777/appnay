@@ -154,7 +154,7 @@ export default function Autocomplete({
           placeholder={placeholder}
           disabled={disabled}
           className={cn(
-            'w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed',
+            'w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 disabled:bg-gray-100 disabled:cursor-not-allowed',
             className
           )}
         />

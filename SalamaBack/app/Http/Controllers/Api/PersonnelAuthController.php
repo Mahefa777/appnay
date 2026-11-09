@@ -6,6 +6,8 @@ use App\Models\Personnel;
 use App\Models\Etablissement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use App\Models\SuperadminSetting;
 use Illuminate\Validation\ValidationException;
 use App\Support\Roles;
 
@@ -24,7 +26,9 @@ class PersonnelAuthController extends Controller
             'nom'              => 'required|string|max:100',
             'prenom'           => 'required|string|max:100',
             'poste'            => 'required|in:' . implode(',', $allowedPostes),
-            'password'         => 'required|string|min:6|confirmed',
+            'password'         => (SuperadminSetting::getSettings()->force_strong_passwords)
+                ? 'required|string|min:8|regex:/[a-z]/|regex:/[A-Z]/|regex:/[0-9]/|regex:/[@$!%*#?&_\-\.]/|confirmed'
+                : 'required|string|min:6|confirmed',
         ]);
 
         try {
@@ -93,19 +97,29 @@ class PersonnelAuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'etablissement_id' => 'required|integer',
-            'nom_complet'      => 'required|string',
+            'identifiant'      => 'sometimes|string',
+            'nom_complet'      => 'sometimes|string',
+            'email'            => 'sometimes|string',
+            'etablissement_id' => 'nullable|integer',
             'password'         => 'required|string',
         ]);
 
         try {
+            $input = trim($request->input('identifiant') ?? $request->input('nom_complet') ?? $request->input('email') ?? '');
+            if (empty($input)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'L\'identifiant ou email est obligatoire',
+                ], 422);
+            }
 
-            $input = trim($request->nom_complet);
             $inputClean = strtolower($input);
-            $etabId = (int) $request->etablissement_id;
+            $etabId = $request->input('etablissement_id') ? (int) $request->input('etablissement_id') : null;
 
-            $personnel = Personnel::where('etablissement_id', $etabId)
+            // Recherche des candidats correspondant à l'identifiant (email, nom, prénom, nom complet)
+            $query = Personnel::withoutGlobalScope('etablissement')->with(['etablissement.subscriptions.plan'])
                 ->where('is_active', true)
+                ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                 ->where(function($q) use ($inputClean) {
                     $q->whereRaw('LOWER(email) = ?', [$inputClean])
                       ->orWhereRaw('LOWER(nom) = ?', [$inputClean])
@@ -138,29 +152,84 @@ class PersonnelAuthController extends Controller
                             });
                         }
                     }
-                })
-                ->first();
+                });
+
+            $candidates = $query->get();
+
+            if ($candidates->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Identifiant ou mot de passe incorrect'
+                ], 401);
+            }
+
+            // Vérification du mot de passe sur les candidats
+            $personnel = null;
+            foreach ($candidates as $candidate) {
+                if (Hash::check($request->password, $candidate->password)) {
+                    $personnel = $candidate;
+                    break;
+                }
+            }
 
             if (!$personnel) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Personnel introuvable dans cet établissement'
+                    'message' => 'Identifiant ou mot de passe incorrect'
                 ], 401);
             }
-
-            if (!Hash::check($request->password, $personnel->password)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Mot de passe incorrect'
-                ], 401);
-            }
-
-            $token = bin2hex(random_bytes(40));
-            $personnel->api_token = $token;
-            $personnel->api_token_expires_at = now()->addDays(30); // 30 jours de persistance
-            $personnel->save();
 
             $etablissement = $personnel->etablissement;
+            if (!$etablissement || !$etablissement->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Votre établissement est inactif ou a été désactivé par un administrateur'
+                ], 403);
+            }
+
+            // Vérification expiration abonnement
+            if ($etablissement->isSubscriptionExpired()) {
+                $settings = \App\Models\SuperadminSetting::getSettings();
+                $latestSub = $etablissement->subscriptions()->latest('created_at')->first();
+                $expiryDate = $latestSub ? $latestSub->getEffectiveEndDate() : null;
+
+                return response()->json([
+                    'success'              => false,
+                    'code'                 => 'SUBSCRIPTION_EXPIRED',
+                    'subscription_expired' => true,
+                    'message'              => 'L\'abonnement de l\'établissement "' . $etablissement->nom . '" a expiré' .
+                        ($expiryDate ? ' le ' . $expiryDate->format('d/m/Y') : '') . '. Veuillez contacter le support pour renouveler votre abonnement.',
+                    'support' => [
+                        'email'     => $settings['support_email']     ?? config('app.support_email', 'support@salama.mg'),
+                        'telephone' => $settings['support_telephone']  ?? null,
+                        'whatsapp'  => $settings['support_whatsapp']   ?? null,
+                    ],
+                    'etablissement' => [
+                        'id'  => $etablissement->id,
+                        'nom' => $etablissement->nom,
+                    ],
+                    'ends_at' => $expiryDate ? $expiryDate->toDateString() : null,
+                ], 403);
+            }
+
+            // Assurer la présence d'un token permanent pour l'établissement
+            if (!$etablissement->token_permanent) {
+                $etablissementToken = bin2hex(random_bytes(40));
+                $etablissement->update([
+                    'token_permanent' => $etablissementToken,
+                    'premier_acces'   => true,
+                ]);
+            } else {
+                $etablissementToken = $etablissement->token_permanent;
+            }
+
+            // Générer le token de session personnel (30 jours)
+            $token = bin2hex(random_bytes(40));
+            $personnel->api_token = $token;
+            $personnel->api_token_expires_at = now()->addDays(30);
+            $personnel->save();
+
+            $subscription = $etablissement->activeSubscription;
 
             return response()->json([
                 'success'   => true,
@@ -173,16 +242,30 @@ class PersonnelAuthController extends Controller
                     'nom_complet'      => $personnel->nom_complet,
                     'email'            => $personnel->email,
                     'poste'            => $personnel->poste,
+                    'poste_libelle'    => $personnel->poste_libelle,
                     'etablissement_id' => $personnel->etablissement_id,
                 ],
-                'etablissement' => $etablissement ? [
-                    'id'        => $etablissement->id,
-                    'nom'       => $etablissement->nom,
-                    'email'     => $etablissement->email,
-                    'adresse'   => $etablissement->adresse,
-                    'telephone' => $etablissement->telephone,
-                    'ville'     => $etablissement->ville,
-                    'logo'      => $etablissement->logo,
+                'etablissement' => [
+                    'id'              => $etablissement->id,
+                    'nom'             => $etablissement->nom,
+                    'email'           => $etablissement->email,
+                    'adresse'         => $etablissement->adresse,
+                    'telephone'       => $etablissement->telephone,
+                    'ville'           => $etablissement->ville,
+                    'logo'            => $etablissement->logo,
+                    'token'           => $etablissementToken,
+                    'token_permanent' => $etablissementToken,
+                ],
+                'subscription' => $subscription ? [
+                    'id'              => $subscription->id,
+                    'status'          => $subscription->status,
+                    'plan'            => $subscription->plan?->display_name,
+                    'plan_id'         => $subscription->subscription_plan_id,
+                    'is_trial'        => $subscription->isTrial(),
+                    'trial_days_left' => $subscription->getDaysLeftOnTrial(),
+                    'ends_at'         => $subscription->ends_at?->toDateString(),
+                    'trial_ends_at'   => $subscription->trial_ends_at?->toDateString(),
+                    'enabled_modules' => $subscription->plan?->getEnabledModules() ?? [],
                 ] : null,
                 'message' => 'Connexion réussie'
             ]);
@@ -218,7 +301,7 @@ class PersonnelAuthController extends Controller
             ], 401);
         }
 
-        $personnel = Personnel::with('etablissement')->where('api_token', $token)->first();
+        $personnel = Personnel::withoutGlobalScope('etablissement')->with('etablissement')->where('api_token', $token)->first();
         if (!$personnel) {
             return response()->json([
                 'success' => false,
@@ -290,13 +373,15 @@ class PersonnelAuthController extends Controller
                 'etablissement_id' => $personnel->etablissement_id,
             ],
             'etablissement' => [
-                'id'        => $etablissement->id,
-                'nom'       => $etablissement->nom,
-                'email'     => $etablissement->email,
-                'adresse'   => $etablissement->adresse,
-                'telephone' => $etablissement->telephone,
-                'ville'     => $etablissement->ville,
-                'logo'      => $etablissement->logo,
+                'id'              => $etablissement->id,
+                'nom'             => $etablissement->nom,
+                'email'           => $etablissement->email,
+                'adresse'         => $etablissement->adresse,
+                'telephone'       => $etablissement->telephone,
+                'ville'           => $etablissement->ville,
+                'logo'            => $etablissement->logo,
+                'token'           => $etablissement->token_permanent,
+                'token_permanent' => $etablissement->token_permanent,
             ],
             'subscription' => $subscription ? [
                 'id'              => $subscription->id,
@@ -320,7 +405,7 @@ class PersonnelAuthController extends Controller
             return response()->json(['success' => false, 'message' => 'Token manquant'], 401);
         }
 
-        $personnel = Personnel::where('api_token', $token)->first();
+        $personnel = Personnel::withoutGlobalScope('etablissement')->where('api_token', $token)->first();
         if (!$personnel || !$personnel->is_active) {
             return response()->json(['success' => false, 'message' => 'Token invalide ou compte inactif'], 401);
         }
@@ -342,7 +427,7 @@ class PersonnelAuthController extends Controller
     {
         $token = $request->bearerToken() ?? $request->header('X-Personnel-Token');
         if ($token) {
-            $personnel = Personnel::where('api_token', $token)->first();
+            $personnel = Personnel::withoutGlobalScope('etablissement')->where('api_token', $token)->first();
             if ($personnel) {
                 $personnel->api_token = null;
                 $personnel->api_token_expires_at = null;

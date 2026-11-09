@@ -12,8 +12,8 @@ const ALWAYS_AVAILABLE_MODULES = [
   'registre_pf', 'registre_cpn',
 ];
 
-// Polling d'abonnement en temps réel (toutes les 5 secondes)
-const POLL_INTERVAL_MS = 5 * 1000;
+// Polling d'abonnement périodique (toutes les 60 secondes)
+const POLL_INTERVAL_MS = 60 * 1000;
 
 // Clé sessionStorage pour les modules bloqués (remis à zéro à chaque session)
 const SESSION_BLOCKED_KEY = 'salama_blocked_modules';
@@ -51,17 +51,23 @@ export function AbonnementProvider({ children }) {
   const [subscriptionExpired, setSubscriptionExpired] = useState(false);
   const [gracePeriodDaysLeft, setGracePeriodDaysLeft] = useState(null);
   const [subscriptionEndsAt, setSubscriptionEndsAt] = useState(null);
+  const [daysLeft, setDaysLeft] = useState(null);
+  const [alerteExpirationJours, setAlerteExpirationJours] = useState(7);
+  const [isExpiringSoon, setIsExpiringSoon] = useState(false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState(null);
 
   const pollTimer = useRef(null);
 
   const forceLogout = () => {
-    // Abonnement expire : c'est une barriere commerciale, pas une fin de session
-    // d'authentification. On ferme la session personnel, mais l'appareil reste
-    // lie a son etablissement pour que la reprise ne repasse par le choix de
-    // l'etablissement.
     localStorage.removeItem('personnel_token');
     localStorage.removeItem('personnel_data');
     sessionStorage.removeItem(SESSION_BLOCKED_KEY);
+
+    // Si l'utilisateur est déjà sur la page de connexion, NE PAS recharger en boucle !
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/login')) {
+      return;
+    }
+
     window.location.href = '/login?reason=subscription_expired';
   };
 
@@ -77,6 +83,13 @@ export function AbonnementProvider({ children }) {
   }, []);
 
   const fetchModules = async () => {
+    // Ne pas interroger l'API ni forcer de déconnexion si déjà sur /login ou hors session personnel
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/login')) {
+      return;
+    }
+    if (!localStorage.getItem('personnel_token')) {
+      return;
+    }
     setLoading(true);
     try {
       // Récupérer les modules autorisés
@@ -95,6 +108,20 @@ export function AbonnementProvider({ children }) {
         setSubscriptionExpired(modulesRes.subscription_expired ?? false);
         setGracePeriodDaysLeft(modulesRes.grace_period_days_left ?? null);
         setSubscriptionEndsAt(modulesRes.ends_at ?? null);
+        setSubscriptionStatus(modulesRes.subscription_status ?? null);
+
+        // Calcul dynamique des jours restants avant expiration
+        let calculatedDays = modulesRes.days_left;
+        if ((calculatedDays === undefined || calculatedDays === null) && modulesRes.ends_at) {
+          const expiryDate = new Date(modulesRes.ends_at);
+          const now = new Date();
+          const diffMs = expiryDate.getTime() - now.getTime();
+          calculatedDays = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+        }
+        setDaysLeft(calculatedDays ?? null);
+        const alertThreshold = Number(modulesRes.alerte_expiration_jours) || 7;
+        setAlerteExpirationJours(alertThreshold);
+        setIsExpiringSoon(!modulesRes.subscription_expired && calculatedDays !== null && calculatedDays <= alertThreshold);
 
         // Nettoyer les modules bloqués qui sont maintenant autorisés par le backend
         setBlockedModules(prev => {
@@ -102,21 +129,24 @@ export function AbonnementProvider({ children }) {
           saveBlockedToSession(next);
           return next;
         });
-      }
 
-      // Récupérer les données d'abonnement avec les limites
-      try {
-        const subscriptionRes = await api.get('/subscription/current');
-        if (subscriptionRes?.data?.success && subscriptionRes?.data?.data) {
-          const subData = subscriptionRes.data.data;
-          setSubscription(subData);
-          setLimits(subData.usage_summary || {});
+        // Récupérer les données d'abonnement avec les limites seulement si le backend répond
+        try {
+          const subscriptionRes = await api.get('/subscription/current');
+          if (subscriptionRes?.data?.success && subscriptionRes?.data?.data) {
+            const subData = subscriptionRes.data.data;
+            setSubscription(subData);
+            setLimits(subData.usage_summary || {});
+          }
+        } catch (subError) {
+          console.warn('AbonnementContext - Données d\'abonnement indisponibles:', subError?.message || subError);
         }
-      } catch (subError) {
-        console.warn('AbonnementContext - Impossible de charger les données d\'abonnement:', subError);
+      } else {
+        // Fallback propre : modules de base disponibles
+        setModulesAutorises(ALWAYS_AVAILABLE_MODULES);
       }
     } catch (error) {
-      console.error('AbonnementContext - Erreur lors du chargement:', error);
+      console.warn('AbonnementContext - Serveur API injoignable:', error?.message || error);
       // Fallback : seulement les modules toujours disponibles (jamais TOUT)
       setModulesAutorises(ALWAYS_AVAILABLE_MODULES);
     } finally {
@@ -127,12 +157,16 @@ export function AbonnementProvider({ children }) {
   // Chargement initial + rechargement sur trigger
   useEffect(() => {
     if (!isAuthenticated) return;
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/login')) return;
+    if (!localStorage.getItem('personnel_token')) return;
     fetchModules();
   }, [isAuthenticated, reloadTrigger]);
 
-  // Polling toutes les 5 minutes pour détecter l'expiration de l'abonnement
+  // Polling périodique pour détecter l'expiration de l'abonnement
   useEffect(() => {
     if (!isAuthenticated) return;
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/login')) return;
+    if (!localStorage.getItem('personnel_token')) return;
 
     pollTimer.current = setInterval(() => {
       fetchModules();
@@ -200,6 +234,13 @@ export function AbonnementProvider({ children }) {
       subscriptionExpired,
       gracePeriodDaysLeft,
       subscriptionEndsAt,
+      daysLeft,
+      isExpiringSoon,
+      subscriptionStatus,
+      alerteExpirationJours,
+      // Dérivés de l'état d'expiration (cohérence avec useSubscriptionGuard)
+      isReadOnly: subscriptionExpired && gracePeriodDaysLeft > 0,
+      isFullyBlocked: subscriptionExpired && (gracePeriodDaysLeft === 0 || gracePeriodDaysLeft === null),
     }}>
       {children}
     </AbonnementContext.Provider>

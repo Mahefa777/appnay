@@ -10,7 +10,7 @@ import { Badge } from '../components/ui/Badge.jsx';
 import { Modal, ModalHeader, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Modal.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { toast } from 'sonner';
-import { Save, Building2, CheckCircle2, Upload, Link2, X, ImageIcon, Headphones, DollarSign, Tag, Plus, Edit, RefreshCw, Search, Check, Layers, Trash2 } from 'lucide-react';
+import { Save, Building2, CheckCircle2, Upload, Link2, X, ImageIcon, Headphones, DollarSign, Tag, Plus, Edit, Search, Check, Layers, Trash2 } from 'lucide-react';
 import SupportContactModal from '../components/SupportContactModal.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 
@@ -56,6 +56,25 @@ const CATEGORY_OPTIONS = [
   { value: 'Échographie & Maternité', label: 'Registres CPN / Écho / PF' },
   { value: 'Autre', label: 'Autre (hors module)' },
 ];
+
+const resolveLogoUrl = (url) => {
+  if (!url) return null;
+  if (url.startsWith('data:') || url.startsWith('blob:')) return url;
+  try {
+    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+    const apiOrigin = new URL(apiBase).origin;
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      const parsed = new URL(url);
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+        return `${apiOrigin}${parsed.pathname}${parsed.search}`;
+      }
+      return url;
+    }
+    return `${apiOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
+  } catch {
+    return url;
+  }
+};
 
 export default function SettingsPage() {
   const { settings, reload, updateSettings } = useSettings();
@@ -583,7 +602,7 @@ export default function SettingsPage() {
 
                 {logoPreview && (
                   <div className="mt-3 flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                    <img src={logoPreview} alt="Aperçu logo" className="h-12 w-auto max-w-[120px] object-contain rounded" />
+                    <img src={resolveLogoUrl(logoPreview)} alt="Aperçu logo" className="h-12 w-auto max-w-[120px] object-contain rounded" />
                     <span className="text-xs text-gray-500">Aperçu du logo</span>
                   </div>
                 )}
@@ -626,10 +645,6 @@ export default function SettingsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={fetchServices} disabled={loadingServices}>
-                  <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loadingServices ? 'animate-spin' : ''}`} />
-                  Actualiser
-                </Button>
                 <Button size="sm" onClick={() => handleOpenServiceModal()} className="bg-emerald-600 hover:bg-emerald-700 text-white">
                   <Plus className="w-3.5 h-3.5 mr-1.5" />
                   Ajouter
@@ -653,7 +668,7 @@ export default function SettingsPage() {
               <select
                 value={serviceCategoryFilter}
                 onChange={(e) => setServiceCategoryFilter(e.target.value)}
-                className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
               >
                 <option value="">Toutes les catégories ({services.length})</option>
                 {categories.map((c) => (
@@ -667,7 +682,7 @@ export default function SettingsPage() {
                     type="checkbox"
                     checked={showOffModuleServices}
                     onChange={(e) => setShowOffModuleServices(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    className="h-4 w-4 rounded border-slate-300 text-slate-600 focus:ring-slate-400"
                   />
                   Afficher les prestations hors module ({offModuleCount})
                 </label>
@@ -797,7 +812,7 @@ export default function SettingsPage() {
                     id="category"
                     value={serviceFormData.category}
                     onChange={(e) => setServiceFormData({ ...serviceFormData, category: e.target.value })}
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                   >
                     {CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>

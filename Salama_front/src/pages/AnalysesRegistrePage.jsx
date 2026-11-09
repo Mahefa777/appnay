@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
-import { Plus, Edit, Trash2, Search, Calendar, ChevronLeft, ChevronRight, User, Phone, MapPin, CheckCircle, CheckCircle2, Clock, XCircle, RefreshCw, FileText, Download } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Calendar, ChevronLeft, ChevronRight, User, Phone, MapPin, CheckCircle, CheckCircle2, Clock, XCircle, FileText, Download } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -260,10 +261,6 @@ export default function AnalysesRegistrePage() {
             variant="outline" 
             size="sm" 
           />
-          <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
           <Button onClick={handleAddAnalyse} className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white">
             <Plus className="h-4 w-4" />
             Nouvelle analyse
@@ -351,11 +348,6 @@ export default function AnalysesRegistrePage() {
                   <SelectItem value="paye">Payé</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-            <div className="flex items-end">
-              <Button variant="outline" onClick={resetFilters} size="sm" className="w-full sm:w-auto">
-                Réinitialiser
-              </Button>
             </div>
           </div>
         </CardContent>
@@ -497,36 +489,13 @@ export default function AnalysesRegistrePage() {
       </Card>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            Affichage de {((page - 1) * 15) + 1} à {Math.min(page * 15, totalItems)} sur {totalItems} entrées
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Précédent
-            </Button>
-            <span className="text-sm text-gray-600">
-              Page {page} sur {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages}
-            >
-              Suivant
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        totalItems={totalItems}
+        itemName="entrées"
+      />
 
       {/* Modal */}
       <AnalyseRegistreModal

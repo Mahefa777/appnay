@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -37,13 +38,13 @@ function Toggle({ checked, onChange, label, tone = 'teal', disabled = false }) {
         className="sr-only peer"
       />
       <div
-        className={`w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-teal-500 peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all ${activeClass}`}
+        className={`w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-slate-400 peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all ${activeClass}`}
       />
     </label>
   );
 }
 import {
-  Save, ArrowLeft, CheckCircle2, Upload, Link2, X, Loader2,
+  Save, ArrowLeft, CheckCircle2, LogOut, Upload, Link2, X, Loader2,
   Globe, Shield, Bell, Sliders, AlertTriangle, Info,
   Mail, Phone, MapPin, Lock, FileText, Check, AlertCircle,
   Clock, ShieldAlert, Sparkles, Server, MessageCircle, Facebook
@@ -56,7 +57,39 @@ const DEVISES = [
   { value: 'FCFA', label: 'FCFA — Franc CFA' },
 ];
 
+const resolveLogoUrl = (url) => {
+  if (!url) return null;
+  if (url.startsWith('data:')) return url;
+  try {
+    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+    const apiOrigin = new URL(apiBase).origin;
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      const parsed = new URL(url);
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+        return `${apiOrigin}${parsed.pathname}${parsed.search}`;
+      }
+      return url;
+    }
+    return `${apiOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
+  } catch {
+    return url;
+  }
+};
+
 export default function SuperAdminSettingsPage() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      toast.success('Déconnexion réussie');
+      navigate('/tritor52/login', { replace: true });
+    }
+  };
   const [activeTab, setActiveTab] = useState('branding');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -148,7 +181,8 @@ export default function SuperAdminSettingsPage() {
           confidentialite_url: data.confidentialite_url || '',
           mentions_legales: data.mentions_legales || '',
         });
-        setLogoPreview(data.app_logo_url || null);
+        setLogoPreview(resolveLogoUrl(data.app_logo_url) || null);
+        if (data.app_logo_url) setLogoMode('file');
       } else {
         toast.error(res.message || 'Impossible de charger les paramètres');
       }
@@ -166,7 +200,7 @@ export default function SuperAdminSettingsPage() {
   const handleChange = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
     setSaved(false);
-    if (field === 'app_logo_url') setLogoPreview(value || null);
+    if (field === 'app_logo_url') setLogoPreview(resolveLogoUrl(value) || null);
     if (errors[field]) setErrors(prev => ({ ...prev, [field]: undefined }));
   };
 
@@ -255,6 +289,8 @@ export default function SuperAdminSettingsPage() {
       const res = await apiService.updateSuperadminSettings(payload);
       if (res.success) {
         setSaved(true);
+        window.dispatchEvent(new CustomEvent('platform:reload'));
+        window.dispatchEvent(new CustomEvent('abonnement:reload'));
         toast.success('Paramètres globaux du système enregistrés avec succès');
         setTimeout(() => setSaved(false), 3500);
       } else {
@@ -312,13 +348,6 @@ export default function SuperAdminSettingsPage() {
               Enregistré
             </span>
           )}
-          <Link
-            to="/tritor52"
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-gray-700 bg-white rounded-lg border border-gray-300 hover:bg-gray-50 hover:text-gray-900 transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Dashboard
-          </Link>
         </div>
       </div>
 
@@ -403,7 +432,7 @@ export default function SuperAdminSettingsPage() {
                           id="devise_defaut"
                           value={form.devise_defaut}
                           onChange={(e) => handleChange('devise_defaut', e.target.value)}
-                          className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                          className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                         >
                           {DEVISES.map(d => (
                             <option key={d.value} value={d.value}>{d.label}</option>
@@ -728,7 +757,7 @@ export default function SuperAdminSettingsPage() {
                       value={form.message_maintenance}
                       onChange={(e) => handleChange('message_maintenance', e.target.value)}
                       placeholder="La plateforme Salama est actuellement en cours de maintenance programmée..."
-                      className="w-full p-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                      className="w-full p-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                     />
                   </div>
                 </CardContent>
@@ -1016,7 +1045,7 @@ export default function SuperAdminSettingsPage() {
                       value={form.mentions_legales}
                       onChange={(e) => handleChange('mentions_legales', e.target.value)}
                       placeholder="© 2026 Salama. Tous droits réservés."
-                      className="w-full p-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                      className="w-full p-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                     />
                   </div>
                 </CardContent>

@@ -82,4 +82,37 @@ class Etablissement extends Authenticatable
         $sub = $this->activeSubscription;
         return $sub ? $sub->getDaysLeftOnTrial() : 0;
     }
+
+    /**
+     * Vérifie si l'établissement possède un abonnement valide et non expiré
+     */
+    public function hasValidSubscription(): bool
+    {
+        $sub = $this->activeSubscription;
+        return $sub && $sub->isActive();
+    }
+
+    /**
+     * Vérifie si l'abonnement de l'établissement est totalement expiré
+     */
+    public function isSubscriptionExpired(): bool
+    {
+        $sub = $this->activeSubscription ?? $this->subscriptions()->latest('created_at')->first();
+        if (!$sub) {
+            return true; // Aucun abonnement = accès bloqué
+        }
+        return $sub->isExpired();
+    }
+
+    /**
+     * Retourne la date d'expiration de l'abonnement le plus récent
+     */
+    public function getSubscriptionExpiryDate(): ?\Carbon\Carbon
+    {
+        $sub = $this->activeSubscription ?? $this->subscriptions()->latest('created_at')->first();
+        if (!$sub) {
+            return null;
+        }
+        return $sub->getEffectiveEndDate();
+    }
 }

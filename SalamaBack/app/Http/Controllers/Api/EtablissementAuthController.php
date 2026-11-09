@@ -45,6 +45,29 @@ class EtablissementAuthController extends Controller
                 return response()->json(['success' => false, 'message' => 'Accès désactivé'], 403);
             }
 
+            if ($etablissement->isSubscriptionExpired()) {
+                $expiryDate = $etablissement->getSubscriptionExpiryDate();
+                $formattedExpiry = $expiryDate ? $expiryDate->format('d/m/Y') : 'inconnue';
+                $support = \App\Models\SuperadminSetting::getSettings();
+
+                return response()->json([
+                    'success'              => false,
+                    'code'                 => 'SUBSCRIPTION_EXPIRED',
+                    'message'              => "L'abonnement de votre établissement \"{$etablissement->nom}\" est terminé depuis le {$formattedExpiry}. L'accès à la plateforme est suspendu. Veuillez contacter le support pour régulariser ou réactiver votre abonnement.",
+                    'subscription_expired' => true,
+                    'etablissement'        => [
+                        'id'  => $etablissement->id,
+                        'nom' => $etablissement->nom,
+                    ],
+                    'ends_at'              => $expiryDate ? $expiryDate->toDateString() : null,
+                    'support'              => [
+                        'email'     => $support->email_support ?? 'support@salama.mg',
+                        'telephone' => $support->telephone_support ?? '+261 34 00 000 00',
+                        'whatsapp'  => $support->whatsapp_number ?? '+261 34 00 000 00',
+                    ],
+                ], 403);
+            }
+
             // Générer token simple sans Sanctum
             if (!$etablissement->token_permanent) {
                 $token = bin2hex(random_bytes(40));
@@ -181,47 +204,88 @@ class EtablissementAuthController extends Controller
     public function create(Request $request)
     {
         try {
+            // Simplification de l'Onboarding : suppression intégrale de l'exigence de code d'invitation ou clé secrète
             $request->validate([
-                'secret_key' => 'required|string',
                 'nom'        => 'required|string|max:150',
                 'email'      => 'required|email|unique:etablissements,email',
                 'password'   => 'required|string|min:6|confirmed',
                 'telephone'  => 'nullable|string|max:50',
                 'adresse'    => 'nullable|string|max:255',
                 'ville'      => 'nullable|string|max:100',
+                'admin_nom'  => 'nullable|string|max:100',
+                'admin_prenom'=> 'nullable|string|max:100',
             ]);
 
-            $secretKey = $request->input('secret_key');
-            $expectedKey = config('app.superadmin_creation_key');
-
-            if (!$expectedKey || $secretKey !== $expectedKey) {
+            $settings = \App\Models\SuperadminSetting::getSettings();
+            if (!$settings->allow_etablissement_registration) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Clé secrète invalide'
+                    'message' => "Les inscriptions de nouveaux établissements sont temporairement suspendues. Veuillez contacter le support technique."
                 ], 403);
             }
 
-            $etablissement = Etablissement::create([
-                'nom'            => trim($request->nom),
-                'email'          => strtolower(trim($request->email)),
-                'password'       => bcrypt($request->password),
-                'telephone'      => $request->telephone,
-                'adresse'        => $request->adresse,
-                'ville'          => $request->ville,
-                'is_active'      => true,
-                'premier_acces'  => false,
-                'token_permanent'=> null,
-            ]);
+            return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $settings) {
+                $tokenPermanent = bin2hex(random_bytes(40));
 
-            return response()->json([
-                'success'       => true,
-                'message'       => 'Établissement créé avec succès',
-                'etablissement' => [
-                    'id'    => $etablissement->id,
-                    'nom'   => $etablissement->nom,
-                    'email' => $etablissement->email,
-                ],
-            ], 201);
+                // 1. Création de l'établissement
+                $etablissement = Etablissement::create([
+                    'nom'            => trim($request->nom),
+                    'email'          => strtolower(trim($request->email)),
+                    'password'       => bcrypt($request->password),
+                    'telephone'      => $request->telephone,
+                    'adresse'        => $request->adresse,
+                    'ville'          => $request->ville,
+                    'is_active'      => true,
+                    'premier_acces'  => false,
+                    'token_permanent'=> $tokenPermanent,
+                ]);
+
+                // 2. Attribution automatique d'un abonnement d'essai (Trial) pour onboarding direct sans blocage
+                $defaultPlan = \App\Models\SubscriptionPlan::where('is_active', true)->orderBy('price_monthly', 'asc')->first();
+                if ($defaultPlan) {
+                    $trialDays = $settings->duree_essai_jours ?: ($defaultPlan->trial_days ?: 14);
+                    $sub = \App\Models\Subscription::create([
+                        'etablissement_id'     => $etablissement->id,
+                        'subscription_plan_id' => $defaultPlan->id,
+                        'status'               => 'trial',
+                        'billing_cycle'        => 'monthly',
+                        'starts_at'            => now(),
+                        'trial_ends_at'        => now()->addDays($trialDays),
+                        'ends_at'              => now()->addDays($trialDays),
+                    ]);
+                    $etablissement->update(['current_subscription_id' => $sub->id]);
+                }
+
+                // 3. Création automatique du compte gérant / administrateur pour connexion immédiate
+                $adminNom = strtoupper(trim($request->input('admin_nom') ?: 'ADMIN'));
+                $adminPrenom = ucfirst(strtolower(trim($request->input('admin_prenom') ?: 'Principal')));
+                
+                $admin = \App\Models\Personnel::create([
+                    'etablissement_id' => $etablissement->id,
+                    'nom'              => $adminNom,
+                    'prenom'           => $adminPrenom,
+                    'email'            => strtolower(trim($request->email)),
+                    'poste'            => \App\Support\Roles::ADMIN,
+                    'password'         => bcrypt($request->password),
+                    'is_active'        => true,
+                ]);
+
+                return response()->json([
+                    'success'       => true,
+                    'message'       => "Votre établissement '{$etablissement->nom}' a été créé avec succès ! Vous pouvez vous connecter dès maintenant.",
+                    'etablissement' => [
+                        'id'    => $etablissement->id,
+                        'nom'   => $etablissement->nom,
+                        'email' => $etablissement->email,
+                    ],
+                    'admin' => [
+                        'id'    => $admin->id,
+                        'email' => $admin->email,
+                        'nom_complet' => $admin->nom_complet,
+                    ],
+                    'trial_days'    => $settings->duree_essai_jours ?: 14,
+                ], 201);
+            });
         } catch (ValidationException $e) {
             return $this->validationResponse($e);
         } catch (\Exception $e) {

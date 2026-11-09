@@ -30,3 +30,5 @@ export {
   ConfirmModal, 
   AlertModal 
 } from './Modal.jsx';
+export { default as Pagination, getPageNumbers } from './Pagination.jsx';
+

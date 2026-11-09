@@ -12,6 +12,7 @@ class Prescription extends Model
     use \App\Traits\BelongsToEtablissement;
 
     protected $fillable = [
+        'etablissement_id',
         'patient_id',
         'doctor_id',
         'consultation_id',

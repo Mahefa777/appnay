@@ -2,7 +2,7 @@ import axios from 'axios';
 import { dispatchRedirectToLogin } from './authEvents';
 
 // Configuration de l'API
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
 
 // Créer une instance axios avec configuration par défaut
 const api = axios.create({
@@ -17,8 +17,14 @@ const api = axios.create({
 // Intercepteur pour ajouter le token d'authentification + établissement
 api.interceptors.request.use(
   (config) => {
-    let token = localStorage.getItem('jwt_token');
-    if (!token) {
+    const isSuperAdminRoute =
+      config.url?.startsWith('/admin/') ||
+      (typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52'));
+
+    let token;
+    if (isSuperAdminRoute) {
+      token = localStorage.getItem('jwt_token');
+    } else {
       token = localStorage.getItem('personnel_token');
     }
     if (token) {
@@ -51,15 +57,30 @@ api.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401 && !error.config.url.includes('/auth/login')) {
-      localStorage.removeItem('jwt_token');
-      localStorage.removeItem('personnel_token');
-      localStorage.removeItem('personnel_data');
+      const isSuperAdmin =
+        error.config?.url?.startsWith('/admin/') ||
+        (typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52'));
+
+      if (isSuperAdmin) {
+        localStorage.removeItem('jwt_token');
+        localStorage.removeItem('user');
+        localStorage.removeItem('super_admin_token');
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem('super_admin_token');
+        }
+      } else {
+        localStorage.removeItem('personnel_token');
+        localStorage.removeItem('personnel_data');
+      }
       dispatchRedirectToLogin();
     }
     // Quand un module n'est pas inclus dans l'abonnement, notifier le contexte
     // pour que la sidebar le masque immédiatement
     if (error.response?.status === 403) {
       const data = error.response?.data;
+      if (error.response?.status === 503 && data?.maintenance) {
+        window.dispatchEvent(new CustomEvent('platform:maintenance', { detail: data }));
+      }
       if (data?.code === 'MODULE_NOT_INCLUDED' && data?.module_key) {
         window.dispatchEvent(new CustomEvent('module:blocked', {
           detail: { moduleKey: data.module_key }

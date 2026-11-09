@@ -19,7 +19,8 @@ export function Badge({
     primary: 'bg-teal-100 text-teal-800'
   };
 
-  const classes = `${baseClasses} ${variantClasses[variant] || variantClasses.default} ${className}`;
+  const clickableClass = props.onClick ? 'cursor-pointer' : '';
+  const classes = `${baseClasses} ${variantClasses[variant] || variantClasses.default} ${clickableClass} ${className}`;
 
   return (
     <span className={classes} {...props}>

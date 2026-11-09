@@ -573,7 +573,7 @@ export default function AnalyseRegistreModal({
                     value={examen.resultat || ''}
                     onChange={e => handleExamenChange(index, 'resultat', e.target.value)}
                     disabled={loading}
-                    className="w-full text-xs font-mono rounded-lg border border-gray-300 bg-gray-50/50 p-3.5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 leading-relaxed"
+                    className="w-full text-xs font-mono rounded-lg border border-gray-300 bg-gray-50/50 p-3.5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 leading-relaxed"
                   />
                 </div>
               </div>

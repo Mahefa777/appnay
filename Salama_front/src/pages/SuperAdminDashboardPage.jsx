@@ -1,7 +1,9 @@
+import Pagination from '../components/ui/Pagination.jsx';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import apiService from '../services/apiService.js';
 import authService from '../services/authService.js';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
@@ -14,9 +16,11 @@ import {
   Plus, Pencil, Power, KeyRound, Search, RefreshCw, Eye, EyeOff, CreditCard, LogOut, Trash2, AlertTriangle, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { Spinner } from '../components/ui/Spinner.jsx';
+import { Filter, ArrowUpDown, ArrowUp, ArrowDown, MapPin, X } from 'lucide-react';
 
 const initialEtabForm = {
   nom: '', email: '', telephone: '', adresse: '', ville: '',
+  admin_nom: '', admin_prenom: '', admin_email: '',
   password: '', password_confirmation: '',
 };
 
@@ -156,16 +160,24 @@ function computeCreatedRange(period, debut, fin) {
 }
 
 export default function SuperAdminDashboardPage() {
+  const { logout } = useAuth();
   const [stats, setStats]           = useState(null);
   const [etablissements, setEtablissements] = useState([]);
   const [loadingStats, setLoadingStats]     = useState(true);
   const [loadingEtab, setLoadingEtab]       = useState(true);
   const [search, setSearch]                 = useState('');
   const [searchDebounce, setSearchDebounce] = useState('');
-  const [statusFilter, setStatusFilter]     = useState('');   // is_active: 1 | 0
-  const [planFilter, setPlanFilter]         = useState('');   // subscription_plan_id
-  const [subStatusFilter, setSubStatusFilter] = useState(''); // subscription_status
-  const [createdPeriod, setCreatedPeriod]   = useState('all'); // all | today | week | month | custom
+  const [statusFilter, setStatusFilter]     = useState('');   
+  const [planFilter, setPlanFilter]         = useState('');   
+  const [subStatusFilter, setSubStatusFilter] = useState(''); 
+  const [villeFilter, setVilleFilter]       = useState('');   
+  const [villes, setVilles]                 = useState([]);   
+  const [counts, setCounts]                 = useState(null); 
+  const [quickTab, setQuickTab]             = useState('all'); 
+  const [sortBy, setSortBy]                 = useState('created_at'); 
+  const [sortOrder, setSortOrder]           = useState('desc'); 
+  const [perPage, setPerPage]               = useState(10);   // Max 10 par page
+  const [createdPeriod, setCreatedPeriod]   = useState('all'); 
   const [createdDebut, setCreatedDebut]     = useState('');
   const [createdFin, setCreatedFin]         = useState('');
   const [page, setPage]                     = useState(1);
@@ -204,10 +216,17 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
     } catch {} finally { setLoadingStats(false); }
   }, [isLoggedIn]);
 
-    // ── Filtres : état actif + réinitialisation ──
-  const hasActiveFilters = !(
-    (!searchDebounce && !statusFilter && !planFilter && !subStatusFilter &&
-      (!createdPeriod || createdPeriod === 'all'))
+      // ── Filtres : état actif + réinitialisation ──
+  const hasActiveFilters = Boolean(
+    searchDebounce ||
+    statusFilter !== '' ||
+    planFilter ||
+    subStatusFilter ||
+    villeFilter ||
+    (createdPeriod && createdPeriod !== 'all') ||
+    sortBy !== 'created_at' ||
+    sortOrder !== 'desc' ||
+    quickTab !== 'all'
   );
 
   const resetFilters = () => {
@@ -216,9 +235,44 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
     setStatusFilter('');
     setPlanFilter('');
     setSubStatusFilter('');
+    setVilleFilter('');
     setCreatedPeriod('all');
     setCreatedDebut('');
     setCreatedFin('');
+    setSortBy('created_at');
+    setSortOrder('desc');
+    setQuickTab('all');
+    setPage(1);
+  };
+
+  const handleQuickTab = (tab) => {
+    setQuickTab(tab);
+    setPage(1);
+    if (tab === 'all') {
+      setStatusFilter('');
+      setSubStatusFilter('');
+    } else if (tab === 'actifs') {
+      setStatusFilter('1');
+      setSubStatusFilter('');
+    } else if (tab === 'inactifs') {
+      setStatusFilter('0');
+      setSubStatusFilter('');
+    } else if (tab === 'avec_abo') {
+      setStatusFilter('');
+      setSubStatusFilter('active');
+    } else if (tab === 'sans_abo') {
+      setStatusFilter('');
+      setSubStatusFilter('none');
+    }
+  };
+
+  const handleSort = (field) => {
+    if (sortBy === field) {
+      setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortOrder('asc');
+    }
     setPage(1);
   };
 
@@ -229,16 +283,25 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
       const { created_debut, created_fin } = computeCreatedRange(createdPeriod, createdDebut, createdFin);
       const res = await apiService.getEtablissements({
         page,
-        per_page: 20,
+        per_page: 10,
         search: searchDebounce || undefined,
         is_active: statusFilter !== '' ? statusFilter : undefined,
         subscription_status: subStatusFilter || undefined,
         plan: planFilter || undefined,
+        ville: villeFilter || undefined,
         date_debut: created_debut || undefined,
         date_fin: created_fin || undefined,
+        sort_by: sortBy,
+        sort_order: sortOrder,
       });
       if (res.success) {
         setEtablissements(res.data || []);
+        if (res.villes && Array.isArray(res.villes)) {
+          setVilles(res.villes);
+        }
+        if (res.counts) {
+          setCounts(res.counts);
+        }
         if (res.total !== undefined) {
           setPagination({
             current_page: res.current_page || page,
@@ -249,9 +312,10 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
           setPagination(null);
         }
       } else toast.error(res.message || 'Erreur de chargement');
-    } catch { toast.error('Erreur de chargement des Ã©tablissements'); }
+    } catch { toast.error('Erreur de chargement des établissements'); }
     finally { setLoadingEtab(false); }
-  }, [searchDebounce, statusFilter, planFilter, subStatusFilter, createdPeriod, createdDebut, createdFin, page, isLoggedIn]);
+  }, [searchDebounce, statusFilter, planFilter, subStatusFilter, villeFilter, createdPeriod, createdDebut, createdFin, sortBy, sortOrder, page, isLoggedIn]);
+
 
   // Liste des plans (pour le filtre "type d'abonnement")
   const loadPlans = useCallback(async () => {
@@ -274,22 +338,17 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
     };
   }, [search]);
 
-  useEffect(() => { setPage(1); }, [statusFilter, planFilter, subStatusFilter, createdPeriod, createdDebut, createdFin]);
+  useEffect(() => { setPage(1); }, [statusFilter, planFilter, subStatusFilter, villeFilter, createdPeriod, createdDebut, createdFin, sortBy, sortOrder]);
 
   useEffect(() => {
-    const token = authService.getToken()
-               || localStorage.getItem('jwt_token')
-               || localStorage.getItem('super_admin_token')
-               || sessionStorage.getItem('super_admin_token');
-
-    if (token) {
-      setIsLoggedIn(true);
-      // ✅ Stocker dans toutes les clés pour compatibilité
-      localStorage.setItem('jwt_token', token);
-    } else {
+    const token = authService.getToken();
+    if (!token) {
       setIsLoggedIn(false);
+      navigate('/tritor52/login', { replace: true });
+    } else {
+      setIsLoggedIn(true);
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     loadStats();
@@ -304,11 +363,7 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
     loadEtablissements();
   }, [loadEtablissements]);
 
-  useEffect(() => {
-      if (!authService.getToken()) {
-          navigate('/tritor52/login'); // ✅ redirige vers la page de login
-      }
-  }, [navigate]);
+  
 
   // ── Login Super Admin ─────────────────────────────────────────────────
   const handleLogin = async (e) => {
@@ -334,11 +389,17 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
   };
 
   const handleLogout = async () => {
-    await authService.logout();
-    setIsLoggedIn(false);
-    setStats(null);
-    setEtablissements([]);
-    toast.success('Déconnexion réussie');
+    try {
+      await logout();
+    } catch (error) {
+      console.error('Erreur de déconnexion SuperAdmin:', error);
+    } finally {
+      setIsLoggedIn(false);
+      setStats(null);
+      setEtablissements([]);
+      toast.success('Déconnexion réussie');
+      navigate('/tritor52/login', { replace: true });
+    }
   };
 
   // ── Création / Édition établissement ───────────────────────────────────
@@ -360,6 +421,9 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
     const newErrors = {};
     if (!etabForm.nom?.trim()) newErrors.nom = "Le nom de l'établissement est obligatoire";
     if (modalMode === 'create') {
+      if (!etabForm.admin_email?.trim() && !etabForm.email?.trim()) {
+        newErrors.admin_email = "L'email de l'administrateur est obligatoire";
+      }
       if (!etabForm.password) newErrors.password = 'Le mot de passe est obligatoire';
       else if (etabForm.password.length < 6) newErrors.password = 'Le mot de passe doit contenir au moins 6 caractères';
       if (!etabForm.password_confirmation) newErrors.password_confirmation = 'La confirmation du mot de passe est obligatoire';
@@ -487,28 +551,12 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
 
         {/* En-tête */}
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
-              <Hash className="h-4 w-4" /><span>Super Admin</span>
-            </div>
-            <h1 className="text-3xl font-bold text-gray-900">Tableau de bord</h1>
-            <p className="text-gray-500 mt-1">Gestion centralisée du système médical Salama</p>
+        <div className="mb-2">
+          <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
+            <Hash className="h-4 w-4" /><span>Super Admin</span>
           </div>
-          <div className="flex items-center gap-3">
-            {isLoggedIn ? (
-              <Button onClick={handleLogout} variant="outline" className="flex items-center gap-2">
-                <LogOut className="h-4 w-4" /> Déconnexion
-              </Button>
-            ) : (
-              <Button onClick={() => setShowLogin(true)} className="bg-teal-600 hover:bg-teal-700 text-white">
-                Connexion Super Admin
-              </Button>
-            )}
-            <Link to="/dashboard" className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors">
-              <ArrowLeft className="h-4 w-4" /> Retour à l'application
-            </Link>
-          </div>
+          <h1 className="text-3xl font-bold text-gray-900">Tableau de bord</h1>
+          <p className="text-gray-500 mt-1">Gestion centralisée du système médical Salama</p>
         </div>
 
         {/* Statistiques globales */}
@@ -555,58 +603,108 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                     className="pl-10"
                   />
                 </div>
-                <button onClick={loadEtablissements} className="p-2 rounded-lg hover:bg-gray-100 transition-colors" title="Actualiser">
-                  <RefreshCw className="h-4 w-4 text-gray-500" />
-                </button>
                 <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white whitespace-nowrap">
                   <Plus className="h-4 w-4 mr-2" /> Nouveau
                 </Button>
               </div>
             </div>
           </CardHeader>
-          {/* ── Barre de filtres ── */}
+          {/* ── Onglets de filtrage rapide (Quick Tabs) ── */}
+          <div className="px-6 pt-4 pb-0 border-b border-gray-100 bg-white">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'all', label: 'Tous', count: counts?.total ?? pagination?.total ?? etablissements.length },
+                { id: 'actifs', label: 'Actifs', count: counts?.actifs },
+                { id: 'inactifs', label: 'Inactifs', count: counts?.inactifs },
+                { id: 'avec_abo', label: 'Avec abonnement', count: counts?.avec_abonnement },
+                { id: 'sans_abo', label: 'Sans abonnement', count: counts?.sans_abonnement },
+              ].map(tab => {
+                const isActive = quickTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleQuickTab(tab.id)}
+                    className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                      isActive
+                        ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.count !== undefined && tab.count !== null && (
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        isActive ? 'bg-teal-700 text-white' : 'bg-gray-200 text-gray-700'
+                      }`}>
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ── Barre de filtres complète ── */}
           <div className="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               {/* Statut de l'établissement */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Statut de l'établissement</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Statut établissement</label>
                 <select
                   value={statusFilter}
-                  onChange={e => setStatusFilter(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                  onChange={e => { setStatusFilter(e.target.value); setQuickTab('custom'); }}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 outline-none"
                 >
-                  <option value="">Tous</option>
-                  <option value="1">Actif</option>
-                  <option value="0">Inactif</option>
+                  <option value="">Tous les statuts</option>
+                  <option value="1">Actif uniquement</option>
+                  <option value="0">Inactif uniquement</option>
+                </select>
+              </div>
+
+              {/* Ville */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Ville</label>
+                <select
+                  value={villeFilter}
+                  onChange={e => setVilleFilter(e.target.value)}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 outline-none"
+                >
+                  <option value="">Toutes les villes</option>
+                  {villes.map(v => (
+                    <option key={v} value={v}>{v}</option>
+                  ))}
                 </select>
               </div>
 
               {/* Type d'abonnement associé */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Type d'abonnement</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Plan d'abonnement</label>
                 <select
                   value={planFilter}
                   onChange={e => setPlanFilter(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 outline-none"
                 >
                   <option value="">Tous les plans</option>
+                  <option value="none">Sans plan (Aucun)</option>
                   {plans.map(plan => (
-                    <option key={plan.id} value={plan.id}>{plan.display_name}</option>
+                    <option key={plan.id} value={plan.id}>{plan.display_name || plan.name}</option>
                   ))}
                 </select>
               </div>
 
               {/* Statut de l'abonnement */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Statut de l'abonnement</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">État abonnement</label>
                 <select
                   value={subStatusFilter}
-                  onChange={e => setSubStatusFilter(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                  onChange={e => { setSubStatusFilter(e.target.value); setQuickTab('custom'); }}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 outline-none"
                 >
-                  <option value="">Tous les statuts</option>
-                  <option value="trial">Essai</option>
+                  <option value="">Tous les états</option>
                   <option value="active">Actif</option>
+                  <option value="trial">Période d'essai</option>
+                  <option value="none">Sans abonnement</option>
                   <option value="past_due">En retard</option>
                   <option value="expired">Expiré</option>
                   <option value="cancelled">Annulé</option>
@@ -616,41 +714,60 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
 
               {/* Date d'inscription */}
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Date d'inscription</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Date d'inscription</label>
                 <select
                   value={createdPeriod}
                   onChange={e => setCreatedPeriod(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 outline-none"
                 >
-                  <option value="all">Toutes les périodes</option>
+                  <option value="all">Toutes les dates</option>
                   <option value="today">Aujourd'hui</option>
                   <option value="week">Cette semaine</option>
                   <option value="month">Ce mois-ci</option>
                   <option value="custom">Période personnalisée</option>
                 </select>
               </div>
+
+              {/* Tri */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Trier par</label>
+                <select
+                  value={`${sortBy}-${sortOrder}`}
+                  onChange={e => {
+                    const [s, o] = e.target.value.split('-');
+                    setSortBy(s);
+                    setSortOrder(o);
+                  }}
+                  className="w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 outline-none"
+                >
+                  <option value="created_at-desc">Plus récents d'abord</option>
+                  <option value="created_at-asc">Plus anciens d'abord</option>
+                  <option value="nom-asc">Nom (A → Z)</option>
+                  <option value="nom-desc">Nom (Z → A)</option>
+                  <option value="ville-asc">Ville (A → Z)</option>
+                </select>
+              </div>
             </div>
 
-          
             {/* Dates personnalisées d'inscription */}
             {createdPeriod === 'custom' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-gray-200">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Inscrit du</label>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Inscrit à partir du</label>
                   <input
                     type="date"
                     value={createdDebut}
                     onChange={e => setCreatedDebut(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                    className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Inscrit au</label>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Inscrit jusqu'au</label>
                   <input
                     type="date"
                     value={createdFin}
                     onChange={e => setCreatedFin(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                    className="w-full h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 outline-none"
                   />
                 </div>
               </div>
@@ -658,44 +775,52 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
 
             {/* Filtres actifs + réinitialisation */}
             {hasActiveFilters && (
-              <div className="flex flex-wrap items-center gap-2 mt-4">
-                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Filtres actifs :</span>
+              <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-gray-200/60">
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                  <Filter className="w-3 h-3 text-teal-600" /> Filtres actifs :
+                </span>
                 {searchDebounce && (
-                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full border border-teal-200">
                     Recherche : {searchDebounce}
-                    <button onClick={() => { setSearch(''); setSearchDebounce(''); }} className="hover:text-teal-900" aria-label="Retirer la recherche">×</button>
+                    <button onClick={() => { setSearch(''); setSearchDebounce(''); }} className="hover:text-teal-900 ml-0.5">×</button>
                   </span>
                 )}
                 {statusFilter !== '' && (
-                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full border border-teal-200">
                     Statut : {statusFilter === '1' ? 'Actif' : 'Inactif'}
-                    <button onClick={() => setStatusFilter('')} className="hover:text-teal-900" aria-label="Retirer le filtre statut établissement">×</button>
+                    <button onClick={() => setStatusFilter('')} className="hover:text-teal-900 ml-0.5">×</button>
+                  </span>
+                )}
+                {villeFilter && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full border border-teal-200">
+                    Ville : {villeFilter}
+                    <button onClick={() => setVilleFilter('')} className="hover:text-teal-900 ml-0.5">×</button>
                   </span>
                 )}
                 {planFilter && (
-                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
-                    Plan : {plans.find(pl => String(pl.id) === String(planFilter))?.display_name || planFilter}
-                    <button onClick={() => setPlanFilter('')} className="hover:text-teal-900" aria-label="Retirer le filtre plan">×</button>
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full border border-teal-200">
+                    Plan : {planFilter === 'none' ? 'Sans plan' : (plans.find(pl => String(pl.id) === String(planFilter))?.display_name || planFilter)}
+                    <button onClick={() => setPlanFilter('')} className="hover:text-teal-900 ml-0.5">×</button>
                   </span>
                 )}
                 {subStatusFilter && (
-                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
-                    Abonnement : {{ trial: 'Essai', active: 'Actif', past_due: 'En retard', expired: 'Expiré', cancelled: 'Annulé', on_hold: 'En pause' }[subStatusFilter] || subStatusFilter}
-                    <button onClick={() => setSubStatusFilter('')} className="hover:text-teal-900" aria-label="Retirer le filtre abonnement">×</button>
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full border border-teal-200">
+                    Abonnement : {{ trial: 'Essai', active: 'Actif', none: 'Sans abonnement', past_due: 'En retard', expired: 'Expiré', cancelled: 'Annulé', on_hold: 'En pause' }[subStatusFilter] || subStatusFilter}
+                    <button onClick={() => setSubStatusFilter('')} className="hover:text-teal-900 ml-0.5">×</button>
                   </span>
                 )}
                 {createdPeriod !== 'all' && (
-                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full border border-teal-200">
                     Inscription : {{ today: "Aujourd'hui", week: 'Cette semaine', month: 'Ce mois-ci', custom: `${createdDebut || '…'} → ${createdFin || '…'}` }[createdPeriod]}
-                    <button onClick={() => { setCreatedPeriod('all'); setCreatedDebut(''); setCreatedFin(''); }} className="hover:text-teal-900" aria-label="Retirer la période d'inscription">×</button>
+                    <button onClick={() => { setCreatedPeriod('all'); setCreatedDebut(''); setCreatedFin(''); }} className="hover:text-teal-900 ml-0.5">×</button>
                   </span>
                 )}
-                <button
-                  onClick={resetFilters}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 px-3 py-1.5 rounded-full transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Réinitialiser les filtres
-                </button>
+                {(sortBy !== 'created_at' || sortOrder !== 'desc') && (
+                  <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full border border-teal-200">
+                    Tri : {sortBy} ({sortOrder})
+                    <button onClick={() => { setSortBy('created_at'); setSortOrder('desc'); }} className="hover:text-teal-900 ml-0.5">×</button>
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -704,15 +829,63 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50">
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Nom</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Email</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Téléphone</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Ville</th>
-                    <th className="text-center px-4 py-3 font-medium text-gray-600">Personnel</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Abonnement</th>
-                    <th className="text-center px-4 py-3 font-medium text-gray-600">Statut</th>
-                    <th className="text-right px-4 py-3 font-medium text-gray-600">Actions</th>
+                  <tr className="border-b border-gray-200 bg-gray-50 text-xs">
+                    <th className="text-left px-4 py-3 font-semibold text-gray-600">
+                      <button
+                        onClick={() => handleSort('nom')}
+                        className="inline-flex items-center gap-1 hover:text-teal-700 transition-colors"
+                      >
+                        <span>Nom</span>
+                        {sortBy === 'nom' ? (
+                          sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-teal-600" /> : <ArrowDown className="w-3.5 h-3.5 text-teal-600" />
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-left px-4 py-3 font-semibold text-gray-600">Email</th>
+                    <th className="text-left px-4 py-3 font-semibold text-gray-600">Téléphone</th>
+                    <th className="text-left px-4 py-3 font-semibold text-gray-600">
+                      <button
+                        onClick={() => handleSort('ville')}
+                        className="inline-flex items-center gap-1 hover:text-teal-700 transition-colors"
+                      >
+                        <span>Ville</span>
+                        {sortBy === 'ville' ? (
+                          sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-teal-600" /> : <ArrowDown className="w-3.5 h-3.5 text-teal-600" />
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-center px-4 py-3 font-semibold text-gray-600">Personnel</th>
+                    <th className="text-left px-4 py-3 font-semibold text-gray-600">
+                      <button
+                        onClick={() => handleSort('subscription_status')}
+                        className="inline-flex items-center gap-1 hover:text-teal-700 transition-colors"
+                      >
+                        <span>Abonnement</span>
+                        {sortBy === 'subscription_status' ? (
+                          sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-teal-600" /> : <ArrowDown className="w-3.5 h-3.5 text-teal-600" />
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-center px-4 py-3 font-semibold text-gray-600">
+                      <button
+                        onClick={() => handleSort('is_active')}
+                        className="inline-flex items-center gap-1 hover:text-teal-700 transition-colors"
+                      >
+                        <span>Statut</span>
+                        {sortBy === 'is_active' ? (
+                          sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-teal-600" /> : <ArrowDown className="w-3.5 h-3.5 text-teal-600" />
+                        ) : (
+                          <ArrowUpDown className="w-3 h-3 text-gray-400 opacity-60" />
+                        )}
+                      </button>
+                    </th>
+                    <th className="text-right px-4 py-3 font-semibold text-gray-600">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -729,9 +902,6 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                       {hasActiveFilters ? (
                         <>
                           <p className="text-sm text-gray-400 mt-1">Aucun résultat ne correspond aux filtres sélectionnés.</p>
-                          <button onClick={resetFilters} className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-teal-600 border border-teal-200 hover:bg-teal-50 px-3 py-1.5 rounded-lg transition-colors">
-                            <RefreshCw className="w-4 h-4" /> Réinitialiser les filtres
-                          </button>
                         </>
                       ) : null}
                     </td></tr>
@@ -795,65 +965,17 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
                 </tbody>
               </table>
             
-              {pagination && pagination.last_page > 1 && (
-                <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-gray-50">
-                  <p className="text-xs text-gray-500">
-                    Page {pagination.current_page || page} sur {pagination.last_page || 1} — {pagination.total ?? ''} établissement(s)
-                  </p>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => setPage(pg => Math.max(1, pg - 1))}
-                      disabled={page <= 1 || loadingEtab}
-                      className="p-2 rounded-md border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                      aria-label="Page précédente"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setPage(pg => pg + 1)}
-                      disabled={page >= (pagination.last_page || 1) || loadingEtab}
-                      className="p-2 rounded-md border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                      aria-label="Page suivante"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
+              <Pagination
+                currentPage={page}
+                totalPages={pagination?.last_page || 1}
+                onPageChange={setPage}
+                disabled={loadingEtab}
+                totalItems={pagination?.total ?? etablissements.length}
+                itemName="établissements"
+              />
             </div>
           </CardContent>
         </Card>
-
-        {/* Liens rapides */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <button onClick={() => navigate('/tritor52/abonnements')} className="group text-left">
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-purple-200 transition-all duration-200">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-500 text-white mb-4 group-hover:scale-110 transition-transform">
-                <CreditCard className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-1">Abonnements</h3>
-              <p className="text-sm text-gray-500">Gérer les plans et abonnements</p>
-            </div>
-          </button>
-          <button onClick={() => navigate('/tritor52/parametres')} className="group text-left">
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-amber-200 transition-all duration-200">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-500 text-white mb-4 group-hover:scale-110 transition-transform">
-                <Settings className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-1">Paramètres globaux</h3>
-              <p className="text-sm text-gray-500">Configurer les informations du système</p>
-            </div>
-          </button>
-          <button onClick={() => navigate('/tritor52/etablissements/create')} className="group text-left">
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md hover:border-teal-200 transition-all duration-200">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-teal-500 text-white mb-4 group-hover:scale-110 transition-transform">
-                <Building2 className="h-6 w-6" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-1">Créer via formulaire secret</h3>
-              <p className="text-sm text-gray-500">Utiliser le formulaire sécurisé par clé secrète</p>
-            </div>
-          </button>
-        </div>
 
         <div className="pt-4 border-t border-gray-200 text-center">
           <p className="text-xs text-gray-400">Page Super Admin — Accessible via Ctrl+Tab puis A</p>
@@ -861,52 +983,78 @@ const [isLoggedIn, setIsLoggedIn] = useState(false);
       </div>
 
       {/* ── Modal Création ── */}
-      <Modal isOpen={modalMode === 'create'} onClose={closeModal} title="Créer un établissement" size="lg">
+      <Modal isOpen={modalMode === 'create'} onClose={closeModal} title="Créer un établissement et son administrateur" size="lg">
         <form onSubmit={handleSubmit}>
           <ModalBody>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
-                <Label>Nom de l'établissement <span className="text-red-500">*</span></Label>
-                <Input value={etabForm.nom} onChange={e => handleFormChange('nom', e.target.value)} placeholder="Centre Médical Salama" className={etabErrors.nom ? 'border-red-500' : ''} />
-                {etabErrors.nom && <p className="text-red-500 text-sm mt-1">{etabErrors.nom}</p>}
-              </div>
+            <div className="space-y-6">
+              {/* Informations Établissement */}
               <div>
-                <Label>Email</Label>
-                <Input type="email" value={etabForm.email} onChange={e => handleFormChange('email', e.target.value)} placeholder="contact@centre.mg" />
-              </div>
-              <div>
-                <Label>Téléphone</Label>
-                <Input value={etabForm.telephone} onChange={e => handleFormChange('telephone', e.target.value)} placeholder="034 00 000 00" />
-              </div>
-              <div>
-                <Label>Ville</Label>
-                <Input value={etabForm.ville} onChange={e => handleFormChange('ville', e.target.value)} placeholder="Antananarivo" />
-              </div>
-              <div>
-                <Label>Adresse</Label>
-                <Input value={etabForm.adresse} onChange={e => handleFormChange('adresse', e.target.value)} placeholder="Rue Exemple" />
-              </div>
-              <div className="relative">
-                <Label>Mot de passe <span className="text-red-500">*</span></Label>
-                <div className="relative">
-                  <Input type={showPwd ? 'text' : 'password'} value={etabForm.password} onChange={e => handleFormChange('password', e.target.value)} placeholder="Min. 6 caractères" className={etabErrors.password ? 'border-red-500' : ''} />
-                  <button type="button" onClick={() => setShowPwd(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                    {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1.5 rounded-lg mb-3">
+                  1. Informations de l'établissement
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2">
+                    <Label>Nom de l'établissement <span className="text-red-500">*</span></Label>
+                    <Input value={etabForm.nom} onChange={e => handleFormChange('nom', e.target.value)} placeholder="Centre Médical Salama" className={etabErrors.nom ? 'border-red-500' : ''} />
+                    {etabErrors.nom && <p className="text-red-500 text-sm mt-1">{etabErrors.nom}</p>}
+                  </div>
+                  <div>
+                    <Label>Téléphone</Label>
+                    <Input value={etabForm.telephone} onChange={e => handleFormChange('telephone', e.target.value)} placeholder="034 00 000 00" />
+                  </div>
+                  <div>
+                    <Label>Ville</Label>
+                    <Input value={etabForm.ville} onChange={e => handleFormChange('ville', e.target.value)} placeholder="Antananarivo" />
+                  </div>
+                  <div className="col-span-2">
+                    <Label>Adresse</Label>
+                    <Input value={etabForm.adresse} onChange={e => handleFormChange('adresse', e.target.value)} placeholder="Rue Exemple" />
+                  </div>
                 </div>
-                {etabErrors.password && <p className="text-red-500 text-sm mt-1">{etabErrors.password}</p>}
               </div>
+
+              {/* Compte Administrateur */}
               <div>
-                <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
-                <Input type="password" value={etabForm.password_confirmation} onChange={e => handleFormChange('password_confirmation', e.target.value)} placeholder="Répéter le mot de passe" className={etabErrors.password_confirmation ? 'border-red-500' : ''} />
-                {etabErrors.password_confirmation && <p className="text-red-500 text-sm mt-1">{etabErrors.password_confirmation}</p>}
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1.5 rounded-lg mb-3">
+                  2. Identifiants de l'administrateur
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Nom de l'admin</Label>
+                    <Input value={etabForm.admin_nom} onChange={e => handleFormChange('admin_nom', e.target.value)} placeholder="RAKOTO" />
+                  </div>
+                  <div>
+                    <Label>Prénom de l'admin</Label>
+                    <Input value={etabForm.admin_prenom} onChange={e => handleFormChange('admin_prenom', e.target.value)} placeholder="Jean" />
+                  </div>
+                  <div className="col-span-2">
+                    <Label>Email de connexion (Identifiant) <span className="text-red-500">*</span></Label>
+                    <Input type="email" value={etabForm.admin_email} onChange={e => handleFormChange('admin_email', e.target.value)} placeholder="admin@centre.mg" className={etabErrors.admin_email ? 'border-red-500' : ''} />
+                    {etabErrors.admin_email && <p className="text-red-500 text-sm mt-1">{etabErrors.admin_email}</p>}
+                  </div>
+                  <div className="relative">
+                    <Label>Mot de passe <span className="text-red-500">*</span></Label>
+                    <div className="relative">
+                      <Input type={showPwd ? 'text' : 'password'} value={etabForm.password} onChange={e => handleFormChange('password', e.target.value)} placeholder="Min. 6 caractères" className={etabErrors.password ? 'border-red-500' : ''} />
+                      <button type="button" onClick={() => setShowPwd(p => !p)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
+                        {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {etabErrors.password && <p className="text-red-500 text-sm mt-1">{etabErrors.password}</p>}
+                  </div>
+                  <div>
+                    <Label>Confirmer le mot de passe <span className="text-red-500">*</span></Label>
+                    <Input type="password" value={etabForm.password_confirmation} onChange={e => handleFormChange('password_confirmation', e.target.value)} placeholder="Répéter le mot de passe" className={etabErrors.password_confirmation ? 'border-red-500' : ''} />
+                    {etabErrors.password_confirmation && <p className="text-red-500 text-sm mt-1">{etabErrors.password_confirmation}</p>}
+                  </div>
+                </div>
               </div>
             </div>
           </ModalBody>
           <ModalFooter>
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={closeModal}>Annuler</Button>
-              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">Créer</Button>
+              <Button type="submit" loading={submitting} className="bg-teal-600 hover:bg-teal-700 text-white">Créer l'établissement</Button>
             </div>
           </ModalFooter>
         </form>

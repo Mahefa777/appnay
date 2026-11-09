@@ -336,7 +336,6 @@ export default function TraitementDetailModal({ isOpen, onClose, entry }) {
                     <Button variant={periodFilter === 'matin' ? undefined : 'outline'} size="sm" onClick={() => setPeriodFilter('matin')}>Matin</Button>
                     <Button variant={periodFilter === 'midi' ? undefined : 'outline'} size="sm" onClick={() => setPeriodFilter('midi')}>Midi</Button>
                     <Button variant={periodFilter === 'soir' ? undefined : 'outline'} size="sm" onClick={() => setPeriodFilter('soir')}>Soir</Button>
-                    <Button variant="outline" size="sm" onClick={() => { setSearchTerm(''); setPeriodFilter('all'); }}>Réinitialiser</Button>
                   </div>
                 </div>
 

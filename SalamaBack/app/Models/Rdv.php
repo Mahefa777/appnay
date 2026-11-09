@@ -6,65 +6,70 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Traits\BelongsToEtablissement;
 
 /**
- * Modèle Rdv pour la gestion des rendez-vous
- * 
- * @property int $id
- * @property int $id_patient
- * @property int $id_utilisateur
- * @property \Carbon\Carbon $date_rdv
- * @property \Carbon\Carbon $heure_rdv
- * @property string $motif
- * @property string $statut
- * @property string|null $notes
- * @property \Carbon\Carbon $created_at
- * @property \Carbon\Carbon $updated_at
- * @property \Carbon\Carbon|null $deleted_at
+ * Modèle Rdv pour la gestion des rendez-vous (Agenda Médical)
  */
 class Rdv extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, BelongsToEtablissement;
+
+    protected $table = 'rdvs';
 
     /**
-     * Les statuts possibles pour un rendez-vous
+     * Les statuts possibles pour un rendez-vous selon le cahier des charges
+     * - Planifié (Bleu)
+     * - Confirmé (Vert)
+     * - En salle d'attente (Jaune)
+     * - Terminé (Gris)
+     * - Annulé (Rouge)
+     * - Absent (Rouge)
      */
     const STATUTS = [
-        'planifié' => 'Planifié',
-        'confirmé' => 'Confirmé',
-        'annulé' => 'Annulé',
-        'effectué' => 'Effectué'
+        'planifié'   => 'Planifié',
+        'confirmé'   => 'Confirmé',
+        'en_attente' => "En salle d'attente",
+        'terminé'    => 'Terminé',
+        'annulé'     => 'Annulé',
+        'absent'     => 'Absent',
+        // Rétrocompatibilité
+        'effectué'   => 'Terminé',
     ];
 
     /**
-     * Les attributs qui sont mass assignable.
-     *
-     * @var array<int, string>
+     * Les attributs mass-assignables
      */
     protected $fillable = [
+        'etablissement_id',
         'id_patient',
         'id_utilisateur',
-        // Renseigné par le contrôleur lors de la création : sans cette colonne,
-        // le rendez-vous était enregistré sans rattachement et restait invisible.
-        'etablissement_id',
         'date_rdv',
         'heure_rdv',
+        'duree_minutes',
         'motif',
+        'salle',
+        'prix',
+        'statut_paiement',
+        'priorite',
         'statut',
         'notes',
+        'historique',
+        'waiting_queue_id',
     ];
 
     /**
-     * Les attributs qui doivent être castés.
-     *
-     * @var array<string, string>
+     * Les attributs castés
      */
     protected $casts = [
-        'date_rdv' => 'date',
-        'heure_rdv' => 'datetime:H:i:s',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
-        'deleted_at' => 'datetime',
+        'date_rdv'         => 'date',
+        'heure_rdv'        => 'datetime:H:i:s',
+        'duree_minutes'    => 'integer',
+        'prix'             => 'decimal:2',
+        'historique'       => 'array',
+        'created_at'       => 'datetime',
+        'updated_at'       => 'datetime',
+        'deleted_at'       => 'datetime',
     ];
 
     /**
@@ -76,7 +81,7 @@ class Rdv extends Model
     }
 
     /**
-     * Obtenir l'utilisateur (médecin) du rendez-vous
+     * Obtenir l'utilisateur (médecin ou praticien)
      */
     public function utilisateur(): BelongsTo
     {
@@ -84,204 +89,138 @@ class Rdv extends Model
     }
 
     /**
+     * Obtenir l'établissement rattaché
+     */
+    public function etablissement(): BelongsTo
+    {
+        return $this->belongsTo(Etablissement::class, 'etablissement_id');
+    }
+
+    /**
+     * Obtenir l'entrée en file d'attente associée (si envoyé en salle d'attente)
+     */
+    public function waitingQueue(): BelongsTo
+    {
+        return $this->belongsTo(WaitingQueue::class, 'waiting_queue_id');
+    }
+
+    /**
      * Obtenir le libellé du statut
      */
     public function getStatutLibelleAttribute(): string
     {
-        return self::STATUTS[$this->statut] ?? 'Inconnu';
+        return self::STATUTS[$this->statut] ?? ucfirst($this->statut);
     }
 
     /**
-     * Obtenir les informations du patient
+     * Obtenir le nom complet du patient
      */
     public function getPatientNomCompletAttribute(): ?string
     {
-        return $this->patient?->nom_complet;
+        return $this->patient?->nom_complet ?? ($this->patient ? ($this->patient->prenom . ' ' . $this->patient->nom) : null);
     }
 
     /**
-     * Obtenir le nom complet de l'utilisateur (médecin)
+     * Obtenir le nom complet du praticien
      */
     public function getUtilisateurNomCompletAttribute(): ?string
     {
-        return $this->utilisateur?->nom_complet;
+        return $this->utilisateur?->nom_complet ?? ($this->utilisateur ? ($this->utilisateur->prenom . ' ' . $this->utilisateur->nom) : null);
     }
 
     /**
-     * Obtenir la date formatée pour l'affichage
+     * Date formatée
      */
     public function getDateFormateeAttribute(): string
     {
-        return $this->date_rdv->format('d/m/Y');
+        return $this->date_rdv ? $this->date_rdv->format('d/m/Y') : '';
     }
 
     /**
-     * Obtenir l'heure formatée pour l'affichage
+     * Heure formatée HH:mm
      */
     public function getHeureFormateeAttribute(): string
     {
-        return $this->heure_rdv->format('H:i');
+        return $this->heure_rdv ? $this->heure_rdv->format('H:i') : '';
     }
 
     /**
-     * Obtenir la date et heure complètes formatées
-     */
-    public function getDateTimeFormateAttribute(): string
-    {
-        return $this->date_formatee . ' à ' . $this->heure_formatee;
-    }
-
-    /**
-     * Vérifier si le rendez-vous est aujourd'hui
-     */
-    public function getEstAujourdhuiAttribute(): bool
-    {
-        return $this->date_rdv->isToday();
-    }
-
-    /**
-     * Vérifier si le rendez-vous est dans le passé
-     */
-    public function getEstPasseAttribute(): bool
-    {
-        $dateTime = $this->date_rdv->copy()->setTimeFromTimeString($this->heure_rdv->format('H:i:s'));
-        return now()->gt($dateTime);
-    }
-
-    /**
-     * Vérifier si le rendez-vous est dans le futur
-     */
-    public function getEstFuturAttribute(): bool
-    {
-        return !$this->est_passe;
-    }
-
-    /**
-     * Vérifier si le rendez-vous est à venir (dans les 24h)
-     */
-    public function getEstAVenirAttribute(): bool
-    {
-        $dateTime = $this->date_rdv->copy()->setTimeFromTimeString($this->heure_rdv->format('H:i:s'));
-        $diffInHours = now()->diffInHours($dateTime, false);
-        
-        return $diffInHours > 0 && $diffInHours <= 24;
-    }
-
-    /**
-     * Obtenir la couleur du statut pour l'affichage
+     * Couleur selon cahier des charges :
+     * Planifié : bleu, Confirmé : vert, En salle d'attente : jaune, Terminé : gris, Annulé/Absent : rouge
      */
     public function getStatutCouleurAttribute(): string
     {
-        $couleurs = [
-            'planifié' => 'blue',
-            'confirmé' => 'green',
-            'annulé' => 'red',
-            'effectué' => 'gray'
+        return match ($this->statut) {
+            'planifié'   => 'blue',
+            'confirmé'   => 'green',
+            'en_attente' => 'yellow',
+            'terminé', 'effectué' => 'gray',
+            'annulé', 'absent' => 'red',
+            default      => 'gray',
+        };
+    }
+
+    /**
+     * Ajouter une entrée dans l'historique JSON du RDV
+     */
+    public function ajouterHistorique(string $action, ?string $commentaire = null, ?int $userId = null, ?string $userName = null): self
+    {
+        $historique = $this->historique ?? [];
+        if (!is_array($historique)) {
+            $historique = [];
+        }
+
+        $historique[] = [
+            'action'      => $action,
+            'commentaire' => $commentaire,
+            'user_id'     => $userId,
+            'user_name'   => $userName,
+            'date'        => now()->toIso8601String(),
         ];
 
-        return $couleurs[$this->statut] ?? 'gray';
+        $this->historique = $historique;
+        return $this;
     }
 
     /**
-     * Obtenir la couleur de la date pour l'affichage
+     * Changer de statut avec traçabilité dans l'historique
      */
-    public function getDateCouleurAttribute(): string
+    public function changerStatut(string $nouveauStatut, ?string $commentaire = null, ?int $userId = null, ?string $userName = null): bool
     {
-        if ($this->est_aujourdhui) {
-            return 'orange';
-        }
-        
-        if ($this->est_a_venir) {
-            return 'blue';
-        }
-        
-        if ($this->est_passe) {
-            return 'gray';
-        }
-        
-        return 'black';
-    }
+        $ancienStatut = $this->statut;
+        $this->statut = $nouveauStatut;
+        $this->ajouterHistorique(
+            action: "Changement de statut : {$ancienStatut} → {$nouveauStatut}",
+            commentaire: $commentaire,
+            userId: $userId,
+            userName: $userName
+        );
 
-    /**
-     * Obtenir le statut temporel du rendez-vous
-     */
-    public function getStatutTemporelAttribute(): string
-    {
-        if ($this->est_aujourdhui) {
-            return 'Aujourd\'hui';
-        }
-        
-        if ($this->est_a_venir) {
-            return 'Bientôt';
-        }
-        
-        if ($this->est_passe) {
-            return 'Passé';
-        }
-        
-        return 'Futur';
-    }
-
-    /**
-     * Annuler le rendez-vous
-     */
-    public function annuler(): bool
-    {
-        $this->statut = 'annulé';
         return $this->save();
     }
 
-    /**
-     * Confirmer le rendez-vous
-     */
-    public function confirmer(): bool
+    public function confirmer(?string $commentaire = null, ?int $userId = null, ?string $userName = null): bool
     {
-        $this->statut = 'confirmé';
-        return $this->save();
+        return $this->changerStatut('confirmé', $commentaire, $userId, $userName);
     }
 
-    /**
-     * Marquer comme effectué
-     */
-    public function effectuer(): bool
+    public function marquerEnAttente(?string $commentaire = null, ?int $userId = null, ?string $userName = null): bool
     {
-        $this->statut = 'effectué';
-        return $this->save();
+        return $this->changerStatut('en_attente', $commentaire, $userId, $userName);
     }
 
-    /**
-     * Règles de validation pour le modèle
-     *
-     * @return array
-     */
-    public static function validationRules(): array
+    public function terminer(?string $commentaire = null, ?int $userId = null, ?string $userName = null): bool
     {
-        return [
-            'id_patient' => 'required|exists:patients,id',
-            'id_utilisateur' => 'required|exists:personnel,id',
-            'date_rdv' => 'required|date|after_or_equal:today',
-            'heure_rdv' => 'required|date_format:H:i:s',
-            'motif' => 'required|string|max:1000',
-            'statut' => 'required|in:' . implode(',', array_keys(self::STATUTS)),
-            'notes' => 'nullable|string|max:2000'
-        ];
+        return $this->changerStatut('terminé', $commentaire, $userId, $userName);
     }
 
-    /**
-     * Règles de validation pour la mise à jour
-     *
-     * @return array
-     */
-    public static function validationRulesUpdate(): array
+    public function annuler(?string $commentaire = null, ?int $userId = null, ?string $userName = null): bool
     {
-        return [
-            'id_patient' => 'sometimes|exists:patients,id',
-            'id_utilisateur' => 'sometimes|exists:personnel,id',
-            'date_rdv' => 'sometimes|date|after_or_equal:today',
-            'heure_rdv' => 'sometimes|date_format:H:i:s',
-            'motif' => 'sometimes|string|max:1000',
-            'statut' => 'sometimes|in:' . implode(',', array_keys(self::STATUTS)),
-            'notes' => 'sometimes|string|max:2000'
-        ];
+        return $this->changerStatut('annulé', $commentaire, $userId, $userName);
+    }
+
+    public function marquerAbsent(?string $commentaire = null, ?int $userId = null, ?string $userName = null): bool
+    {
+        return $this->changerStatut('absent', $commentaire, $userId, $userName);
     }
 }

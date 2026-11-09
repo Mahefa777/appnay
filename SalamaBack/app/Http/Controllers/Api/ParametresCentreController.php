@@ -59,7 +59,7 @@ class ParametresCentreController extends Controller
                 'telephone'        => $etab?->telephone ?? '',
                 'email'            => $etab?->email ?? '',
                 'ville'            => $etab?->ville ?? '',
-                'devise'           => 'Ar',
+                'devise'           => \AppModels\SuperadminSetting::getSettings()->devise_defaut ?? 'Ar',
             ]);
         }
 
@@ -206,11 +206,11 @@ class ParametresCentreController extends Controller
     public function uploadLogo(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'logo' => 'required|file|mimes:jpeg,jpg,png,gif,svg,webp|max:2048',
+            'logo' => 'required|file|mimes:jpeg,jpg,png,gif,svg,webp|max:' . ((\App\Models\SuperadminSetting::getSettings()->max_upload_size_mb ?? 10) * 1024),
         ], [
             'logo.required' => 'Veuillez sélectionner un fichier image.',
             'logo.mimes'    => 'Format accepté : JPG, PNG, GIF, SVG, WebP.',
-            'logo.max'      => 'La taille maximale est de 2 Mo.',
+            'logo.max'      => 'La taille maximale est de ' . (\App\Models\SuperadminSetting::getSettings()->max_upload_size_mb ?? 10) . ' Mo.',
         ]);
 
         if ($validator->fails()) {

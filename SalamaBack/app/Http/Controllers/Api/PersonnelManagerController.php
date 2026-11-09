@@ -96,7 +96,9 @@ class PersonnelManagerController extends Controller
             'prenom'   => 'required|string|max:100',
             'email'    => 'nullable|email|unique:personnel,email',
             'poste'    => 'required|in:' . Roles::validationRule(),
-            'password' => 'required|string|min:6|confirmed',
+            'password' => (\App\Models\SuperadminSetting::getSettings()->force_strong_passwords)
+                ? 'required|string|min:8|regex:/[a-z]/|regex:/[A-Z]/|regex:/[0-9]/|regex:/[@$!%*#?&_\-\.]/|confirmed'
+                : 'required|string|min:6|confirmed',
             'is_active'=> 'boolean',
         ]);
 
@@ -290,7 +292,9 @@ class PersonnelManagerController extends Controller
             }
 
             $validator = Validator::make($request->all(), [
-                'mot_de_passe'              => 'required|string|min:6|confirmed',
+                'mot_de_passe'              => (\App\Models\SuperadminSetting::getSettings()->force_strong_passwords)
+                    ? 'required|string|min:8|regex:/[a-z]/|regex:/[A-Z]/|regex:/[0-9]/|regex:/[@$!%*#?&_\-\.]/|confirmed'
+                    : 'required|string|min:6|confirmed',
                 'mot_de_passe_confirmation' => 'required',
             ]);
 

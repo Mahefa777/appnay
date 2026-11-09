@@ -1,3 +1,4 @@
+import Pagination from '../components/ui/Pagination.jsx';
 import { useState, useEffect, useCallback } from 'react';
 import apiService from '../services/apiService.js';
 import { Card, CardContent, CardHeader } from '../components/ui/Card.jsx';
@@ -186,7 +187,7 @@ export default function PaymentsPage() {
               <Input placeholder="Rechercher patient/réf..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
             </div>
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400">
               <option value="">Tous les statuts</option>
               {Object.entries(STATUS_LABELS).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
             </select>
@@ -236,22 +237,13 @@ export default function PaymentsPage() {
         </CardContent>
       </Card>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-500">Affichage de {((page-1)*20)+1} à {Math.min(page*20, total)} sur {total} paiements</p>
-          <div className="flex items-center gap-2">
-            <button onClick={() => setPage(p => Math.max(1, p-1))} disabled={page === 1}
-              className="p-2 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="text-sm text-gray-700 font-medium">Page {page} sur {totalPages}</span>
-            <button onClick={() => setPage(p => Math.min(totalPages, p+1))} disabled={page === totalPages}
-              className="p-2 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed">
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          totalItems={total}
+          itemName="paiements"
+        />
 
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Nouveau paiement" size="lg">
         <form onSubmit={handleSubmit}>
@@ -260,7 +252,7 @@ export default function PaymentsPage() {
               <div className="col-span-2">
                 <Label>Facture <span className="text-red-500">*</span></Label>
                 <select value={form.invoice_id} onChange={(e) => handleInvoiceChange(e.target.value)}
-                  className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (formErrors.invoice_id ? ' border-red-500' : ' border-gray-300')}>
+                  className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400" + (formErrors.invoice_id ? ' border-red-500' : ' border-gray-300')}>
                   <option value="">Sélectionner une facture</option>
                   {invoices.map((inv) => (
                     <option key={inv.id} value={inv.id}>{inv.invoice_number} — {inv.patient?.nom_complet || 'N/A'} ({inv.total_amount?.toLocaleString('fr-FR')} {devise})</option>
@@ -306,7 +298,7 @@ export default function PaymentsPage() {
               <div>
                 <Label>Méthode <span className="text-red-500">*</span></Label>
                 <select value={form.payment_method} onChange={(e) => handleChange('payment_method', e.target.value)}
-                  className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (formErrors.payment_method ? ' border-red-500' : ' border-gray-300')}>
+                  className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400" + (formErrors.payment_method ? ' border-red-500' : ' border-gray-300')}>
                   {Object.entries(METHOD_LABELS).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
                 </select>
                 {formErrors.payment_method && <p className="text-red-500 text-sm mt-1">{formErrors.payment_method}</p>}
@@ -318,14 +310,14 @@ export default function PaymentsPage() {
               <div>
                 <Label>Statut</Label>
                 <select value={form.status} onChange={(e) => handleChange('status', e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400">
                   {Object.entries(STATUS_LABELS).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
                 </select>
               </div>
               <div className="col-span-2">
                 <Label>Notes</Label>
                 <textarea value={form.notes} onChange={(e) => handleChange('notes', e.target.value)} rows={2}
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400" />
               </div>
             </div>
           </ModalBody>

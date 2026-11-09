@@ -117,7 +117,7 @@ export default function PersonnelRegisterPage() {
               value={form.poste}
               onChange={e => handleChange('poste', e.target.value)}
               disabled={loading}
-              className={"mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (fieldErrors.poste ? ' border-red-500' : ' border-gray-300')}
+              className={"mt-1 w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400" + (fieldErrors.poste ? ' border-red-500' : ' border-gray-300')}
             >
               <option value="">Sélectionner un poste</option>
               {ROLES.map(p => (

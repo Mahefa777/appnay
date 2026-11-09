@@ -318,7 +318,7 @@ export default function MedicamentLigne({ medicament, onUpdateMedicament, editab
                             onUpdateMedicament(misAJour);
                           }}
                           placeholder="dose"
-                          className="w-full h-8 text-sm text-center border border-gray-200 rounded outline-none bg-white p-1 focus:border-teal-400 placeholder:text-gray-300"
+                          className="w-full h-8 text-sm text-center border border-gray-200 rounded outline-none bg-white p-1 focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20 placeholder:text-gray-300"
                         />
                       ) : (
                         <span className="text-sm font-medium text-gray-800">

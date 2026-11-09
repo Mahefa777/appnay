@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import Pagination from '../components/ui/Pagination.jsx';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext.jsx';
 import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -8,7 +10,7 @@ import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Mo
 import { Badge } from '../components/ui/Badge.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { toast } from 'sonner';
-import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, ArrowLeft, UserCog, Eye, EyeOff, RotateCcw } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight, ArrowLeft, UserCog, Eye, EyeOff, RotateCcw, LogOut } from 'lucide-react';
 import { Spinner } from '../components/ui/Spinner.jsx';
 
 import { ROLES, ROLES_BADGE, normalizeRole, roleLabel } from '../constants/roles.js';
@@ -24,6 +26,19 @@ const initialFormState = {
 };
 
 export default function SuperAdminUsersPage() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      toast.success('Déconnexion réussie');
+      navigate('/tritor52/login', { replace: true });
+    }
+  };
   const [utilisateurs, setUtilisateurs] = useState([]);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [loading, setLoading] = useState(true);
@@ -245,13 +260,6 @@ export default function SuperAdminUsersPage() {
             <p className="text-gray-500 mt-1">{pagination.total} utilisateur(s)</p>
           </div>
           <div className="flex items-center gap-3">
-            <Link
-              to="/tritor52"
-              className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-white rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Retour
-            </Link>
             <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white">
               <Plus className="h-4 w-4 mr-2" /> Nouvel utilisateur
             </Button>
@@ -273,7 +281,7 @@ export default function SuperAdminUsersPage() {
               <select
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
               >
                 <option value="">Tous les rôles</option>
                 {ROLES.map((r) => (
@@ -283,17 +291,12 @@ export default function SuperAdminUsersPage() {
               <select
                 value={actifFilter}
                 onChange={(e) => setActifFilter(e.target.value)}
-                className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
               >
                 <option value="">Tous les statuts</option>
                 <option value="1">Actif</option>
                 <option value="0">Inactif</option>
               </select>
-              {hasActiveFilters && (
-                <Button onClick={resetFilters} variant="outline" className="h-10 text-red-600 border-red-200 hover:bg-red-50">
-                  <RotateCcw className="w-4 h-4 mr-2" /> Réinitialiser les filtres
-                </Button>
-              )}
             </div>
             {/* Filtres actifs */}
             {hasActiveFilters && (
@@ -350,9 +353,6 @@ export default function SuperAdminUsersPage() {
                         {hasActiveFilters ? (
                           <>
                             <p className="text-sm text-gray-400 mt-1">Aucun résultat ne correspond aux filtres sélectionnés.</p>
-                            <Button onClick={resetFilters} variant="outline" size="sm" className="mt-3 text-red-600 border-red-200 hover:bg-red-50">
-                              <RotateCcw className="w-4 h-4 mr-2" /> Réinitialiser les filtres
-                            </Button>
                           </>
                         ) : null}
                       </td>
@@ -412,29 +412,13 @@ export default function SuperAdminUsersPage() {
               </table>
             </div>
           </CardContent>
-          {pagination.last_page > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200">
-              <span className="text-sm text-gray-500">
-                Page {pagination.current_page} sur {pagination.last_page}
-              </span>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page <= 1}
-                  className="p-2 rounded-md text-gray-500 hover:text-teal-600 hover:bg-teal-50 disabled:opacity-30 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => setPage((p) => Math.min(pagination.last_page, p + 1))}
-                  disabled={page >= pagination.last_page}
-                  className="p-2 rounded-md text-gray-500 hover:text-teal-600 hover:bg-teal-50 disabled:opacity-30 disabled:cursor-not-allowed"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            currentPage={page}
+            totalPages={pagination.last_page}
+            onPageChange={setPage}
+            totalItems={pagination.total}
+            itemName="utilisateurs"
+          />
         </Card>
 
         {/* Modal Création */}
@@ -497,7 +481,7 @@ export default function SuperAdminUsersPage() {
                 </div>
                 <div>
                   <Label>Rôle <span className="text-red-500">*</span></Label>
-                  <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" + (formErrors.role ? ' border-red-500' : ' border-gray-300')}>
+                  <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className={"w-full h-10 rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400" + (formErrors.role ? ' border-red-500' : ' border-gray-300')}>
                     {ROLES.map((r) => (
                       <option key={r.value} value={r.value}>{r.label}</option>
                     ))}
@@ -506,7 +490,7 @@ export default function SuperAdminUsersPage() {
                 </div>
                 <div className="flex items-end">
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={form.actif} onChange={(e) => handleChange('actif', e.target.checked)} className="rounded border-gray-300 text-teal-600 focus:ring-teal-500" />
+                    <input type="checkbox" checked={form.actif} onChange={(e) => handleChange('actif', e.target.checked)} className="rounded border-gray-300 text-slate-700 focus:ring-slate-400" />
                     <span className="text-sm text-gray-700">Compte actif</span>
                   </label>
                 </div>
@@ -545,7 +529,7 @@ export default function SuperAdminUsersPage() {
                 </div>
                 <div>
                   <Label>Rôle</Label>
-                  <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <select value={form.role} onChange={(e) => handleChange('role', e.target.value)} className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400">
                     {ROLES.map((r) => (
                       <option key={r.value} value={r.value}>{r.label}</option>
                     ))}
@@ -553,7 +537,7 @@ export default function SuperAdminUsersPage() {
                 </div>
                 <div className="flex items-end">
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={form.actif} onChange={(e) => handleChange('actif', e.target.checked)} className="rounded border-gray-300 text-teal-600 focus:ring-teal-500" />
+                    <input type="checkbox" checked={form.actif} onChange={(e) => handleChange('actif', e.target.checked)} className="rounded border-gray-300 text-slate-700 focus:ring-slate-400" />
                     <span className="text-sm text-gray-700">Compte actif</span>
                   </label>
                 </div>

@@ -65,7 +65,15 @@ class Subscription extends Model
 
     public function isActive(): bool
     {
-        return in_array($this->status, [self::STATUS_TRIAL, self::STATUS_ACTIVE]);
+        if ($this->status === self::STATUS_TRIAL) {
+            return $this->isOnTrial();
+        }
+
+        if ($this->status === self::STATUS_ACTIVE) {
+            return !$this->isExpired();
+        }
+
+        return false;
     }
 
     public function isTrial(): bool
@@ -79,7 +87,8 @@ class Subscription extends Model
             return false;
         }
 
-        return $this->trial_ends_at && $this->trial_ends_at->isFuture();
+        $trialEnd = $this->trial_ends_at ?? $this->ends_at;
+        return $trialEnd && $trialEnd->isFuture();
     }
 
     public function getDaysLeftOnTrial(): int
@@ -88,13 +97,19 @@ class Subscription extends Model
             return 0;
         }
 
-        return max(0, Carbon::now()->diffInDays($this->trial_ends_at, false));
+        $trialEnd = $this->trial_ends_at ?? $this->ends_at;
+        return max(0, Carbon::now()->diffInDays($trialEnd, false));
     }
 
     public function isExpired(): bool
     {
-        if ($this->isOnTrial()) {
-            return false;
+        if (in_array($this->status, [self::STATUS_EXPIRED, self::STATUS_CANCELLED], true)) {
+            return true;
+        }
+
+        if ($this->isTrial()) {
+            $trialEnd = $this->trial_ends_at ?? $this->ends_at;
+            return !$trialEnd || $trialEnd->isPast();
         }
 
         if (!$this->ends_at) {
@@ -102,6 +117,11 @@ class Subscription extends Model
         }
 
         return $this->ends_at->isPast();
+    }
+
+    public function getEffectiveEndDate(): ?Carbon
+    {
+        return $this->isTrial() ? ($this->trial_ends_at ?? $this->ends_at) : $this->ends_at;
     }
 
     public function hasModule(string $moduleKey): bool

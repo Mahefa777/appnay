@@ -364,7 +364,7 @@ export default function PatientHistory({ patientId, patient: initialPatient }) {
             placeholder="Rechercher dans l'historique (motif, médicament, analyse, date...)"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm"
+            className="w-full pl-9 pr-4 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 shadow-sm"
           />
           {searchQuery && (
             <button
@@ -418,14 +418,6 @@ export default function PatientHistory({ patientId, patient: initialPatient }) {
               ? 'Aucun résultat ne correspond à votre recherche.' 
               : 'Aucun enregistrement disponible dans cette catégorie.'}
           </p>
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="mt-3 text-xs text-teal-600 hover:underline font-medium"
-            >
-              Effacer la recherche
-            </button>
-          )}
         </div>
       ) : (
         <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">

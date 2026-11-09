@@ -44,10 +44,10 @@ class WaitingQueueController extends Controller
     public function store(Request $request): JsonResponse
     {
         $request->validate([
-            'patient_id' => 'nullable|exists:patients,id',
-            'visitor_name' => 'required_without:patient_id|string|max:255',
+            'patient_id' => 'nullable|required_without:visitor_name|exists:patients,id',
+            'visitor_name' => 'nullable|required_without:patient_id|string|max:255',
             'department_id' => 'nullable|exists:departments,id',
-            'priority' => 'in:normal,urgence',
+            'priority' => 'nullable|in:normal,urgence',
             'notes' => 'nullable|string'
         ]);
 

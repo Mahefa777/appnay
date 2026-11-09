@@ -24,7 +24,7 @@ export function DropdownMenuTrigger({ children, asChild = false }) {
   }
 
   return (
-    <button onClick={() => setOpen(!open)}>
+    <button type="button" className="cursor-pointer" onClick={() => setOpen(!open)}>
       {children}
     </button>
   );
@@ -67,9 +67,10 @@ export function DropdownMenuItem({
 
   return (
     <button
+      type="button"
       onClick={handleClick}
       disabled={disabled}
-      className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 flex items-center gap-2 ${className}`}
       {...props}
     >
       {children}

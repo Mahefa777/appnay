@@ -1,3 +1,4 @@
+import Pagination from '../components/ui/Pagination.jsx';
 import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -12,11 +13,11 @@ import {
   DollarSign, 
   AlertCircle, 
   CheckCircle, 
-  XCircle, 
-  RefreshCw,
+  XCircle,
   ChevronLeft,
   ChevronRight,
-  Info
+  Info,
+  FileText
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -26,8 +27,11 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Badge } from '../components/ui/Badge.jsx';
 import SimpleConsultationModal from '../components/SimpleConsultationModal.jsx';
 import ConsultationDetailsModal from '../components/ConsultationDetailsModal.jsx';
+import OrdonnanceModal from '../components/OrdonnanceModal.jsx';
 import { ExportButton } from '../components/ExportButton.jsx';
 import { usePersonnel } from '../contexts/PersonnelContext.jsx';
+import { useSubscriptionGuard } from '../hooks/useSubscriptionGuard.js';
+import { toast } from 'sonner';
 import { usePatientTransfer } from '../contexts/PatientTransferContext.jsx';
 import { useSimpleConsultationsDebug } from '../hooks/useSimpleConsultationsDebug.js';
 import { useDebounce } from '../hooks/useDebounce.js';
@@ -36,6 +40,7 @@ import { getStatusLabel, getStatusColor, getPaymentStatusLabel, getPaymentStatus
 
 const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   const { personnel } = usePersonnel();
+  const { canWrite } = useSubscriptionGuard();
   const navigate = useNavigate();
   const location = useLocation();
   const { setTransfer } = usePatientTransfer();
@@ -74,6 +79,13 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   const [consultationToDelete, setConsultationToDelete] = useState(null);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedConsultation, setSelectedConsultation] = useState(null);
+  const [ordonnanceModalOpen, setOrdonnanceModalOpen] = useState(false);
+  const [selectedConsultationForOrdonnance, setSelectedConsultationForOrdonnance] = useState(null);
+
+  const handleOpenOrdonnance = useCallback((consultation) => {
+    setSelectedConsultationForOrdonnance(consultation);
+    setOrdonnanceModalOpen(true);
+  }, []);
 
   // États pour les filtres en temps réel
   const [filters, setFilters] = useState({
@@ -244,15 +256,6 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
             }))}
           />
           <Button
-            variant="outline"
-            onClick={() => refetch({ ...debouncedFilters, page })}
-            disabled={loading}
-            className="flex items-center gap-2"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
-          <Button
             onClick={handleAddConsultation}
             className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700"
           >
@@ -296,10 +299,6 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
                 ))}
               </SelectContent>
             </Select>
-
-            <Button variant="outline" className="w-full lg:w-auto" onClick={resetFilters}>
-              Réinitialiser
-            </Button>
           </div>
           
           {/* Filtres de date supplémentaires */}
@@ -443,6 +442,16 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
                           <Button
                             variant="outline"
                             size="sm"
+                            onClick={() => handleOpenOrdonnance(consultation)}
+                            className="flex items-center gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 border-emerald-200"
+                            title="Créer une ordonnance"
+                          >
+                            <FileText className="h-3 w-3" />
+                            Ordonnance
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
                             onClick={() => handleViewDetails(consultation)}
                             className="flex items-center gap-1 text-blue-600 hover:text-blue-700"
                             title="Voir les détails"
@@ -480,33 +489,14 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
       </Card>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between px-4 py-3 bg-white border rounded-lg">
-        <div className="text-sm text-gray-600">
-          Page {page} sur {totalPages} ({total} résultats)
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage(p => Math.max(1, p - 1))}
-            disabled={page <= 1 || loading}
-            className="flex items-center gap-1"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            Précédent
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages || loading}
-            className="flex items-center gap-1"
-          >
-            Suivant
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        disabled={loading}
+        totalItems={total}
+        itemName="consultations"
+      />
 
       {/* Modal */}
       <SimpleConsultationModal
@@ -551,6 +541,17 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
           </div>
         </div>
       )}
+
+      {/* Modal Ordonnance */}
+      <OrdonnanceModal
+        isOpen={ordonnanceModalOpen}
+        onClose={() => {
+          setOrdonnanceModalOpen(false);
+          setSelectedConsultationForOrdonnance(null);
+        }}
+        patient={selectedConsultationForOrdonnance?.patient}
+        consultation={selectedConsultationForOrdonnance}
+      />
 
       {/* Modal de détails de consultation */}
       <ConsultationDetailsModal

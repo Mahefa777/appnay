@@ -21,3 +21,17 @@ SalamaBack/.env
 check_*.php
 test_*.php
 tmp_*.js
+
+SalamaBack/vendor/
+Salama_front/node_modules/
+.env
+.env.*
+!.env.example
+
+__qa/chrome-profile/
+*.log
+.DS_Store
+Thumbs.db
+
+.idea/
+.vscode/

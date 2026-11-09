@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import { useNavigate } from 'react-router-dom';
 import { ConfirmModal, Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal.jsx';
-import { Plus, Edit, Trash2, Search, ChevronLeft, ChevronRight, Eye, FileText, Calendar, Clock, Pill, RefreshCw, ClipboardList } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, ChevronLeft, ChevronRight, Eye, FileText, Calendar, Clock, Pill, ClipboardList } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -211,10 +212,6 @@ export default function TraitementsPage() {
         </div>
         <div className="flex gap-2">
           <ExportButton data={data.map(d => ({ Patient: `${d.nom} ${d.prenom}`, Téléphone: d.telephone || '', Type: d.type_traitement || '', Médicaments: d.medicaments || '', Statut: d.statut || '', Date: d.date_traitement || '' }))} fileName="traitements" title="Traitements" variant="outline" size="sm" />
-          <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
           <Button onClick={handleAddEntryClick} className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
             Nouveau Dossier
@@ -293,7 +290,7 @@ export default function TraitementsPage() {
             </div>
             <div className="flex items-end">
               <select
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-sm"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 text-sm"
                 value={statutFilter}
                 onChange={(e) => setStatutFilter(e.target.value)}
               >
@@ -302,11 +299,6 @@ export default function TraitementsPage() {
                 <option value="hospitalise">Hospitalisation</option>
               </select>
             </div>
-          </div>
-          <div className="flex justify-end mt-4">
-            <Button variant="outline" onClick={resetFilters} size="sm" className="w-full sm:w-auto">
-              Réinitialiser
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -435,36 +427,13 @@ export default function TraitementsPage() {
       </Card>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            Affichage de {((page - 1) * 15) + 1} à {Math.min(page * 15, total)} sur {total} dossiers
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Précédent
-            </Button>
-            <span className="text-sm text-gray-600">
-              Page {page} sur {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages}
-            >
-              Suivant
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        totalItems={total}
+        itemName="dossiers"
+      />
 
       {isModalOpen && (
         <TraitementModal

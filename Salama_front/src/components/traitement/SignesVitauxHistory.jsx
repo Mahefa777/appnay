@@ -149,9 +149,6 @@ export default function SignesVitauxHistory({ traitementId, readOnly = false, on
         </h3>
         
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={fetchHistory} disabled={loading} title="Actualiser">
-            <RefreshCw className={`h-4 w-4 text-gray-500 ${loading ? 'animate-spin' : ''}`} />
-          </Button>
           {!readOnly && !showAddForm && (
             <Button size="sm" onClick={() => setShowAddForm(true)} className="flex items-center gap-1 bg-teal-600 hover:bg-teal-700">
               <Plus className="h-4 w-4" />

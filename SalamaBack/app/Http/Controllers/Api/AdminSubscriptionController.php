@@ -138,14 +138,13 @@ class AdminSubscriptionController extends Controller
 
     public function index(Request $request)
     {
-        $query = Subscription::with(['etablissement', 'plan'])
-            ->latest();
+        $query = Subscription::with(['etablissement', 'plan']);
 
-        if ($request->status) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->etablissement_id) {
+        if ($request->filled('etablissement_id')) {
             $query->where('etablissement_id', $request->etablissement_id);
         }
 
@@ -157,33 +156,57 @@ class AdminSubscriptionController extends Controller
             $query->where('billing_cycle', $request->billing_cycle);
         }
 
-        if ($request->filled('date_debut') && $request->filled('date_fin')) {
-            $query->whereBetween('starts_at', [
-                Carbon::parse($request->date_debut)->startOfDay(),
-                Carbon::parse($request->date_fin)->endOfDay(),
-            ]);
+        if ($request->filled('date_debut')) {
+            $query->where('starts_at', '>=', Carbon::parse($request->date_debut)->startOfDay());
+        }
+        if ($request->filled('date_fin')) {
+            $query->where('starts_at', '<=', Carbon::parse($request->date_fin)->endOfDay());
         }
 
-        if ($request->filled('created_debut') && $request->filled('created_fin')) {
-            $query->whereBetween('created_at', [
-                Carbon::parse($request->created_debut)->startOfDay(),
-                Carbon::parse($request->created_fin)->endOfDay(),
-            ]);
-        }
-
-        if ($request->search) {
-            $query->whereHas('etablissement', function ($q) use ($request) {
-                $q->where('nom', 'like', "%{$request->search}%")
-                  ->orWhere('email', 'like', "%{$request->search}%")
-                  ->orWhere('code_etablissement', 'like', "%{$request->search}%");
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $query->where(function ($q) use ($s) {
+                $q->whereHas('etablissement', function ($etabQ) use ($s) {
+                    $etabQ->where('nom', 'like', "%{$s}%")
+                          ->orWhere('email', 'like', "%{$s}%")
+                          ->orWhere('telephone', 'like', "%{$s}%")
+                          ->orWhere('ville', 'like', "%{$s}%")
+                          ->orWhere('code_etablissement', 'like', "%{$s}%");
+                })->orWhereHas('plan', function ($planQ) use ($s) {
+                    $planQ->where('display_name', 'like', "%{$s}%")
+                          ->orWhere('name', 'like', "%{$s}%");
+                });
             });
         }
 
-        $subscriptions = $query->paginate($request->per_page ?? 20);
+        $sortBy = $request->input('sort_by', 'created_at');
+        $sortOrder = strtolower($request->input('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        if (in_array($sortBy, ['status', 'billing_cycle', 'starts_at', 'ends_at', 'created_at'])) {
+            $query->orderBy($sortBy, $sortOrder);
+        } else {
+            $query->latest('created_at');
+        }
+
+        // Compteurs rapides pour les onglets de filtrage
+        $counts = [
+            'total'     => Subscription::count(),
+            'active'    => Subscription::where('status', 'active')->count(),
+            'trial'     => Subscription::where('status', 'trial')->count(),
+            'past_due'  => Subscription::where('status', 'past_due')->count(),
+            'expired'   => Subscription::where('status', 'expired')->count(),
+            'cancelled' => Subscription::where('status', 'cancelled')->count(),
+        ];
+
+        $perPage = min((int) ($request->per_page ?? 10), 10);
+        if ($perPage < 1) $perPage = 10;
+
+        $subscriptions = $query->paginate($perPage);
 
         return response()->json([
             'success' => true,
-            'data' => $subscriptions,
+            'data'    => $subscriptions,
+            'counts'  => $counts,
         ]);
     }
 
@@ -375,6 +398,21 @@ class AdminSubscriptionController extends Controller
 
         $subscription->usage_summary = $this->getUsageSummary($subscription);
         $subscription->active_modules = $activeModules;
+
+        $expiryDate = $subscription->status === 'trial'
+            ? ($subscription->trial_ends_at ?? $subscription->ends_at)
+            : $subscription->ends_at;
+
+        $daysLeft = null;
+        if ($expiryDate && $expiryDate->isFuture()) {
+            $daysLeft = max(0, (int) ceil(\Carbon\Carbon::now()->floatDiffInDays($expiryDate, false)));
+        } elseif ($expiryDate) {
+            $daysLeft = 0;
+        }
+
+        $subscription->days_left = $daysLeft;
+        $subscription->is_expiring_soon = ($daysLeft !== null && $daysLeft <= 7 && !$subscription->isExpired());
+        $subscription->is_expired = $subscription->isExpired();
 
         return response()->json([
             'success' => true,

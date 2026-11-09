@@ -1,0 +1,34 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        if (Schema::hasTable('registre_pf') && !Schema::hasColumn('registre_pf', 'patient_id')) {
+            Schema::table('registre_pf', function (Blueprint $table) {
+                $table->unsignedBigInteger('patient_id')->nullable()->after('etablissement_id');
+                $table->foreign('patient_id')->references('id')->on('patients')->nullOnDelete();
+            });
+        }
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        if (Schema::hasTable('registre_pf') && Schema::hasColumn('registre_pf', 'patient_id')) {
+            Schema::table('registre_pf', function (Blueprint $table) {
+                $table->dropForeign(['patient_id']);
+                $table->dropColumn('patient_id');
+            });
+        }
+    }
+};

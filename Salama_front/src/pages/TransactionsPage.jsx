@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import apiService from '../services/apiService.js';
 import { Card, CardContent, CardHeader } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
@@ -337,13 +338,13 @@ export default function TransactionsPage() {
                   <label className="text-xs text-gray-500 font-medium">Du</label>
                   <input type="date" value={customFrom} max={customTo}
                     onChange={e => setCustomFrom(e.target.value)}
-                    className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400" />
                 </div>
                 <div className="flex items-center gap-2">
                   <label className="text-xs text-gray-500 font-medium">Au</label>
                   <input type="date" value={customTo} min={customFrom}
                     onChange={e => setCustomTo(e.target.value)}
-                    className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400" />
                 </div>
               </div>
             )}
@@ -399,10 +400,10 @@ export default function TransactionsPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input placeholder="Rechercher par patient, reference, acte..."
                 value={search} onChange={e => setSearch(e.target.value)}
-                className="w-full h-10 pl-10 pr-4 rounded-md border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                className="w-full h-10 pl-10 pr-4 rounded-md border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400" />
             </div>
             <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}
-              className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400">
               <option value="">Tous les types</option>
               <option value="invoice">Factures</option>
               <option value="payment">Paiements</option>
@@ -413,7 +414,7 @@ export default function TransactionsPage() {
               <option value="planning_familial">Planning Familial</option>
             </select>
             <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-              className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+              className="h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400">
               <option value="">Tous les statuts</option>
               <option value="paye">Paye / Regle</option>
               <option value="recu">Recu</option>
@@ -424,13 +425,6 @@ export default function TransactionsPage() {
               <option value="overdue">En retard</option>
               <option value="cancelled">Annulee</option>
             </select>
-            {hasActiveFilter && (
-              <button onClick={handleReset} title="Reinitialiser les filtres"
-                className="h-10 px-3 rounded-md border border-gray-300 text-gray-500 hover:text-red-600 hover:border-red-300 hover:bg-red-50 transition-colors flex items-center gap-1.5 text-sm">
-                <X className="h-4 w-4" />
-                <span className="hidden sm:inline">Reinitialiser</span>
-              </button>
-            )}
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -524,23 +518,13 @@ export default function TransactionsPage() {
           </div>
 
           {/* Pagination */}
-          {pagination.last_page > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 text-sm">
-              <span className="text-gray-500">
-                Page {pagination.current_page} sur {pagination.last_page} ({pagination.total} resultats)
-              </span>
-              <div className="flex gap-2">
-                <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}
-                  className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 disabled:opacity-40 hover:bg-gray-50 flex items-center gap-1">
-                  <ChevronLeft className="h-4 w-4" /> Precedent
-                </button>
-                <button onClick={() => setPage(p => Math.min(pagination.last_page, p + 1))} disabled={page >= pagination.last_page}
-                  className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 disabled:opacity-40 hover:bg-gray-50 flex items-center gap-1">
-                  Suivant <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            currentPage={page}
+            totalPages={pagination.last_page}
+            onPageChange={setPage}
+            totalItems={pagination.total}
+            itemName="transactions"
+          />
         </CardContent>
       </Card>
 

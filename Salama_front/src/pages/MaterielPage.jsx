@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import { ConfirmModal, AlertModal } from '../components/ui/Modal.jsx';
-import { Plus, Edit, Trash2, Package, Box, ChevronLeft, ChevronRight, Layers, Eye, RefreshCw } from 'lucide-react';
+import { Plus, Edit, Trash2, Package, Box, ChevronLeft, ChevronRight, Layers, Eye } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -231,10 +232,6 @@ export default function MaterielPage() {
           <p className="text-gray-600 mt-1">Gestion de l'inventaire des équipements et matériels médicaux</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={loadData} disabled={loading} className="flex items-center gap-2">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
           <Button onClick={handleAddMateriel} className="flex items-center gap-2">
             <Plus className="h-4 w-4" />
             Nouveau matériel
@@ -316,11 +313,6 @@ export default function MaterielPage() {
                 <SelectItem value="simple">Équipements simples</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="flex justify-end mt-4">
-            <Button variant="outline" onClick={resetFilters} size="sm">
-              Réinitialiser
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -416,24 +408,13 @@ export default function MaterielPage() {
       </Card>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            Affichage de {((page - 1) * 15) + 1} à {Math.min(page * 15, totalItems)} sur {totalItems} entrées
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPage(page - 1)} disabled={page === 1}>
-              <ChevronLeft className="h-4 w-4" />
-              Précédent
-            </Button>
-            <span className="text-sm text-gray-600">Page {page} sur {totalPages}</span>
-            <Button variant="outline" size="sm" onClick={() => setPage(page + 1)} disabled={page === totalPages}>
-              Suivant
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        totalItems={totalItems}
+        itemName="matériels"
+      />
 
       {/* Modal édition/création */}
       <MaterielModal

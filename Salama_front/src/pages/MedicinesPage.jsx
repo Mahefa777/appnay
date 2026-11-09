@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
-import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X, RefreshCw, PlusCircle, MinusCircle, History } from 'lucide-react';
+import { Package, AlertTriangle, Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, XCircle, Clock, X, PlusCircle, MinusCircle, History } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -395,15 +396,6 @@ export default function MedicinesPage() {
           <p className="text-gray-600 mt-1">Gestion du stock des médicaments</p>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={loadData}
-            disabled={loading}
-            className="flex items-center gap-2"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
           <ExportButton
             data={data.map(m => ({
               Nom: m.nom,
@@ -626,23 +618,11 @@ export default function MedicinesPage() {
       </Card>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            Page {page} sur {totalPages}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPage(page - 1)} disabled={page === 1}>
-              <ChevronLeft className="h-4 w-4" />
-              Précédent
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setPage(page + 1)} disabled={page === totalPages}>
-              Suivant
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+      />
 
       {/* Modal Add/Edit */}
       {isModalOpen && (
@@ -694,7 +674,7 @@ export default function MedicinesPage() {
                 <select
                   value={formData.unite_vente}
                   onChange={(e) => setFormData({ ...formData, unite_vente: e.target.value })}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                 >
                   <option value="pieces">Par pièces</option>
                   <option value="boite">Par boîte</option>

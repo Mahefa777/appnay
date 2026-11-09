@@ -70,9 +70,9 @@ Route::middleware(['etablissement-auth', 'module:patients'])->group(function () 
     Route::get('/patients/export', [App\Http\Controllers\Api\PatientController::class, 'export']);
     Route::post('/patients/bulk-update', [App\Http\Controllers\Api\PatientController::class, 'bulkUpdate']);
     Route::get('/patients',        [App\Http\Controllers\Api\PatientController::class, 'index']);
-    // La limite d'abonnement est vérifiée ici : c'est la route réellement
+    // La limite d'abonnement est vï¿½rifiï¿½e ici : c'est la route rï¿½ellement
     // atteinte pour POST /patients. Sans ce middleware, un centre en formule
-    // « Standard » (4 patients max) pouvait en créer sans limite.
+    // ï¿½ Standard ï¿½ (4 patients max) pouvait en crï¿½er sans limite.
     Route::post('/patients',       [App\Http\Controllers\Api\PatientController::class, 'store'])
         ->middleware('limits:patients');
     Route::get('/patients/{id}',   [App\Http\Controllers\Api\PatientController::class, 'show']);
@@ -148,10 +148,10 @@ Route::get('/search',                  [App\Http\Controllers\Api\GlobalSearchCon
 Route::get('/search/global',           [App\Http\Controllers\Api\GlobalSearchController::class, 'search']);
 
 
-// Patients (routes supplémentaires)
-// La création est déjà déclarée plus haut (groupe « module:patients »)
-// AVEC le middleware `limits:patients`. La redéclarer ici n'aurait aucun
-// effet : Laravel retient la première correspondance.
+// Patients (routes supplï¿½mentaires)
+// La crï¿½ation est dï¿½jï¿½ dï¿½clarï¿½e plus haut (groupe ï¿½ module:patients ï¿½)
+// AVEC le middleware `limits:patients`. La redï¿½clarer ici n'aurait aucun
+// effet : Laravel retient la premiï¿½re correspondance.
 Route::prefix('patients')->group(function () {
     // Les routes statiques (search / statistics / export / bulk-update) sont
     // dÃ©clarÃ©es dans le groupe Â« module:patients Â» plus haut : ici elles
@@ -172,16 +172,21 @@ Route::prefix('appointments')->group(function () {
     Route::get('/patient/{patientId}', [App\Http\Controllers\Api\AppointmentController::class, 'getByPatient']);
 });
 
-// Rendez-vous (RDV)
+// Rendez-vous (RDV - Agenda MÃ©dical)
 Route::prefix('rdv')->group(function () {
     Route::get('/', [App\Http\Controllers\Api\RdvController::class, 'index']);
     Route::post('/', [App\Http\Controllers\Api\RdvController::class, 'store']);
     Route::get('/agenda', [App\Http\Controllers\Api\RdvController::class, 'getAgenda']);
+    Route::get('/stats', [App\Http\Controllers\Api\RdvController::class, 'stats']);
+    Route::get('/salles', [App\Http\Controllers\Api\RdvController::class, 'getSalles']);
     Route::get('/today', [App\Http\Controllers\Api\RdvController::class, 'getToday']);
     Route::get('/week', [App\Http\Controllers\Api\RdvController::class, 'getWeek']);
     Route::get('/patient/{patientId}', [App\Http\Controllers\Api\RdvController::class, 'getByPatient']);
     Route::get('/medecin/{medecinId}', [App\Http\Controllers\Api\RdvController::class, 'getByMedecin']);
+    Route::put('/{id}/statut', [App\Http\Controllers\Api\RdvController::class, 'updateStatut']);
     Route::put('/{id}/confirm', [App\Http\Controllers\Api\RdvController::class, 'confirm']);
+    Route::put('/{id}/waiting-room', [App\Http\Controllers\Api\RdvController::class, 'sendToWaitingRoom']);
+    Route::put('/{id}/absent', [App\Http\Controllers\Api\RdvController::class, 'markAbsent']);
     Route::put('/{id}/cancel', [App\Http\Controllers\Api\RdvController::class, 'cancel']);
     Route::put('/{id}/complete', [App\Http\Controllers\Api\RdvController::class, 'complete']);
     Route::get('/{id}', [App\Http\Controllers\Api\RdvController::class, 'show']);
@@ -494,9 +499,9 @@ Route::prefix('vaccinations')->group(function () {
 
 // Medicines & Pharmacies (Premium - Module Pharmacy)
 Route::middleware(['etablissement-auth', 'module:pharmacy'])->group(function () {
-// Routes supplémentaires medicines (spécifiques module)
-// « stock-alerts » est déjà déclaré ligne 31, AVANT /medicines/{id} : sans
-// cela Laravel l'interprétait comme un identifiant et renvoyait un 404.
+// Routes supplï¿½mentaires medicines (spï¿½cifiques module)
+// ï¿½ stock-alerts ï¿½ est dï¿½jï¿½ dï¿½clarï¿½ ligne 31, AVANT /medicines/{id} : sans
+// cela Laravel l'interprï¿½tait comme un identifiant et renvoyait un 404.
 Route::post('/medicines/validate', [MedicineController::class, 'validateFields']);
 Route::put('/medicines/{id}/stock',        [MedicineController::class, 'updateStock']);
 Route::get('/medicines/{id}/movements',   [MedicineController::class, 'stockMovements']);
@@ -576,6 +581,7 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
 
     $alwaysAvailable = \App\Models\ModuleAccess::getAlwaysAvailableModules();
     $graceDays       = \App\Http\Middleware\CheckModuleAccess::getGraceDays();
+    $alerteJours     = (int) (\App\Models\SuperadminSetting::getSettings()['alerte_expiration_jours'] ?? 7);
 
     // Abonnement actif
     $activeSubscription = $etablissement->subscriptions()
@@ -584,7 +590,7 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
         ->latest('created_at')
         ->first();
 
-    if ($activeSubscription && $activeSubscription->isActive()) {
+    if ($activeSubscription && $activeSubscription->isActive() && !$activeSubscription->isExpired()) {
         $planModules = $activeSubscription->plan
             ? $activeSubscription->plan->moduleAccesses()
                 ->where('is_enabled', true)
@@ -594,15 +600,27 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
 
         $modules = array_values(array_unique(array_merge($alwaysAvailable, $planModules)));
 
+        $expiryDate = $activeSubscription->status === 'trial'
+            ? ($activeSubscription->trial_ends_at ?? $activeSubscription->ends_at)
+            : $activeSubscription->ends_at;
+
+        $daysLeft = null;
+        if ($expiryDate) {
+            $daysLeft = max(0, (int) ceil(\Carbon\Carbon::now()->floatDiffInDays($expiryDate, false)));
+        }
+
         return response()->json([
-            'success'             => true,
-            'modules'             => $modules,
-            'plan'                => $activeSubscription->plan->display_name ?? 'Standard',
-            'subscription_status' => $activeSubscription->status,
-            'ends_at'             => $activeSubscription->ends_at,
-            'subscription_expired'       => false,
-            'grace_period_days_left'     => null,
-            'force_logout_after_grace'   => false,
+            'success'                  => true,
+            'modules'                  => $modules,
+            'plan'                     => $activeSubscription->plan->display_name ?? 'Standard',
+            'subscription_status'      => $activeSubscription->status,
+            'ends_at'                  => $expiryDate ? $expiryDate->toIso8601String() : null,
+            'days_left'                => $daysLeft,
+            'alerte_expiration_jours'  => $alerteJours,
+            'is_expiring_soon'         => ($daysLeft !== null && $daysLeft <= $alerteJours),
+            'subscription_expired'     => false,
+            'grace_period_days_left'   => null,
+            'force_logout_after_grace' => false,
         ]);
     }
 
@@ -617,6 +635,9 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
             'modules'             => $alwaysAvailable,
             'plan'                => null,
             'subscription_status' => null,
+            'ends_at'                   => null,
+            'days_left'                 => null,
+            'is_expiring_soon'          => false,
             'subscription_expired'      => false,
             'grace_period_days_left'    => null,
             'force_logout_after_grace'  => false,
@@ -624,7 +645,7 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
     }
 
     // Abonnement expirÃ© â€” calculer la pÃ©riode de grÃ¢ce
-    $expiryDate      = $latestSubscription->ends_at ?? $latestSubscription->cancelled_at;
+    $expiryDate = $latestSubscription->getEffectiveEndDate() ?? $latestSubscription->ends_at ?? $latestSubscription->cancelled_at;
     $graceDaysLeft   = 0;
     $forceLogout     = false;
 
@@ -639,7 +660,9 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
         'modules'                  => $alwaysAvailable,  // PÃ©riode de grÃ¢ce : seulement toujours-disponibles
         'plan'                     => $latestSubscription->plan->display_name ?? 'Standard',
         'subscription_status'      => $latestSubscription->status,
-        'ends_at'                  => $expiryDate,
+        'ends_at'                  => $expiryDate ? (is_string($expiryDate) ? $expiryDate : $expiryDate->toIso8601String()) : null,
+        'days_left'                => 0,
+        'is_expiring_soon'         => false,
         'subscription_expired'     => true,
         'grace_period_days_left'   => $graceDaysLeft,
         'force_logout_after_grace' => $forceLogout,
@@ -803,3 +826,6 @@ Route::middleware('etablissement')->group(function () {
 // Volontairement hors du groupe authentifiÃ© : lu depuis la page de connexion.
 Route::get('/platform/info',           [App\Http\Controllers\Api\SuperadminSettingsController::class, 'publicInfo']);
 
+
+// Route ultra-legere de ping pour la verification de connectivite reseau (OfflineContext)
+Route::get('/ping', fn() => response()->json(['status' => 'ok', 'timestamp' => now()->toISOString()]));

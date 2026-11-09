@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -7,9 +8,11 @@ import { Modal, ModalBody, ModalFooter, ConfirmModal } from '../components/ui/Mo
 import { Badge } from '../components/ui/Badge.jsx';
 import { Card, CardContent, CardHeader } from '../components/ui/Card.jsx';
 import { toast } from 'sonner';
+import { useSubscriptionGuard } from '../hooks/useSubscriptionGuard.js';
+import { usePlatform } from '../contexts/PlatformContext.jsx';
 import {
   Search, Plus, Pencil, Trash2, Power, KeyRound, ChevronLeft, ChevronRight,
-  Users, Eye, EyeOff, Copy, Check, Laptop, Clock, ShieldCheck, RefreshCw, AlertCircle
+  Users, Eye, EyeOff, Clock, ShieldCheck, AlertCircle, RefreshCw
 } from 'lucide-react';
 
 import { ROLES, ROLES_BADGE, normalizeRole, roleLabel } from '../constants/roles.js';
@@ -25,15 +28,10 @@ const initialForm = {
   is_active: true,
 };
 
-const initialCodeForm = {
-  label: '',
-  duration_days: '7',
-  max_usages: '1',
-};
 
 export default function UsersPage() {
-  const [activeTab, setActiveTab]     = useState('users'); // 'users' | 'invitations'
-
+  const { canWrite } = useSubscriptionGuard();
+  const { forceStrongPasswords, validatePassword } = usePlatform();
   // ── Personnel ──
   const [personnels, setPersonnels]   = useState([]);
   const [pagination, setPagination]   = useState({ current_page: 1, last_page: 1, total: 0 });
@@ -58,16 +56,6 @@ export default function UsersPage() {
   const [showResetPwd, setShowResetPwd] = useState(false);
   const [showResetPwdConfirm, setShowResetPwdConfirm] = useState(false);
 
-  // ── Codes d'invitation ──
-  const [invitationCodes, setInvitationCodes] = useState([]);
-  const [loadingCodes, setLoadingCodes]       = useState(false);
-  const [isCreateCodeOpen, setIsCreateCodeOpen] = useState(false);
-  const [codeForm, setCodeForm]               = useState(initialCodeForm);
-  const [submittingCode, setSubmittingCode]   = useState(false);
-  const [newGeneratedCode, setNewGeneratedCode] = useState(null);
-  const [confirmDeleteCode, setConfirmDeleteCode] = useState(null);
-  const [copiedCode, setCopiedCode]           = useState(null);
-
   // ── Chargement Personnel ─────────────────────────────────────────────────
   const fetchPersonnels = useCallback(async () => {
     setLoading(true);
@@ -90,30 +78,9 @@ export default function UsersPage() {
     }
   }, [page, search, posteFilter]);
 
-  // ── Chargement Codes d'invitation ───────────────────────────────────────
-  const fetchInvitationCodes = useCallback(async () => {
-    setLoadingCodes(true);
-    try {
-      const res = await apiService.getInvitationCodes();
-      if (res.success) {
-        setInvitationCodes(res.data || []);
-      } else {
-        toast.error(res.message || 'Erreur de chargement des codes');
-      }
-    } catch {
-      toast.error('Erreur de chargement des codes d\'invitation');
-    } finally {
-      setLoadingCodes(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (activeTab === 'users') {
-      fetchPersonnels();
-    } else if (activeTab === 'invitations') {
-      fetchInvitationCodes();
-    }
-  }, [activeTab, fetchPersonnels, fetchInvitationCodes]);
+    fetchPersonnels();
+  }, [fetchPersonnels]);
 
   useEffect(() => { setPage(1); }, [search, posteFilter]);
 
@@ -265,71 +232,6 @@ export default function UsersPage() {
     finally { setSubmitting(false); }
   };
 
-  // ── Actions Codes d'invitation ─────────────────────────────────────────
-  const handleCreateInvitationCode = async (e) => {
-    e.preventDefault();
-    setSubmittingCode(true);
-    try {
-      const payload = {
-        label: codeForm.label.trim() || null,
-        duration_days: codeForm.duration_days === 'permanent' ? null : parseInt(codeForm.duration_days, 10),
-        max_usages: codeForm.max_usages === 'unlimited' ? null : parseInt(codeForm.max_usages, 10),
-      };
-
-      const res = await apiService.createInvitationCode(payload);
-      if (res.success && res.data) {
-        toast.success("Code d'invitation généré avec succès !");
-        setIsCreateCodeOpen(false);
-        setCodeForm(initialCodeForm);
-        setNewGeneratedCode(res.data);
-        fetchInvitationCodes();
-      } else {
-        toast.error(res.message || 'Erreur lors de la création du code');
-      }
-    } catch {
-      toast.error('Une erreur est survenue');
-    } finally {
-      setSubmittingCode(false);
-    }
-  };
-
-  const handleToggleCode = async (codeItem) => {
-    try {
-      const res = await apiService.toggleInvitationCode(codeItem.id);
-      if (res.success) {
-        toast.success(res.message);
-        fetchInvitationCodes();
-      } else {
-        toast.error(res.message || 'Erreur');
-      }
-    } catch {
-      toast.error('Erreur lors du changement de statut du code');
-    }
-  };
-
-  const handleDeleteCode = async () => {
-    if (!confirmDeleteCode) return;
-    try {
-      const res = await apiService.deleteInvitationCode(confirmDeleteCode.id);
-      if (res.success) {
-        toast.success('Code supprimé avec succès');
-        setConfirmDeleteCode(null);
-        fetchInvitationCodes();
-      } else {
-        toast.error(res.message || 'Erreur');
-      }
-    } catch {
-      toast.error('Erreur lors de la suppression');
-    }
-  };
-
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text);
-    setCopiedCode(text);
-    toast.success('Code copié dans le presse-papier !');
-    setTimeout(() => setCopiedCode(null), 3000);
-  };
-
   const isActive = (u) => u.is_active ?? u.actif ?? true;
 
   // ── Rendu ───────────────────────────────────────────────────────────────
@@ -340,7 +242,7 @@ export default function UsersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-teal-100 rounded-xl text-teal-700 shadow-sm">
-            {activeTab === 'users' ? <Users className="h-6 w-6" /> : <Laptop className="h-6 w-6" />}
+            <Users className="h-6 w-6" />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Personnel & Accès</h1>
@@ -351,29 +253,13 @@ export default function UsersPage() {
         </div>
 
         {/* Boutons d'actions rapides du header */}
-        {/* <div className="flex items-center gap-2">
-          {activeTab === 'users' ? (
-            <Button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white">
-              <Plus className="h-4 w-4 mr-2" /> Ajouter un membre
-            </Button>
-          ) : (
-            <Button onClick={() => setIsCreateCodeOpen(true)} className="bg-teal-600 hover:bg-teal-700 text-white">
-              <KeyRound className="h-4 w-4 mr-2" /> Générer un code PC
-            </Button>
-          )}
-        </div> */}
       </div>
 
       {/* Barre d'onglets */}
       <div className="flex border-b border-gray-200">
         <button
           type="button"
-          onClick={() => setActiveTab('users')}
-          className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all ${
-            activeTab === 'users'
-              ? 'border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          }`}
+          className="flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg"
         >
           <Users className="h-4 w-4" />
           Membres du personnel
@@ -381,33 +267,16 @@ export default function UsersPage() {
             {pagination.total || personnels.length}
           </span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('invitations')}
-          className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all ${
-            activeTab === 'invitations'
-              ? 'border-teal-600 text-teal-700 bg-teal-50/50 rounded-t-lg'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          }`}
-        >
-          <KeyRound className="h-4 w-4" />
-          Codes d'invitation (Nouveaux PC)
-          <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-800">
-            {invitationCodes.filter(c => c.is_valid).length} actif(s)
-          </span>
-        </button>
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
-      {/* ONGLET 1 : MEMBRES DU PERSONNEL                                      */}
+      {/* MEMBRES DU PERSONNEL                                                 */}
       {/* ══════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'users' && (
         <Card>
           <CardHeader className="p-4 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <h2 className="text-lg font-bold text-gray-900">Liste des utilisateurs</h2>
-              <Button onClick={openCreate} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white">
+              <Button onClick={openCreate} disabled={!canWrite} title={!canWrite ? "Actions d'écriture restreintes (abonnement expiré)" : ""} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-50 disabled:cursor-not-allowed">
                 <Plus className="h-4 w-4" />
                 Ajouter un membre
               </Button>
@@ -420,13 +289,13 @@ export default function UsersPage() {
                   placeholder="Rechercher par nom/prénom/email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-10 pl-10 pr-4 rounded-md border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full h-10 pl-10 pr-4 rounded-md border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                 />
               </div>
               <select
                 value={posteFilter}
                 onChange={(e) => setPosteFilter(e.target.value)}
-                className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
               >
                 <option value="">Tous les postes</option>
                 {ROLES.map(p => (
@@ -531,198 +400,14 @@ export default function UsersPage() {
             </div>
           </CardContent>
 
-          {pagination.last_page > 1 && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between px-3 sm:px-4 py-3 border-t border-gray-200 gap-2">
-              <span className="text-sm text-gray-500 text-center sm:text-left">
-                Page {pagination.current_page} sur {pagination.last_page}
-              </span>
-              <div className="flex gap-2 justify-center sm:justify-end">
-                <button
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                  disabled={page <= 1}
-                  className="p-2 rounded-md text-gray-500 hover:text-teal-600 hover:bg-teal-50 disabled:opacity-30 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => setPage(p => Math.min(pagination.last_page, p + 1))}
-                  disabled={page >= pagination.last_page}
-                  className="p-2 rounded-md text-gray-500 hover:text-teal-600 hover:bg-teal-50 disabled:opacity-30 disabled:cursor-not-allowed"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            currentPage={page}
+            totalPages={pagination.last_page}
+            onPageChange={setPage}
+            totalItems={pagination.total}
+            itemName="membres"
+          />
         </Card>
-      )}
-
-      {/* ══════════════════════════════════════════════════════════════════════ */}
-      {/* ONGLET 2 : CODES D'INVITATION ÉTABLISSEMENT                           */}
-      {/* ══════════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'invitations' && (
-        <div className="space-y-6">
-          {/* Bannière explicative */}
-          <div className="bg-teal-50 border border-teal-200 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="p-2 bg-teal-600 text-white rounded-lg mt-0.5 flex-shrink-0">
-                <Laptop className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-teal-900">Comment connecter un nouvel ordinateur ?</h3>
-                <p className="text-sm text-teal-700 mt-0.5">
-                  Générez un code d'invitation ci-dessous et donnez-le à votre collaborateur. Sur son nouveau PC, il n'aura qu'à ouvrir la page de connexion établissement et saisir ce code pour lier directement le poste.
-                </p>
-              </div>
-            </div>
-            <Button
-              onClick={() => setIsCreateCodeOpen(true)}
-              className="bg-teal-600 hover:bg-teal-700 text-white flex-shrink-0 whitespace-nowrap shadow-sm"
-            >
-              <KeyRound className="h-4 w-4 mr-2" />
-              Nouveau Code d'accès
-            </Button>
-          </div>
-
-          {/* Tableau des codes */}
-          <Card>
-            <CardHeader className="p-4 sm:p-6 flex flex-row items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-gray-900">Codes d'invitation actifs et historiques</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Ces codes permettent de configurer l'accès établissement sur de nouveaux appareils</p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchInvitationCodes}
-                disabled={loadingCodes}
-                className="gap-1.5"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loadingCodes ? 'animate-spin' : ''}`} />
-                Actualiser
-              </Button>
-            </CardHeader>
-
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">Code d'invitation</th>
-                      <th className="px-4 py-3 font-semibold">Emplacement / Libellé</th>
-                      <th className="px-4 py-3 font-semibold">Utilisations</th>
-                      <th className="px-4 py-3 font-semibold">Validité</th>
-                      <th className="px-4 py-3 font-semibold">Statut</th>
-                      <th className="px-4 py-3 font-semibold">Créé par</th>
-                      <th className="px-4 py-3 font-semibold text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {loadingCodes ? (
-                      <tr>
-                        <td colSpan="7" className="px-4 py-8 text-center text-gray-500">
-                          <div className="flex items-center justify-center gap-2">
-                            <RefreshCw className="h-4 w-4 animate-spin text-teal-600" />
-                            <span>Chargement des codes...</span>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : invitationCodes.length === 0 ? (
-                      <tr>
-                        <td colSpan="7" className="px-4 py-12 text-center text-gray-400">
-                          <KeyRound className="h-8 w-8 mx-auto mb-2 opacity-40 text-teal-600" />
-                          <p className="font-medium text-gray-600">Aucun code d'invitation créé</p>
-                          <p className="text-xs text-gray-400 mt-1">Cliquez sur "Générer un code PC" pour autoriser un nouvel ordinateur.</p>
-                        </td>
-                      </tr>
-                    ) : (
-                      invitationCodes.map(codeItem => (
-                        <tr key={codeItem.id} className="hover:bg-gray-50/80 transition-colors">
-                          <td className="px-4 py-3 font-mono font-bold text-teal-700 whitespace-nowrap">
-                            <div className="flex items-center gap-2">
-                              <span className="bg-teal-50 border border-teal-200 px-2.5 py-1 rounded text-sm tracking-wider">
-                                {codeItem.code}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => copyToClipboard(codeItem.code)}
-                                title="Copier le code"
-                                className="p-1 rounded text-gray-400 hover:text-teal-600 hover:bg-teal-50 transition-colors"
-                              >
-                                {copiedCode === codeItem.code ? (
-                                  <Check className="h-4 w-4 text-green-600" />
-                                ) : (
-                                  <Copy className="h-4 w-4" />
-                                )}
-                              </button>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-gray-900 font-medium whitespace-nowrap">
-                            {codeItem.label || <span className="text-gray-400 font-normal italic">Sans libellé</span>}
-                          </td>
-                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                            <span className="font-semibold text-gray-900">{codeItem.usages_count}</span>
-                            <span className="text-gray-400"> / {codeItem.max_usages ? codeItem.max_usages : 'Illimité'}</span>
-                          </td>
-                          <td className="px-4 py-3 text-gray-600 text-xs whitespace-nowrap">
-                            {codeItem.expires_at ? (
-                              <div>
-                                <span>Expire le {new Date(codeItem.expires_at).toLocaleDateString('fr-FR')}</span>
-                                <div className="text-gray-400">{new Date(codeItem.expires_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</div>
-                              </div>
-                            ) : (
-                              <span className="text-teal-700 font-medium bg-teal-50 px-2 py-0.5 rounded-full">Permanent</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            {codeItem.status === 'actif' && (
-                              <Badge variant="success">Actif</Badge>
-                            )}
-                            {codeItem.status === 'inactif' && (
-                              <Badge variant="destructive">Désactivé</Badge>
-                            )}
-                            {codeItem.status === 'expire' && (
-                              <Badge variant="warning">Expiré</Badge>
-                            )}
-                            {codeItem.status === 'epuise' && (
-                              <Badge variant="secondary">Épuisé</Badge>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
-                            {codeItem.created_by?.nom_complet || '-'}
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleToggleCode(codeItem)}
-                                title={codeItem.is_active ? 'Désactiver le code' : 'Activer le code'}
-                                className={codeItem.is_active ? 'text-gray-400 hover:text-amber-600 hover:bg-amber-50' : 'text-gray-400 hover:text-green-600 hover:bg-green-50'}
-                              >
-                                <Power className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setConfirmDeleteCode(codeItem)}
-                                title="Supprimer"
-                                className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
 
       {/* ── Modal Création Membre du Personnel ── */}
       <Modal isOpen={modalMode === 'create'} onClose={closeModal} title="Ajouter un membre du personnel" size="lg">
@@ -788,7 +473,7 @@ export default function UsersPage() {
                 <select
                   value={form.poste}
                   onChange={e => handleChange('poste', e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                 >
                   {ROLES.map(p => (
                     <option key={p.value} value={p.value}>{p.label}</option>
@@ -830,7 +515,7 @@ export default function UsersPage() {
                 <select
                   value={form.poste}
                   onChange={e => handleChange('poste', e.target.value)}
-                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  className="w-full h-10 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                 >
                   {ROLES.map(p => (
                     <option key={p.value} value={p.value}>{p.label}</option>
@@ -843,7 +528,7 @@ export default function UsersPage() {
                   id="edit_is_active"
                   checked={form.is_active}
                   onChange={e => handleChange('is_active', e.target.checked)}
-                  className="rounded border-gray-300 text-teal-600 focus:ring-teal-500 h-4 w-4"
+                  className="rounded border-gray-300 text-slate-700 focus:ring-slate-400 h-4 w-4"
                 />
                 <label htmlFor="edit_is_active" className="text-sm font-medium text-gray-700">Compte actif</label>
               </div>
@@ -860,205 +545,7 @@ export default function UsersPage() {
         </form>
       </Modal>
 
-      {/* ── Modal Génération Code d'Invitation ── */}
-      <Modal isOpen={isCreateCodeOpen} onClose={() => setIsCreateCodeOpen(false)} title="Générer un code d'invitation (Connexion nouveau PC)">
-        <form onSubmit={handleCreateInvitationCode}>
-          <ModalBody>
-            <div className="space-y-4">
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 flex items-start gap-2">
-                <ShieldCheck className="h-4 w-4 text-teal-600 mt-0.5 flex-shrink-0" />
-                <span>Ce code permettra de lier un ordinateur à votre établissement sans partager le mot de passe principal.</span>
-              </div>
 
-              <div>
-                <Label htmlFor="codeLabel">Emplacement ou Description <span className="text-gray-400 text-xs">(optionnel)</span></Label>
-                <Input
-                  id="codeLabel"
-                  value={codeForm.label}
-                  onChange={e => setCodeForm(prev => ({ ...prev, label: e.target.value }))}
-                  placeholder="ex: PC Accueil, Ordinateur Salle 3, Portable Dr..."
-                  className="mt-1"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="codeDuration">Durée de validité</Label>
-                  <select
-                    id="codeDuration"
-                    value={codeForm.duration_days}
-                    onChange={e => setCodeForm(prev => ({ ...prev, duration_days: e.target.value }))}
-                    className="w-full h-10 mt-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  >
-                    <option value="1">24 heures (1 jour)</option>
-                    <option value="7">7 jours (1 semaine)</option>
-                    <option value="30">30 jours (1 mois)</option>
-                    <option value="90">90 jours (3 mois)</option>
-                    <option value="permanent">Permanent (Sans expiration)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <Label htmlFor="codeMaxUsages">Nombre d'utilisations</Label>
-                  <select
-                    id="codeMaxUsages"
-                    value={codeForm.max_usages}
-                    onChange={e => setCodeForm(prev => ({ ...prev, max_usages: e.target.value }))}
-                    className="w-full h-10 mt-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  >
-                    <option value="1">1 utilisation (Usage unique)</option>
-                    <option value="3">3 utilisations</option>
-                    <option value="5">5 utilisations</option>
-                    <option value="10">10 utilisations</option>
-                    <option value="unlimited">Illimité</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button type="button" variant="outline" onClick={() => setIsCreateCodeOpen(false)} disabled={submittingCode}>
-              Annuler
-            </Button>
-            <Button type="submit" loading={submittingCode} className="bg-teal-600 hover:bg-teal-700 text-white">
-              Générer le code
-            </Button>
-          </ModalFooter>
-        </form>
-      </Modal>
-
-      {/* ── Modal Succès Code Généré ── */}
-      <Modal isOpen={!!newGeneratedCode} onClose={() => setNewGeneratedCode(null)} title="Code d'invitation généré">
-        <ModalBody>
-          <div className="text-center py-3 space-y-4">
-            <div className="mx-auto w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center">
-              <Check className="h-6 w-6" />
-            </div>
-
-            <div>
-              <p className="text-sm text-gray-500">Transmettez ce code pour connecter le nouveau poste :</p>
-              <div className="mt-3 p-4 bg-teal-50 border-2 border-dashed border-teal-300 rounded-xl flex items-center justify-center gap-3">
-                <span className="font-mono text-2xl font-bold tracking-widest text-teal-800">
-                  {newGeneratedCode?.code}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard(newGeneratedCode?.code)}
-                  className="p-2 rounded-lg bg-white border border-teal-200 text-teal-700 hover:bg-teal-100 transition-colors shadow-sm"
-                  title="Copier le code"
-                >
-                  <Copy className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-600 text-left space-y-1">
-              <p className="font-semibold text-slate-800">Instructions pour le personnel :</p>
-              <ol className="list-decimal list-inside space-y-0.5">
-                <li>Ouvrir l'application sur le nouveau PC.</li>
-                <li>Sur la page de connexion, choisir l'onglet <strong>Code d'invitation</strong>.</li>
-                <li>Saisir <span className="font-mono font-bold text-teal-700">{newGeneratedCode?.code}</span> pour activer le poste.</li>
-              </ol>
-            </div>
-          </div>
-        </ModalBody>
-        <ModalFooter>
-          <Button onClick={() => setNewGeneratedCode(null)} className="w-full bg-teal-600 hover:bg-teal-700 text-white">
-            Terminé
-          </Button>
-        </ModalFooter>
-      </Modal>
-
-      {/* ── Modal Réinitialisation Mot de passe Personnel ── */}
-      <Modal isOpen={!!confirmReset} onClose={() => setConfirmReset(null)} title="Réinitialiser le mot de passe">
-        <form onSubmit={handleResetPassword}>
-          <ModalBody>
-            <p className="text-sm text-gray-600 mb-4">
-              Nouveau mot de passe pour <strong>{formatPersonName(confirmReset)}</strong> :
-            </p>
-            <div className="space-y-4">
-              <div>
-                <Label>Nouveau mot de passe</Label>
-                <div className="relative">
-                  <Input 
-                    type={showResetPwd ? 'text' : 'password'} 
-                    value={resetPwd} 
-                    onChange={e => setResetPwd(e.target.value)} 
-                    placeholder="Min. 6 caractères" 
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowResetPwd(!showResetPwd)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    {showResetPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <Label>Confirmer le mot de passe</Label>
-                <div className="relative">
-                  <Input 
-                    type={showResetPwdConfirm ? 'text' : 'password'} 
-                    value={resetPwdConfirm} 
-                    onChange={e => setResetPwdConfirm(e.target.value)} 
-                    placeholder="Répéter le mot de passe" 
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowResetPwdConfirm(!showResetPwdConfirm)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    {showResetPwdConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button type="button" variant="outline" onClick={() => setConfirmReset(null)} disabled={submitting}>
-              Annuler
-            </Button>
-            <Button type="submit" loading={submitting} className="bg-amber-600 hover:bg-amber-700 text-white">
-              Réinitialiser
-            </Button>
-          </ModalFooter>
-        </form>
-      </Modal>
-
-      {/* ── Modals de confirmation Personnel ── */}
-      <ConfirmModal
-        isOpen={!!confirmToggle}
-        onClose={() => setConfirmToggle(null)}
-        onConfirm={handleToggle}
-        title={isActive(confirmToggle || {}) ? 'Désactiver le compte' : 'Activer le compte'}
-        message={`Êtes-vous sûr de vouloir ${isActive(confirmToggle || {}) ? 'désactiver' : 'activer'} le compte de ${confirmToggle?.nom_complet || confirmToggle?.nom} ?`}
-        confirmLabel={isActive(confirmToggle || {}) ? 'Désactiver' : 'Activer'}
-        confirmVariant={isActive(confirmToggle || {}) ? 'danger' : 'primary'}
-      />
-
-      <ConfirmModal
-        isOpen={!!confirmDelete}
-        onClose={() => setConfirmDelete(null)}
-        onConfirm={handleDelete}
-        title="Supprimer le membre"
-        message={`Êtes-vous sûr de vouloir supprimer définitivement ${confirmDelete?.nom_complet || confirmDelete?.nom} ? Cette action est irréversible.`}
-        confirmLabel="Supprimer"
-        confirmVariant="danger"
-      />
-
-      {/* ── Modal de confirmation Code ── */}
-      <ConfirmModal
-        isOpen={!!confirmDeleteCode}
-        onClose={() => setConfirmDeleteCode(null)}
-        onConfirm={handleDeleteCode}
-        title="Supprimer le code d'invitation"
-        message={`Êtes-vous sûr de vouloir supprimer le code ${confirmDeleteCode?.code} ? Les ordinateurs tentant d'utiliser ce code ne pourront plus se connecter.`}
-        confirmLabel="Supprimer le code"
-        confirmVariant="danger"
-      />
 
     </div>
   );

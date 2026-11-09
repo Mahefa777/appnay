@@ -73,6 +73,13 @@ class AuthService {
     // Intercepteur de requête : ajouter le token personnel ou JWT + établissement
     apiClient.interceptors.request.use(
       (config) => {
+        // Pour les routes d'authentification publique / login, ne jamais envoyer d'anciens headers de session
+        if (config.url?.includes('/personnel/login') || config.url?.includes('/admin/login')) {
+          delete config.headers['Authorization'];
+          delete config.headers['X-Etablissement-Id'];
+          delete config.headers['X-Etablissement-Token'];
+          return config;
+        }
         // Détecter les routes SuperAdmin
         const isSuperAdminRoute =
           config.url?.startsWith('/admin/etablissements') ||
@@ -88,14 +95,14 @@ class AuthService {
         
         let token;
         if (isSuperAdminRoute) {
-          // Priorité absolue au token SuperAdmin
-          token = localStorage.getItem('jwt_token') || localStorage.getItem('personnel_token') || localStorage.getItem('etablissement_token');
+          // Exclusif au token SuperAdmin
+          token = localStorage.getItem('jwt_token');
         } else if (isEtablissementRoute || isSubscriptionRoute) {
           // Pour les routes établissement et abonnement, priorité au token établissement
           token = localStorage.getItem('etablissement_token');
         } else {
           // Pour les autres routes, priorité au personnel_token
-          token = localStorage.getItem('personnel_token') || this.getToken() || localStorage.getItem('etablissement_token');
+          token = localStorage.getItem('personnel_token') || localStorage.getItem('etablissement_token');
         }
         
         if (token) {
@@ -176,9 +183,16 @@ class AuthService {
         // Ne pas déconnecter automatiquement pour les routes d'établissement
         const isEtablissementRoute = error.config?.url?.includes('/etablissement/');
         if (error.response?.status === 401 && !error.config.url.includes('/auth/login') && !isEtablissementRoute) {
-          this.clearAuth();
-          localStorage.removeItem('personnel_token');
-          localStorage.removeItem('personnel_data');
+          const isSuperAdmin =
+            error.config?.url?.startsWith('/admin/') ||
+            (typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52'));
+
+          if (isSuperAdmin) {
+            this.clearAuth();
+          } else {
+            localStorage.removeItem('personnel_token');
+            localStorage.removeItem('personnel_data');
+          }
           dispatchRedirectToLogin();
         }
 
@@ -214,9 +228,7 @@ class AuthService {
         // Stocker le token et l'utilisateur
         this.setToken(token);
         this.setUser(user);
-        // Nettoyer le token personnel pour éviter les interférences
-        localStorage.removeItem('personnel_token');
-        localStorage.removeItem('personnel_data');
+        
         
         return {
           success: true,
@@ -240,15 +252,18 @@ class AuthService {
   // Déconnexion
   async logout() {
     try {
-      if (this.token) {
-        await apiClient.post('/auth/logout');
+      const token = this.getToken();
+      if (token) {
+        await apiClient.post('/auth/logout', {}, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
       }
     } catch (error) {
       // Silencieux : le token peut déjà être invalide
     } finally {
       this.clearAuth();
-      localStorage.removeItem('personnel_token');
-      localStorage.removeItem('personnel_data');
     }
   }
 
@@ -353,6 +368,10 @@ class AuthService {
     this.user = null;
     localStorage.removeItem('jwt_token');
     localStorage.removeItem('user');
+    localStorage.removeItem('super_admin_token');
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem('super_admin_token');
+    }
   }
 
   // Vérifier si l'utilisateur a un rôle spécifique

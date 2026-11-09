@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import Pagination from '../components/ui/Pagination.jsx';
 import { 
   Search, 
   Calendar, 
@@ -7,8 +8,7 @@ import {
   Clock, 
   CheckCircle, 
   XCircle, 
-  FileText, 
-  RefreshCw,
+  FileText,
   User,
   CreditCard,
   Plus,
@@ -207,12 +207,6 @@ export default function CareSessionsPage() {
             Suivi centralisé des activités médicales et transmission directe vers la facturation.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchSessions} disabled={loading}>
-            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
-        </div>
       </div>
 
       {/* Filtres */}
@@ -222,7 +216,7 @@ export default function CareSessionsPage() {
             <select
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-              className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
             >
               <option value="">Tous les statuts</option>
               <option value="open">En cours (open)</option>
@@ -328,19 +322,11 @@ export default function CareSessionsPage() {
       </Card>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex justify-between items-center text-sm text-slate-500">
-          <span>Page {page} sur {totalPages}</span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              <ChevronLeft className="w-4 h-4 mr-1" /> Précédent
-            </Button>
-            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-              Suivant <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+      />
 
       {/* Modal Timeline */}
       {isTimelineOpen && selectedSession && (

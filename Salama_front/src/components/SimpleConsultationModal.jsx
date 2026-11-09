@@ -25,6 +25,8 @@ import { usePersonnel } from '../contexts/PersonnelContext.jsx';
 import { useEtablissement } from '../contexts/EtablissementContext.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
+import { useOffline } from '../contexts/OfflineContext.jsx';
+import { useCrashRecovery, CrashRecoveryPrompt, AutoSaveStatus } from '../hooks/useCrashRecovery.jsx';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { apiService } from '../services/apiService.js';
 import { toast } from 'sonner';
@@ -114,6 +116,23 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
   // FIX 1: useRef to track if editingConsultation has already been applied,
   // avoiding an infinite loop caused by formData being in the dependency array.
   const editingAppliedRef = useRef(null);
+  const { isSecoursMode, addToQueue } = useOffline();
+
+  // Crash Recovery : Sauvegarde automatique toutes les 15s face aux coupures de courant
+  const {
+    hasDraft,
+    draftInfo,
+    lastSaved,
+    restoreDraft,
+    discardDraft,
+    clearDraft,
+  } = useCrashRecovery({
+    formKey: 'consultation_entry',
+    formData,
+    onRestore: (restored) => setFormData(prev => ({ ...prev, ...restored })),
+    isEditing: !!editingConsultation,
+    enabled: isOpen,
+  });
 
   const resetForm = useCallback(() => {
     setFormData(buildInitialFormData(personnel?.id, personnel?.nom_complet));
@@ -880,7 +899,7 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
                       value={formData.statut}
                       onChange={e => handleInputChange('statut', e.target.value)}
                       disabled={loading}
-                      className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
                     >
                       <option value="consultation_generale">Consultation générale</option>
                       <option value="hospitalise">Hospitalisé</option>

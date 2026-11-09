@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ConfirmModal } from '../components/ui/Modal.jsx';
-import { Building2, Users, Package, Phone, Mail, MapPin, Clock, Plus, Search, Edit2, Trash2, Eye, ToggleLeft, ToggleRight, UserPlus, RefreshCw } from 'lucide-react';
+import { Building2, Users, Package, Phone, Mail, MapPin, Clock, Plus, Search, Edit2, Trash2, Eye, ToggleLeft, ToggleRight, UserPlus } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -296,10 +296,6 @@ export default function PharmacyPage() {
           <p className="text-gray-500">Gestion des pharmacies, pharmaciens et leurs informations.</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={fetchPharmacies} disabled={loading} className="flex items-center gap-2">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
               <Button className="bg-teal-600 hover:bg-teal-700">
@@ -411,9 +407,6 @@ export default function PharmacyPage() {
         <div className="text-sm text-gray-500">
           {filteredPharmacies.length} pharmacie{filteredPharmacies.length > 1 ? 's' : ''}
         </div>
-        <Button variant="outline" onClick={resetFilters} size="sm">
-          Réinitialiser
-        </Button>
       </div>
 
       <div className="grid gap-4">

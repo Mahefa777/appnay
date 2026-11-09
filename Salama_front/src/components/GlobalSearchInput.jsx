@@ -128,7 +128,7 @@ export default function GlobalSearchInput() {
           onFocus={handleFocus}
           onBlur={handleBlur}
           placeholder="Rechercher..."
-          className="w-full pl-8 sm:pl-9 pr-3 sm:pr-4 py-1.5 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
+          className="w-full pl-8 sm:pl-9 pr-3 sm:pr-4 py-1.5 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400 transition-all"
         />
         {isLoading && (
           <div className="absolute right-2.5 sm:right-3 top-1/2 transform -translate-y-1/2">
