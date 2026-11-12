@@ -117,6 +117,15 @@ class AnalyseRegistreController extends Controller
                 $validated['montant'] = $examens
                     ? $this->montantAutomatique($examens, (int) ($validated['etablissement_id'] ?? 1))
                     : 0.00;
+
+                // Si les examens saisis n'ont pas de tarif individuel au catalogue,
+                // appliquer le tarif de base pour analyse de laboratoire (LABO-ANALYSE)
+                if ((float) $validated['montant'] <= 0 && !empty($examens)) {
+                    $baseLabo = app(BillingCatalogService::class)->findService('LABO-ANALYSE', (int) ($validated['etablissement_id'] ?? 1));
+                    if ($baseLabo && (float) $baseLabo->price > 0) {
+                        $validated['montant'] = (float) $baseLabo->price;
+                    }
+                }
             }
 
             // ── Résolution / Rattachement Patient & Session de soins ──
@@ -179,30 +188,37 @@ class AnalyseRegistreController extends Controller
 
             $analyse = AnalyseRegistre::create($this->normalizeNumericAttributes($validated, ['age', 'montant']));
 
-            // Ajouter les examens et enregistrer les prestations unitaires
+            // Ajouter les examens
             if ($request->has('examens') && is_array($request->get('examens'))) {
                 foreach ($request->get('examens') as $examenData) {
                     if (!empty($examenData['nom_examen'])) {
                         $examenData['analyse_registre_id'] = $analyse->id;
-                        $examen = AnalyseRegistreExamen::create($examenData);
+                        AnalyseRegistreExamen::create($examenData);
+                    }
+                }
+            }
 
-                        // Si une session est active, créer le BillingItem pour chaque examen individuel
-                        if ($session) {
-                            try {
-                                $this->billableItemService->registerAct(
-                                    $session,
-                                    $examen,
-                                    'Examen: ' . $examen->nom_examen,
-                                    $examen->service_code ?? $examen->nom_examen,
-                                    1,
-                                    null,
-                                    null,
-                                    $personnel?->id
-                                );
-                            } catch (\Exception $e) {
-                                \Log::warning('Billing item registration failed for exam: ' . $e->getMessage());
-                            }
-                        }
+            // Enregistrer UN BillingItem global pour l'analyse entière
+            // (utilise le montant de l'analyse plutôt que de chercher chaque examen
+            //  dans le catalogue de services, ce qui donnait 0 Ar pour les examens libres)
+            if ($session) {
+                $montantAnalyse = (float) ($analyse->montant ?? 0.0);
+                if ($montantAnalyse > 0) {
+                    try {
+                        $typeLabel = $analyse->type_analyse ?? 'Médicale';
+                        $serviceCode = 'ANALYSE-' . strtoupper(preg_replace('/[^A-Z0-9]/i', '', substr($typeLabel, 0, 10)));
+                        $this->billableItemService->registerAct(
+                            $session,
+                            $analyse,
+                            'Analyse ' . $typeLabel,
+                            $serviceCode,
+                            1,
+                            $montantAnalyse,
+                            null,
+                            $personnel?->id
+                        );
+                    } catch (\Exception $e) {
+                        \Log::warning('Billing item registration failed for analyse: ' . $e->getMessage());
                     }
                 }
             }

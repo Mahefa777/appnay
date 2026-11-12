@@ -256,6 +256,7 @@ Route::prefix('care-sessions')->group(function () {
     Route::post('/{id}/close', [App\Http\Controllers\Api\CareSessionController::class, 'close']);
     Route::post('/{id}/cancel', [App\Http\Controllers\Api\CareSessionController::class, 'cancel']);
     Route::post('/{id}/generate-invoice', [App\Http\Controllers\Api\InvoiceController::class, 'generateFromSession']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\CareSessionController::class, 'destroy']);
 });
 
 // ── ÉLÉMENTS FACTURABLES (BILLING ITEMS) ──

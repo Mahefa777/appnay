@@ -40,6 +40,7 @@ class StandardServiceCatalog
             ['code' => 'GE-TEST', 'name' => 'Goutte Épaisse / TDR Paludisme', 'category' => 'Laboratoire', 'price' => 8000.00, 'duration_minutes' => 15, 'description' => 'Dépistage du paludisme'],
             ['code' => 'ECBU', 'name' => 'Examen Cytobactériologique des Urines (ECBU)', 'category' => 'Laboratoire', 'price' => 18000.00, 'duration_minutes' => 20, 'description' => 'Analyse microbiologique urinaire'],
             ['code' => 'TP-INR', 'name' => 'Taux de Prothrombine / INR', 'category' => 'Laboratoire', 'price' => 12000.00, 'duration_minutes' => 15, 'description' => 'Bilan de coagulation'],
+            ['code' => 'LABO-ANALYSE', 'name' => 'Examen de laboratoire / Analyse', 'category' => 'Laboratoire', 'price' => 15000.00, 'duration_minutes' => 15, 'description' => 'Tarif de base analyse et laboratoire médical'],
 
             // Échographie
             ['code' => 'ECHO-OBST', 'name' => 'Échographie Obstétricale', 'category' => 'Échographie & Maternité', 'price' => 25000.00, 'duration_minutes' => 20, 'description' => 'Échographie de suivi de grossesse'],

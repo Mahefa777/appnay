@@ -319,7 +319,11 @@ class MedicineController extends Controller
                 'personnes'  => (clone $query)->whereNotNull('personnel_id')->distinct()->count('personnel_id'),
             ];
 
-            $perPage    = min(200, max(5, (int) $request->get('per_page', 25)));
+            if ($request->boolean('all') || $request->get('all') == '1' || $request->get('per_page') == -1) {
+                $perPage = max(1, $stats['total']);
+            } else {
+                $perPage = min(200, max(5, (int) $request->get('per_page', 25)));
+            }
             $movements  = $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
 
             // Mise en forme : date + heure séparées, acte, personnel, variation

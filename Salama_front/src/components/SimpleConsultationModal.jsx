@@ -161,8 +161,8 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
       motif: editingConsultation.reason || editingConsultation.motif || '',
       date_consultation: cleanDate || new Date().toISOString().split('T')[0],
       heure_consultation: cleanTime,
-      montant: editingConsultation.consultation_fee || '',
-      statut_paiement: editingConsultation.payment_status || 'paye',
+      montant: editingConsultation.montant || editingConsultation.consultation_fee || '',
+      statut_paiement: editingConsultation.statut_paiement || editingConsultation.payment_status || 'paye',
       // Champs médicaux
       glycemie: editingConsultation.glycemie || '',
       tdr: editingConsultation.tdr || '',
@@ -322,7 +322,9 @@ export default function SimpleConsultationModal({ isOpen, onClose, onSuccess, ed
         hdm: formData.hdm,
         cat: formData.cat,
         consultation_fee: formData.montant ? Number(formData.montant) : null,
+        montant: formData.montant ? Number(formData.montant) : null,
         payment_status: formData.statut_paiement,
+        statut_paiement: formData.statut_paiement,
         
         // Champs médicaux supplémentaires
         glycemie: formData.glycemie || null,

@@ -34,6 +34,24 @@ class CareSessionController extends Controller
             $query->whereDate('opened_at', $request->get('date'));
         }
 
+        if ($request->filled('date_from')) {
+            $query->whereDate('opened_at', '>=', $request->get('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('opened_at', '<=', $request->get('date_to'));
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->get('search');
+            $query->whereHas('patient', function ($q) use ($search) {
+                $q->where('nom', 'like', "%{$search}%")
+                  ->orWhere('prenom', 'like', "%{$search}%")
+                  ->orWhereRaw("CONCAT(nom, ' ', prenom) LIKE ?", ["%{$search}%"])
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
         $sessions = $query->orderBy('opened_at', 'desc')->paginate($request->get('per_page', 15));
 
         return response()->json([
@@ -178,6 +196,31 @@ class CareSessionController extends Controller
             'success' => true,
             'data' => $updated,
             'message' => 'Session annulée',
+        ]);
+    }
+
+    /**
+     * Supprimer définitivement une session de soins.
+     * Seules les sessions annulées ou sans facture peuvent être supprimées.
+     */
+    public function destroy($id): JsonResponse
+    {
+        $session = CareSession::with('invoices')->findOrFail($id);
+
+        // Sécurité : interdire la suppression si une facture est déjà émise
+        if ($session->invoices && $session->invoices->count() > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Impossible de supprimer une session ayant des factures associées.',
+            ], 422);
+        }
+
+        $session->billingItems()->delete();
+        $session->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Session supprimée avec succès.',
         ]);
     }
 }

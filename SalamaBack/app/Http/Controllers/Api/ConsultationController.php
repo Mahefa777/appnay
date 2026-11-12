@@ -257,8 +257,11 @@ class ConsultationController extends Controller
         // valeur nulle était exclue de tous les agrégats (recettes, taux de
         // paiement, mouvements).
         if (empty($validated['statut_paiement'])) {
-            $validated['statut_paiement'] = 'impaye';
+            $validated['statut_paiement'] = !empty($validated['payment_status'])
+                ? $validated['payment_status']
+                : 'impaye';
         }
+        $validated['payment_status'] = $validated['statut_paiement'];
 
         $consultation = Consultation::create($validated);
 
@@ -392,6 +395,12 @@ class ConsultationController extends Controller
         }
     } catch (\Exception $e) {
         \Log::warning('Patient update failed: ' . $e->getMessage());
+    }
+
+    if (!empty($validated['payment_status']) && empty($validated['statut_paiement'])) {
+        $validated['statut_paiement'] = $validated['payment_status'];
+    } elseif (!empty($validated['statut_paiement']) && empty($validated['payment_status'])) {
+        $validated['payment_status'] = $validated['statut_paiement'];
     }
 
     $consultation->update($this->normalizeNumericAttributes($validated));

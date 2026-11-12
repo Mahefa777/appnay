@@ -87,7 +87,7 @@ export default function AnalyseRegistreModal({
     if (editingAnalyse) {
       setFormData({
         patient_id: editingAnalyse.patient_id || '',
-        date_analyse: editingAnalyse.date_analyse || new Date().toISOString().split('T')[0],
+        date_analyse: (editingAnalyse.date_analyse ? (editingAnalyse.date_analyse.includes('T') ? editingAnalyse.date_analyse.split('T')[0] : editingAnalyse.date_analyse.split(' ')[0]) : '') || new Date().toISOString().split('T')[0],
         nom: editingAnalyse.nom || '',
         prenom: editingAnalyse.prenom || '',
         age: editingAnalyse.age || '',
@@ -421,6 +421,21 @@ export default function AnalyseRegistreModal({
                   placeholder="Ex: Lot IVB 24 Mahamasina"
                   value={formData.adresse}
                   onChange={e => handleChange('adresse', e.target.value)}
+                  disabled={loading}
+                  className="mt-1.5 bg-white"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="montant" className="text-xs font-semibold text-gray-700">
+                  Montant ({devise || 'Ar'})
+                </Label>
+                <Input
+                  id="montant"
+                  type="number"
+                  placeholder="Automatique ou personnalisé"
+                  value={formData.montant}
+                  onChange={e => handleChange('montant', e.target.value)}
                   disabled={loading}
                   className="mt-1.5 bg-white"
                 />

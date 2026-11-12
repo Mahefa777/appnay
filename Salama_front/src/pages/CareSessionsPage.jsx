@@ -14,7 +14,8 @@ import {
   Plus,
   Download,
   FileType,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Trash2
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -40,6 +41,15 @@ export default function CareSessionsPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [searchPatient, setSearchPatient] = useState('');
+
+  // Delete confirm state
+  const [sessionToDelete, setSessionToDelete] = useState(null);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   // Timeline modal state
   const [selectedSession, setSelectedSession] = useState(null);
   const [timelineData, setTimelineData] = useState(null);
@@ -57,6 +67,9 @@ export default function CareSessionsPage() {
     try {
       const res = await apiService.getCareSessions({
         status: statusFilter || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        search: searchPatient || undefined,
         page,
         per_page: 15,
       });
@@ -70,7 +83,7 @@ export default function CareSessionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, page]);
+  }, [statusFilter, page, dateFrom, dateTo, searchPatient]);
 
   useEffect(() => {
     fetchSessions();
@@ -116,6 +129,26 @@ export default function CareSessionsPage() {
       }
     } catch (err) {
       toast.error('Erreur lors de la clôture');
+    }
+  };
+
+  const handleDeleteSession = async () => {
+    if (!sessionToDelete) return;
+    setDeleting(true);
+    try {
+      const res = await apiService.deleteCareSession(sessionToDelete.id);
+      if (res.success) {
+        toast.success('Session supprimée avec succès');
+        setIsDeleteOpen(false);
+        setSessionToDelete(null);
+        fetchSessions();
+      } else {
+        toast.error(res.message || 'Erreur lors de la suppression');
+      }
+    } catch (err) {
+      toast.error('Erreur lors de la suppression');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -213,6 +246,12 @@ export default function CareSessionsPage() {
       <Card>
         <CardContent className="p-4 flex flex-wrap gap-4 items-center justify-between">
           <div className="flex flex-wrap gap-3 items-center flex-1">
+            <Input
+              placeholder="Rechercher un patient..."
+              value={searchPatient}
+              onChange={(e) => { setSearchPatient(e.target.value); setPage(1); }}
+              className="w-52 h-9 text-sm"
+            />
             <select
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
@@ -224,6 +263,30 @@ export default function CareSessionsPage() {
               <option value="closed">Clôturées</option>
               <option value="cancelled">Annulées</option>
             </select>
+            <div className="flex items-center gap-2">
+              <label className="text-xs text-slate-500 whitespace-nowrap">Du</label>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+                className="border border-slate-200 rounded-lg px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
+              />
+              <label className="text-xs text-slate-500 whitespace-nowrap">Au</label>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+                className="border border-slate-200 rounded-lg px-2 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400/20 focus:border-slate-400"
+              />
+            </div>
+            {(searchPatient || statusFilter || dateFrom || dateTo) && (
+              <button
+                onClick={() => { setSearchPatient(''); setStatusFilter(''); setDateFrom(''); setDateTo(''); setPage(1); }}
+                className="text-xs text-slate-400 hover:text-slate-600 underline"
+              >
+                Réinitialiser
+              </button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -312,6 +375,17 @@ export default function CareSessionsPage() {
                           Facture
                         </Button>
                       )}
+                      {canManageInvoices() && !session.invoices?.length && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-red-600 border-red-200 hover:bg-red-50"
+                          onClick={() => { setSessionToDelete(session); setIsDeleteOpen(true); }}
+                          title="Supprimer la session"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -358,7 +432,28 @@ export default function CareSessionsPage() {
                     <div key={item.id} className="flex justify-between items-center p-3 rounded-lg border border-slate-100 bg-slate-50/50">
                       <div>
                         <div className="font-medium text-sm text-slate-800">{item.label}</div>
-                        <div className="text-xs text-slate-400">Quantité : {item.quantity} | Statut : {item.status}</div>
+                        <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
+                          <span>Quantité : {item.quantity}</span>
+                          <span>•</span>
+                          <span>Statut :</span>
+                          {item.status === 'paid' ? (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-emerald-100 text-emerald-800">
+                              Payé
+                            </span>
+                          ) : item.status === 'invoiced' ? (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-blue-100 text-blue-800">
+                              Facturé
+                            </span>
+                          ) : item.status === 'pending' ? (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-100 text-amber-800">
+                              En attente
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700">
+                              {item.status}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       {canViewPrices() && (
                         <div className="text-sm font-bold text-slate-900">
@@ -382,7 +477,26 @@ export default function CareSessionsPage() {
                     <div key={inv.id} className="flex justify-between items-center p-3 rounded-lg border border-emerald-100 bg-emerald-50/30">
                       <div>
                         <div className="font-mono text-xs font-bold text-emerald-800">{inv.invoice_number}</div>
-                        <div className="text-xs text-slate-500">Statut : {inv.status}</div>
+                        <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                            <span>Statut :</span>
+                            {inv.status === 'paid' || inv.status === 'paye' ? (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-emerald-100 text-emerald-800">
+                                Payée
+                              </span>
+                            ) : inv.status === 'partially_paid' ? (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-100 text-amber-800">
+                                Partiellement payée
+                              </span>
+                            ) : inv.status === 'draft' ? (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700">
+                                Brouillon
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-blue-100 text-blue-800">
+                                {inv.status}
+                              </span>
+                            )}
+                          </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="text-right">
@@ -454,6 +568,19 @@ export default function CareSessionsPage() {
           confirmVariant="primary"
         />
       )}
+      {/* Modal Confirmation Suppression */}
+      {isDeleteOpen && sessionToDelete && (
+        <ConfirmModal
+          isOpen={isDeleteOpen}
+          onClose={() => { setIsDeleteOpen(false); setSessionToDelete(null); }}
+          onConfirm={handleDeleteSession}
+          title="Supprimer la session"
+          message={`Êtes-vous sûr de vouloir supprimer définitivement la session ${sessionToDelete.session_number} ? Cette action est irréversible.`}
+          confirmText={deleting ? 'Suppression...' : 'Supprimer'}
+          confirmVariant="danger"
+        />
+      )}
+
       {/* Modal Export de facture — choix du format (PDF / Word) */}
       {exportSession && (
         <Modal

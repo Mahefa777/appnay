@@ -104,6 +104,34 @@ export default function HistoriqueMouvementsModal({ open, onOpenChange }) {
     'Poste': capitalizeWords(m.personnel?.poste_libelle || ''),
   }));
 
+  const fetchAllExportRows = async () => {
+    try {
+      const params = { all: 1, per_page: 5000 };
+      if (search.trim()) params.search = search.trim();
+      if (type) params.type = type;
+      if (dateFrom) params.date_from = dateFrom;
+      if (dateTo) params.date_to = dateTo;
+
+      const res = await apiService.getAllMedicineStockMovements(params);
+      const list = (res?.success && res.data?.data) ? res.data.data : movements;
+      return list.map((m) => ({
+        'Date': fmtDate(m.date),
+        'Heure': m.heure || '',
+        'Médicament': m.medicine,
+        'Acte': m.type_libelle || m.type,
+        'Quantité': m.quantite,
+        'Stock avant': m.stock_avant,
+        'Stock après': m.stock_apres,
+        'Motif': m.motif || '',
+        'Effectué par': capitalizeWords(m.personnel_libelle),
+        'Poste': capitalizeWords(m.personnel?.poste_libelle || ''),
+      }));
+    } catch (err) {
+      console.error('Error fetching full movements for export:', err);
+      return exportRows;
+    }
+  };
+
   const statsCards = stats
     ? [
         { label: 'Mouvements', value: fmtNombre(stats.total), sub: 'Total', icon: History, color: 'text-gray-900', bg: 'bg-gray-100' },
@@ -119,14 +147,30 @@ export default function HistoriqueMouvementsModal({ open, onOpenChange }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-8">
-            <History className="h-5 w-5 text-blue-600" />
-            Historique complet des mouvements de médicaments
-          </DialogTitle>
-          <p className="text-sm text-gray-500 mt-1">
-            Tous les actes d'entrée, de sortie et d'ajustement du stock, avec le personnel
-            responsable, la date et l'heure.
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-8">
+            <div>
+              <DialogTitle className="flex items-center gap-2">
+                <History className="h-5 w-5 text-blue-600" />
+                Historique complet des mouvements de médicaments
+              </DialogTitle>
+              <p className="text-sm text-gray-500 mt-1">
+                Tous les actes d'entrée, de sortie et d'ajustement du stock, avec le personnel
+                responsable, la date et l'heure.
+              </p>
+            </div>
+            {total > 0 && (
+              <ExportButton
+                getData={fetchAllExportRows}
+                data={exportRows}
+                fileName="historique-mouvements-medicaments"
+                title="Historique des mouvements de médicaments"
+                variant="outline"
+                size="sm"
+                label="Exporter"
+                direction="down"
+              />
+            )}
+          </div>
         </DialogHeader>
 
         {/* Filtres */}
@@ -254,12 +298,15 @@ export default function HistoriqueMouvementsModal({ open, onOpenChange }) {
             </p>
             {movements.length > 0 && (
               <ExportButton
+                getData={fetchAllExportRows}
                 data={exportRows}
                 fileName="historique-mouvements-medicaments"
                 title="Historique des mouvements de médicaments"
                 variant="outline"
                 size="sm"
                 label="Exporter"
+                direction="up"
+                align="left"
               />
             )}
           </div>

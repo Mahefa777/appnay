@@ -1858,6 +1858,15 @@ class ApiService {
     }
   }
 
+  async deleteCareSession(id) {
+    try {
+      const response = await apiClient.delete(`/care-sessions/${id}`);
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   // ============= CATALOGUE & TARIFS (ADMIN/GÉRANT) =============
 
   async getBillingCatalog() {

@@ -89,7 +89,30 @@ class InvoiceService
                 throw new Exception('Impossible de générer un numéro de facture unique. Réessayez.');
             }
 
-            // Créer les InvoiceItem et marquer les BillingItem comme 'invoiced'
+            // Déterminer si les prestations rattachées à ces billing_items ont déjà été marquées comme payées
+            $allPaidAmount = 0.0;
+            foreach ($items as $item) {
+                $isSourcePaid = false;
+                if ($item->source_type && $item->source_id) {
+                    try {
+                        $source = $item->source_type::find($item->source_id);
+                        if ($source) {
+                            $statut = $source->statut_paiement ?? $source->payment_status ?? null;
+                            if (in_array($statut, ['paye', 'paid', 'payee'])) {
+                                $isSourcePaid = true;
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        // ignore
+                    }
+                }
+
+                if ($isSourcePaid) {
+                    $allPaidAmount += (float) $item->total_amount;
+                }
+            }
+
+            // Créer les InvoiceItem
             foreach ($items as $item) {
                 InvoiceItem::create([
                     'invoice_id' => $invoice->id,
@@ -100,8 +123,40 @@ class InvoiceService
                     'unit_price' => $item->unit_price,
                     'total_amount' => $item->total_amount,
                 ]);
+            }
 
-                $item->update(['status' => 'invoiced']);
+            // Si les prestations sources étaient déjà réglées / payées
+            if ($allPaidAmount > 0) {
+                $actualPaid = min($totalAmount, $allPaidAmount);
+                $isFullPaid = ($actualPaid >= $totalAmount);
+
+                $invoice->update([
+                    'paid_amount' => $actualPaid,
+                    'status'      => $isFullPaid ? 'paid' : 'partially_paid',
+                ]);
+
+                // Créer le règlement correspondant dans la table des paiements (Mouvements & Caisse)
+                \App\Models\Payment::create([
+                    'etablissement_id'      => $session->etablissement_id,
+                    'invoice_id'            => $invoice->id,
+                    'patient_id'            => $session->patient_id,
+                    'amount'                => $actualPaid,
+                    'payment_date'          => now(),
+                    'payment_method'        => 'cash',
+                    'transaction_reference' => 'PAY-' . date('Ymd') . '-' . str_pad($invoice->id, 5, '0', STR_PAD_LEFT),
+                    'status'                => 'completed',
+                    'notes'                 => 'Règlement enregistré lors de la session de soins (prestation déjà marquée payée)',
+                    'created_by'            => $userId,
+                ]);
+
+                // Mettre à jour le statut des billing items
+                foreach ($items as $item) {
+                    $item->update(['status' => $isFullPaid ? 'paid' : 'invoiced']);
+                }
+            } else {
+                foreach ($items as $item) {
+                    $item->update(['status' => 'invoiced']);
+                }
             }
 
             $this->auditService->log(

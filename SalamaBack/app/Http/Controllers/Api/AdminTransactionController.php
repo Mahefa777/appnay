@@ -307,8 +307,46 @@ class AdminTransactionController extends Controller
                     $model = Invoice::where('id', $id)
                         ->when($etabId, fn($q) => $q->where('etablissement_id', $etabId))
                         ->firstOrFail();
-                    $newStatus = in_array($request->statut, ['paye', 'paid', 'payee']) ? 'paid' : 'unpaid';
-                    $model->update(['status' => $newStatus]);
+                    $isPaye = in_array($request->statut, ['paye', 'paid', 'payee']);
+                    if ($isPaye) {
+                        $model->update([
+                            'status'      => 'paid',
+                            'paid_amount' => $model->total_amount,
+                        ]);
+
+                        // Enregistrer un paiement si aucun n'existe ou si non réglé
+                        if ($model->payments()->count() === 0) {
+                            Payment::create([
+                                'etablissement_id'      => $model->etablissement_id,
+                                'invoice_id'            => $model->id,
+                                'patient_id'            => $model->patient_id,
+                                'amount'                => $model->total_amount,
+                                'payment_date'          => now(),
+                                'payment_method'        => 'cash',
+                                'transaction_reference' => 'PAY-' . date('Ymd') . '-' . str_pad($model->id, 5, '0', STR_PAD_LEFT),
+                                'status'                => 'completed',
+                                'notes'                 => 'Paiement direct marqué depuis Mouvements & Caisse',
+                                'created_by'            => $personnel?->id,
+                            ]);
+                        }
+
+                        // Mettre les billing items associés à 'paid'
+                        $model->invoiceItems()->with('billingItem')->get()->each(function ($line) {
+                            if ($line->billingItem) {
+                                $line->billingItem->update(['status' => 'paid']);
+                            }
+                        });
+                    } else {
+                        $model->update([
+                            'status'      => 'draft',
+                            'paid_amount' => 0.00,
+                        ]);
+                        $model->invoiceItems()->with('billingItem')->get()->each(function ($line) {
+                            if ($line->billingItem) {
+                                $line->billingItem->update(['status' => 'invoiced']);
+                            }
+                        });
+                    }
                     break;
 
                 case 'payment':
