@@ -232,13 +232,33 @@ class Subscription extends Model
         ]);
     }
 
-    public function renew(): void
+    public function renew(?string $cycle = null): bool
     {
+        $billingCycle = $cycle ?? $this->billing_cycle ?? self::BILLING_MONTHLY;
+        $now = Carbon::now();
+        $endsAt = ($billingCycle === self::BILLING_YEARLY)
+            ? (clone $now)->addYear()
+            : (clone $now)->addMonth();
+
         $this->update([
-            'status' => self::STATUS_ACTIVE,
-            'cancelled_at' => null,
-            'auto_renew' => true,
+            'status'        => self::STATUS_ACTIVE,
+            'billing_cycle' => $billingCycle,
+            'starts_at'     => $now,
+            'ends_at'       => $endsAt,
+            'trial_ends_at' => null,
+            'cancelled_at'  => null,
+            'auto_renew'    => true,
         ]);
+
+        if ($this->etablissement) {
+            $this->etablissement->update([
+                'current_subscription_id' => $this->id,
+                'subscription_status'     => self::STATUS_ACTIVE,
+                'trial_ends_at'           => null,
+            ]);
+        }
+
+        return true;
     }
 
     public function scopeActive($query)

@@ -450,50 +450,62 @@ class ConsultationController extends Controller
             $query->where('etablissement_id', $etabId);
         }
 
+        $hasDateFilter = $request->filled('date_debut') || $request->filled('date_fin');
         $dateDebut = $request->filled('date_debut')
             ? Carbon::parse($request->get('date_debut'))->startOfDay()
-            : now()->startOfMonth();
+            : null;
         $dateFin = $request->filled('date_fin')
             ? Carbon::parse($request->get('date_fin'))->endOfDay()
-            : now()->endOfMonth();
+            : null;
 
-        $dansLaPeriode = fn () => (clone $query)
-            ->whereDate('date', '>=', $dateDebut->toDateString())
-            ->whereDate('date', '<=', $dateFin->toDateString());
+        $filteredQuery = function () use ($query, $dateDebut, $dateFin) {
+            $q = clone $query;
+            if ($dateDebut) {
+                $q->whereDate('date', '>=', $dateDebut->toDateString());
+            }
+            if ($dateFin) {
+                $q->whereDate('date', '<=', $dateFin->toDateString());
+            }
+            return $q;
+        };
 
-        $total = $dansLaPeriode()->count();
+        $total = $filteredQuery()->count();
+        $aujourdhui = (clone $query)->whereDate('date', now()->toDateString())->count();
+        $ceMois = (clone $query)
+            ->whereDate('date', '>=', now()->startOfMonth()->toDateString())
+            ->whereDate('date', '<=', now()->endOfMonth()->toDateString())
+            ->count();
+        $patientsUniques = $filteredQuery()->distinct()->count('patient_id');
 
-        $parStatut = $dansLaPeriode()
+        $parStatut = $filteredQuery()
             ->selectRaw('statut, COUNT(*) as total')
             ->groupBy('statut')
             ->pluck('total', 'statut');
 
-        $parMotif = $dansLaPeriode()
+        $parMotif = $filteredQuery()
             ->selectRaw('type_consultation, COUNT(*) as total')
             ->groupBy('type_consultation')
             ->pluck('total', 'type_consultation');
 
-        $montantTotal     = (float) $dansLaPeriode()->sum('montant');
-        $montantPaye      = (float) $dansLaPeriode()->where('statut_paiement', 'paye')->sum('montant');
-        $consultationsAujourdhui = (clone $query)
-            ->whereDate('date', now()->toDateString())
-            ->count();
+        $montantTotal = (float) $filteredQuery()->sum('montant');
+        $montantPaye  = (float) $filteredQuery()->where('statut_paiement', 'paye')->sum('montant');
 
         return response()->json([
             'success' => true,
             'data' => [
                 'periode' => [
-                    'date_debut' => $dateDebut->toDateString(),
-                    'date_fin'   => $dateFin->toDateString(),
+                    'date_debut' => $dateDebut?->toDateString(),
+                    'date_fin'   => $dateFin?->toDateString(),
                 ],
                 'total'                  => $total,
-                'aujourdhui'             => $consultationsAujourdhui,
+                'aujourdhui'             => $aujourdhui,
+                'ce_mois'                => $ceMois,
+                'patients_uniques'       => $patientsUniques,
                 'par_statut'             => $parStatut,
                 'par_motif'              => $parMotif,
                 'montant_total'          => $montantTotal,
                 'montant_paye'           => $montantPaye,
                 'montant_impaye'         => $montantTotal - $montantPaye,
-                'patients_uniques'        => $dansLaPeriode()->distinct()->count('patient_id'),
             ],
         ]);
     }

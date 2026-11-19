@@ -17,8 +17,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Info,
-  FileText
+  FileText,
+  Stethoscope,
+  Users
 } from 'lucide-react';
+import apiService from '../services/apiService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -60,6 +63,38 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
   } = useSimpleConsultationsDebug();
 
   const [page, setPage] = useState(1);
+
+  // Statistiques essentielles des consultations
+  const [stats, setStats] = useState({
+    total: 0,
+    aujourdhui: 0,
+    ce_mois: 0,
+    patients_uniques: 0
+  });
+  const [loadingStats, setLoadingStats] = useState(false);
+
+  const loadStats = useCallback(async () => {
+    try {
+      setLoadingStats(true);
+      const res = await apiService.getStatistiquesConsultations();
+      if (res?.success && res?.data) {
+        setStats({
+          total: res.data.total ?? 0,
+          aujourdhui: res.data.aujourdhui ?? 0,
+          ce_mois: res.data.ce_mois ?? 0,
+          patients_uniques: res.data.patients_uniques ?? 0
+        });
+      }
+    } catch (e) {
+      console.error('Erreur chargement statistiques consultations:', e);
+    } finally {
+      setLoadingStats(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadStats();
+  }, [loadStats]);
 
   // Pré-remplir depuis location.state (ex: depuis RendezVousPage)
   useEffect(() => {
@@ -129,6 +164,7 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
       await deleteConsultation(consultationToDelete.id);
       setDeleteConfirmOpen(false);
       setConsultationToDelete(null);
+      loadStats();
     } catch (error) {
       // L'erreur est déjà gérée dans le hook
     }
@@ -138,6 +174,7 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
     // responseData contient : { data: consultation, statut, patient }
     setIsModalOpen(false);
     setEditingConsultation(null);
+    loadStats();
 
     const statut  = responseData?.statut  || 'consultation_generale';
     const patient = responseData?.patient || null;
@@ -268,6 +305,73 @@ const ConsultationsPageDebug = React.memo(function ConsultationsPageDebug() {
               Filtres actifs
             </div>
           )}
+        </div>
+      </div>
+
+      {/* ── Cartes statistiques essentielles ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* Total Consultations */}
+        <div className="bg-white rounded-xl border border-gray-200 p-4 transition-all hover:shadow-md">
+          <div className="flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-medium text-gray-500">Total Consultations</span>
+            <div className="w-9 h-9 rounded-lg bg-teal-50 flex items-center justify-center text-teal-600">
+              <Stethoscope className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl sm:text-3xl font-bold text-gray-900">
+              {loadingStats ? '...' : (stats.total || total || 0)}
+            </span>
+          </div>
+          <p className="text-[11px] text-gray-400 mt-1">Dossiers enregistrés</p>
+        </div>
+
+        {/* Aujourd'hui */}
+        <div className="bg-white rounded-xl border border-gray-200 p-4 transition-all hover:shadow-md">
+          <div className="flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-medium text-gray-500">Aujourd'hui</span>
+            <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+              <Calendar className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl sm:text-3xl font-bold text-gray-900">
+              {loadingStats ? '...' : stats.aujourdhui}
+            </span>
+          </div>
+          <p className="text-[11px] text-gray-400 mt-1">Consultations du jour</p>
+        </div>
+
+        {/* Ce mois */}
+        <div className="bg-white rounded-xl border border-gray-200 p-4 transition-all hover:shadow-md">
+          <div className="flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-medium text-gray-500">Ce mois</span>
+            <div className="w-9 h-9 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600">
+              <Clock className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl sm:text-3xl font-bold text-gray-900">
+              {loadingStats ? '...' : stats.ce_mois}
+            </span>
+          </div>
+          <p className="text-[11px] text-gray-400 mt-1">Mois en cours</p>
+        </div>
+
+        {/* Patients vus */}
+        <div className="bg-white rounded-xl border border-gray-200 p-4 transition-all hover:shadow-md">
+          <div className="flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-medium text-gray-500">Patients reçus</span>
+            <div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600">
+              <Users className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl sm:text-3xl font-bold text-gray-900">
+              {loadingStats ? '...' : stats.patients_uniques}
+            </span>
+          </div>
+          <p className="text-[11px] text-gray-400 mt-1">Patients distincts</p>
         </div>
       </div>
 

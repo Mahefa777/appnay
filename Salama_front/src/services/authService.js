@@ -37,12 +37,12 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Intercepteur pour transformer les erreurs 403 en réponses normales avant le logging
+// Intercepteur pour transformer les erreurs 403 et 401 sur verify-token en réponses normales avant le logging
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Pour toutes les erreurs 403 sur verify-token, les transformer en réponses normales
-    if (error.config?.silent && error.response?.status === 403) {
+    // Pour toutes les erreurs 403 ou 401 sur verify-token, les transformer en réponses normales
+    if (error.config?.silent && (error.response?.status === 403 || error.response?.status === 401)) {
       // Déclencher l'événement FORCED_LOGOUT si nécessaire
       if (error.response?.data?.code === 'FORCED_LOGOUT') {
         const forcedLogoutEvent = new CustomEvent('forcedLogout', {
@@ -88,7 +88,11 @@ class AuthService {
           config.url?.startsWith('/admin/upgrade-requests') ||
           config.url?.startsWith('/admin/plans') ||
           config.url?.startsWith('/admin/settings') ||
-          (typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52'));
+          (typeof window !== 'undefined' && 
+           window.location.pathname.startsWith('/tritor52') && 
+           !config.url?.startsWith('/etablissement/') && 
+           !config.url?.startsWith('/subscription/') && 
+           !config.url?.startsWith('/personnel/'));
 
         const isEtablissementRoute = config.url?.includes('/etablissement/');
         const isSubscriptionRoute = config.url?.includes('/subscription/');
@@ -98,11 +102,23 @@ class AuthService {
           // Exclusif au token SuperAdmin
           token = localStorage.getItem('jwt_token');
         } else if (isEtablissementRoute || isSubscriptionRoute) {
-          // Pour les routes établissement et abonnement, priorité au token établissement
-          token = localStorage.getItem('etablissement_token');
+          // Pour les routes établissement et abonnement, priorité au token établissement, repli sur token personnel
+          token = localStorage.getItem('etablissement_token') || localStorage.getItem('personnel_token');
         } else {
           // Pour les autres routes, priorité au personnel_token
           token = localStorage.getItem('personnel_token') || localStorage.getItem('etablissement_token');
+        }
+
+        // Pour verify-token d'établissement, s'assurer que le header X-Etablissement-Token est prioritaire et ne pas envoyer de token SuperAdmin en Bearer
+        if (config.url?.includes('/etablissement/verify-token')) {
+          const etabToken = localStorage.getItem('etablissement_token');
+          if (etabToken) {
+            config.headers['X-Etablissement-Token'] = etabToken;
+          }
+          if (config.headers['X-Etablissement-Token']) {
+            token = null;
+            delete config.headers['Authorization'];
+          }
         }
         
         if (token) {
@@ -152,8 +168,8 @@ class AuthService {
     apiClient.interceptors.response.use(
       (response) => response,
       (error) => {
-        // Pour toutes les erreurs 403 sur verify-token, les transformer en réponses normales
-        if (error.config?.silent && error.response?.status === 403) {
+        // Pour toutes les erreurs 403 ou 401 sur verify-token, les transformer en réponses normales
+        if (error.config?.silent && (error.response?.status === 403 || error.response?.status === 401)) {
           // Déclencher un événement personnalisé si c'est FORCED_LOGOUT
           if (error.response?.data?.code === 'FORCED_LOGOUT') {
             const forcedLogoutEvent = new CustomEvent('forcedLogout', {

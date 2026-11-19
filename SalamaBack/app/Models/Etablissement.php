@@ -37,6 +37,11 @@ class Etablissement extends Authenticatable
         return $this->belongsTo(Subscription::class, 'current_subscription_id');
     }
 
+    public function currentSubscription()
+    {
+        return $this->belongsTo(Subscription::class, 'current_subscription_id');
+    }
+
     public function subscriptionPlan()
     {
         return $this->hasOneThrough(
@@ -61,25 +66,84 @@ class Etablissement extends Authenticatable
             ->latest('created_at');
     }
 
+    /**
+     * Résout de manière fiable et synchronisée l'abonnement actif réel de l'établissement.
+     * S'assure que current_subscription_id et la base de données restent toujours cohérents.
+     */
+    public function getResolvedActiveSubscription(): ?Subscription
+    {
+        // 1. Priorité à current_subscription_id s'il pointe vers un abonnement actif et non expiré
+        if ($this->current_subscription_id) {
+            $sub = Subscription::with('plan.moduleAccesses')->find($this->current_subscription_id);
+            if ($sub && in_array($sub->status, [Subscription::STATUS_TRIAL, Subscription::STATUS_ACTIVE]) && $sub->isActive()) {
+                return $sub;
+            }
+        }
+
+        // 2. Recherche du dernier abonnement actif/essai valide (non expiré)
+        $candidates = $this->subscriptions()
+            ->with('plan.moduleAccesses')
+            ->whereIn('status', [Subscription::STATUS_TRIAL, Subscription::STATUS_ACTIVE])
+            ->latest('created_at')
+            ->get();
+
+        foreach ($candidates as $candidate) {
+            if ($candidate->isActive()) {
+                if ($this->current_subscription_id !== $candidate->id) {
+                    $this->updateQuietly([
+                        'current_subscription_id' => $candidate->id,
+                        'subscription_status'     => $candidate->status,
+                    ]);
+                }
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Résout le dernier abonnement (actif ou expiré) pour calculer les droits de grâce et informations d'expiration.
+     */
+    public function getResolvedLatestSubscription(): ?Subscription
+    {
+        $active = $this->getResolvedActiveSubscription();
+        if ($active) {
+            return $active;
+        }
+
+        if ($this->current_subscription_id) {
+            $current = Subscription::with('plan.moduleAccesses')->find($this->current_subscription_id);
+            if ($current) {
+                return $current;
+            }
+        }
+
+        return $this->subscriptions()
+            ->with('plan.moduleAccesses')
+            ->latest('created_at')
+            ->first();
+    }
+
     public function hasActiveSubscription(): bool
     {
-        return $this->activeSubscription?->isActive() ?? false;
+        return $this->getResolvedActiveSubscription() !== null;
     }
 
     public function getActiveSubscription(): ?Subscription
     {
-        return $this->activeSubscription;
+        return $this->getResolvedActiveSubscription();
     }
 
     public function isOnTrial(): bool
     {
-        $sub = $this->activeSubscription;
+        $sub = $this->getResolvedActiveSubscription();
         return $sub && $sub->isOnTrial();
     }
 
     public function getTrialDaysLeft(): int
     {
-        $sub = $this->activeSubscription;
+        $sub = $this->getResolvedActiveSubscription();
         return $sub ? $sub->getDaysLeftOnTrial() : 0;
     }
 
@@ -88,7 +152,7 @@ class Etablissement extends Authenticatable
      */
     public function hasValidSubscription(): bool
     {
-        $sub = $this->activeSubscription;
+        $sub = $this->getResolvedActiveSubscription();
         return $sub && $sub->isActive();
     }
 
@@ -97,11 +161,17 @@ class Etablissement extends Authenticatable
      */
     public function isSubscriptionExpired(): bool
     {
-        $sub = $this->activeSubscription ?? $this->subscriptions()->latest('created_at')->first();
-        if (!$sub) {
+        $sub = $this->getResolvedActiveSubscription();
+        if ($sub && $sub->isActive()) {
+            return false;
+        }
+
+        $latest = $this->getResolvedLatestSubscription();
+        if (!$latest) {
             return true; // Aucun abonnement = accès bloqué
         }
-        return $sub->isExpired();
+
+        return $latest->isExpired();
     }
 
     /**
@@ -109,7 +179,7 @@ class Etablissement extends Authenticatable
      */
     public function getSubscriptionExpiryDate(): ?\Carbon\Carbon
     {
-        $sub = $this->activeSubscription ?? $this->subscriptions()->latest('created_at')->first();
+        $sub = $this->getResolvedLatestSubscription();
         if (!$sub) {
             return null;
         }

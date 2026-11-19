@@ -280,31 +280,46 @@ class SubscriptionUpgradeRequestController extends Controller
     private function applyUpgrade(SubscriptionUpgradeRequest $upgradeRequest): void
     {
         $etablissement = $upgradeRequest->etablissement;
-        $activeSub = $etablissement->activeSubscription;
+        $plan = SubscriptionPlan::findOrFail($upgradeRequest->requested_plan_id);
 
-        if ($activeSub) {
-            $activeSub->update([
-                'subscription_plan_id' => $upgradeRequest->requested_plan_id,
+        $now = Carbon::now();
+        // Réutiliser l'abonnement existant de l'établissement pour éviter les doublons
+        $sub = \App\Models\Subscription::where('etablissement_id', $etablissement->id)->latest('id')->first();
+
+        if ($sub) {
+            $sub->update([
+                'subscription_plan_id' => $plan->id,
+                'status'               => 'active',
+                'billing_cycle'        => 'monthly',
+                'starts_at'            => $now,
+                'trial_ends_at'        => null,
+                'ends_at'              => (clone $now)->addMonth(),
+                'cancelled_at'         => null,
+                'auto_renew'           => true,
             ]);
-            return;
+            $newSub = $sub;
+
+            // Supprimer les doublons obsolètes éventuels
+            \App\Models\Subscription::where('etablissement_id', $etablissement->id)
+                ->where('id', '!=', $sub->id)
+                ->delete();
+        } else {
+            $newSub = \App\Models\Subscription::create([
+                'etablissement_id'     => $etablissement->id,
+                'subscription_plan_id' => $plan->id,
+                'status'               => 'active',
+                'billing_cycle'        => 'monthly',
+                'starts_at'            => $now,
+                'trial_ends_at'        => null,
+                'ends_at'              => (clone $now)->addMonth(),
+                'auto_renew'           => true,
+            ]);
         }
-
-        $plan = SubscriptionPlan::find($upgradeRequest->requested_plan_id);
-
-        $newSub = \App\Models\Subscription::create([
-            'etablissement_id' => $etablissement->id,
-            'subscription_plan_id' => $plan->id,
-            'status' => 'active',
-            'billing_cycle' => 'monthly',
-            'starts_at' => Carbon::now(),
-            'trial_ends_at' => Carbon::now()->addDays($plan->trial_days),
-            'ends_at' => Carbon::now()->addMonth(),
-        ]);
 
         $etablissement->update([
             'current_subscription_id' => $newSub->id,
-            'subscription_status' => 'active',
-            'trial_ends_at' => $newSub->trial_ends_at,
+            'subscription_status'     => 'active',
+            'trial_ends_at'           => null,
         ]);
     }
 

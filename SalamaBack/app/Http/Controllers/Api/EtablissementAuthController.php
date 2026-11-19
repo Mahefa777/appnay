@@ -82,7 +82,7 @@ class EtablissementAuthController extends Controller
                 }
             }
 
-            $subscription = $etablissement->activeSubscription;
+            $subscription = $etablissement->getResolvedActiveSubscription();
 
             return response()->json([
                 'success'       => true,
@@ -121,8 +121,8 @@ class EtablissementAuthController extends Controller
 
     public function verifyToken(Request $request)
     {
-        $token = $request->bearerToken()
-            ?? $request->header('X-Etablissement-Token');
+        $token = $request->header('X-Etablissement-Token')
+            ?? $request->bearerToken();
 
         if (!$token) {
             return response()->json(['success' => false, 'message' => 'Token manquant'], 401);

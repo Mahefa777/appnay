@@ -344,12 +344,13 @@ export default function SubscriptionsManagementPage() {
         toast.success('Plan mis à jour');
         setShowEditModal(false);
         setEditingPlan(null);
-        loadData();
+        await loadSubscriptions();
+        await loadInitialData();
         // Déclencher un événement pour recharger les modules et limites côté établissement
         window.dispatchEvent(new CustomEvent('abonnement:reload'));
       }
-    } catch {
-      toast.error('Erreur mise à jour du plan');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Erreur mise à jour du plan');
     } finally {
       setSavingPlan(false);
     }
@@ -376,18 +377,24 @@ export default function SubscriptionsManagementPage() {
   const handleCancel = async (id) => {
     if (!confirm('Annuler cet abonnement ?')) return;
     try {
-      await apiService.subscriptions.cancel(id);
-      toast.success('Abonnement annulé');
-      loadData();
-    } catch { toast.error('Erreur'); }
+      const res = await apiService.subscriptions.cancel(id);
+      toast.success(res.data?.message || 'Abonnement annulé');
+      await loadSubscriptions();
+      await loadInitialData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Erreur lors de l\'annulation');
+    }
   };
 
   const handleRenew = async (id) => {
     try {
-      await apiService.subscriptions.renew(id);
-      toast.success('Abonnement renouvelé');
-      loadData();
-    } catch { toast.error('Erreur'); }
+      const res = await apiService.subscriptions.renew(id);
+      toast.success(res.data?.message || 'Abonnement renouvelé avec succès');
+      await loadSubscriptions();
+      await loadInitialData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Erreur lors du renouvellement');
+    }
   };
 
   const StatusBadge = ({ status }) => {

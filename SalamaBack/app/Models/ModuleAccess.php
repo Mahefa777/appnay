@@ -48,7 +48,7 @@ class ModuleAccess extends Model
 
             // Modules PREMIUM only (locked in Standard)
             'waiting_queue' => ['name' => 'File d\'attente', 'description' => 'Gestion de la file d\'attente patients', 'core' => false],
-            'pharmacy' => ['name' => 'Pharmacie', 'description' => 'Gestion pharmacie, stocks et délivrance', 'core' => true],
+            'pharmacy' => ['name' => 'Pharmacie', 'description' => 'Gestion pharmacie, stocks et délivrance', 'core' => false],
             'medical_documents' => ['name' => 'Documents médicaux', 'description' => 'Gestion documents, images, résultats', 'core' => false],
             'multi_location' => ['name' => 'Multi-sites', 'description' => 'Gestion de plusieurs sites/établissements', 'core' => false],
 
@@ -81,7 +81,7 @@ class ModuleAccess extends Model
         return [
             // Modules core (toujours actifs)
             'patients', 'consultations', 'appointments', 'staff',
-            'statistics', 'billing', 'settings', 'pharmacy',
+            'statistics', 'billing', 'settings',
             // Modules disponibles dans tous les plans selon la config
             'registre_pf', 'registre_cpn', 'treatments', 'laboratory', 'equipment',
         ];

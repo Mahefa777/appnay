@@ -7,6 +7,17 @@ export const useTokenPolling = (isAuthenticated, interval = 30000) => {
   const isPollingActive = useRef(false);
 
   useEffect(() => {
+    // Ne jamais exécuter de polling établissement sur l'espace SuperAdmin
+    const isSuperAdmin = typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52');
+    if (isSuperAdmin) {
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+        isPollingActive.current = false;
+      }
+      return;
+    }
+
     // Vérifier si une déconnexion forcée est déjà en cours
     const isForcedLogoutInProgress = localStorage.getItem('forced_logout_in_progress');
     if (isForcedLogoutInProgress) {
@@ -29,6 +40,16 @@ export const useTokenPolling = (isAuthenticated, interval = 30000) => {
     isPollingActive.current = true;
 
     const verifyToken = async () => {
+      // Si on est passé sur SuperAdmin entre-temps, arrêter le polling
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52')) {
+        if (pollingRef.current) {
+          clearInterval(pollingRef.current);
+          pollingRef.current = null;
+          isPollingActive.current = false;
+        }
+        return;
+      }
+
       // Si le polling a été arrêté ou si une déconnexion forcée est en cours, ne pas continuer
       if (shouldStop || !isPollingActive.current || localStorage.getItem('forced_logout_in_progress')) {
         return;

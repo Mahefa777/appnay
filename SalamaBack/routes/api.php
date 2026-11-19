@@ -559,17 +559,44 @@ Route::post('/subscription/upgrade-request',     [App\Http\Controllers\Api\Subsc
 Route::get('/subscription/upgrade-requests/my', [App\Http\Controllers\Api\SubscriptionUpgradeRequestController::class, 'myRequests']);
 
 Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request) {
-    $token        = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
+    $token = $request->header('X-Personnel-Token')
+        ?? $request->header('X-Etablissement-Token')
+        ?? $request->bearerToken();
     $etablissementId = $request->header('X-Etablissement-Id');
 
     $etablissement = null;
-    if ($etablissementId) {
+
+    if ($token) {
+        $personnel = \App\Models\Personnel::where('api_token', $token)
+            ->where('is_active', true)
+            ->first();
+        if ($personnel && $personnel->etablissement_id) {
+            $etablissement = \App\Models\Etablissement::where('id', $personnel->etablissement_id)
+                ->where('is_active', true)->first();
+        }
+
+        if (!$etablissement) {
+            $query = \App\Models\Etablissement::where('token_permanent', $token);
+            if (\Illuminate\Support\Facades\Schema::hasColumn('etablissements', 'api_token')) {
+                $query->orWhere('api_token', $token);
+            }
+            $etablissement = $query->where('is_active', true)->first();
+        }
+    }
+
+    if (!$etablissement && $etablissementId) {
         $etablissement = \App\Models\Etablissement::where('id', $etablissementId)
             ->where('is_active', true)->first();
     }
-    if (!$etablissement && $token) {
-        $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
-            ->where('is_active', true)->first();
+
+    if (!$etablissement) {
+        $user = auth()->user() ?? $request->user();
+        if ($user instanceof \App\Models\Etablissement) {
+            $etablissement = $user;
+        } elseif ($user && !empty($user->etablissement_id)) {
+            $etablissement = \App\Models\Etablissement::where('id', $user->etablissement_id)
+                ->where('is_active', true)->first();
+        }
     }
 
     if (!$etablissement) {
@@ -584,19 +611,12 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
     $graceDays       = \App\Http\Middleware\CheckModuleAccess::getGraceDays();
     $alerteJours     = (int) (\App\Models\SuperadminSetting::getSettings()['alerte_expiration_jours'] ?? 7);
 
-    // Abonnement actif
-    $activeSubscription = $etablissement->subscriptions()
-        ->with('plan.moduleAccesses')
-        ->whereIn('status', ['trial', 'active'])
-        ->latest('created_at')
-        ->first();
+    // Abonnement actif resolu
+    $activeSubscription = $etablissement->getResolvedActiveSubscription();
 
-    if ($activeSubscription && $activeSubscription->isActive() && !$activeSubscription->isExpired()) {
+    if ($activeSubscription && $activeSubscription->isActive()) {
         $planModules = $activeSubscription->plan
-            ? $activeSubscription->plan->moduleAccesses()
-                ->where('is_enabled', true)
-                ->pluck('module_key')
-                ->toArray()
+            ? $activeSubscription->plan->getEnabledModules()
             : [];
 
         $modules = array_values(array_unique(array_merge($alwaysAvailable, $planModules)));
@@ -625,27 +645,25 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
         ]);
     }
 
-    // Chercher le dernier abonnement même expiré pour la période de grâce
-    $latestSubscription = $etablissement->subscriptions()
-        ->latest('created_at')
-        ->first();
+    // Chercher le dernier abonnement meme expire pour la periode de grace
+    $latestSubscription = $etablissement->getResolvedLatestSubscription();
 
     if (!$latestSubscription) {
         return response()->json([
-            'success'             => true,
-            'modules'             => $alwaysAvailable,
-            'plan'                => null,
-            'subscription_status' => null,
-            'ends_at'                   => null,
-            'days_left'                 => null,
-            'is_expiring_soon'          => false,
-            'subscription_expired'      => false,
-            'grace_period_days_left'    => null,
-            'force_logout_after_grace'  => false,
+            'success'                  => true,
+            'modules'                  => $alwaysAvailable,
+            'plan'                     => null,
+            'subscription_status'      => null,
+            'ends_at'                  => null,
+            'days_left'                => null,
+            'is_expiring_soon'         => false,
+            'subscription_expired'     => false,
+            'grace_period_days_left'   => null,
+            'force_logout_after_grace' => false,
         ]);
     }
 
-    // Abonnement expiré — calculer la période de grâce
+    // Abonnement expire — calculer la periode de grace
     $expiryDate = $latestSubscription->getEffectiveEndDate() ?? $latestSubscription->ends_at ?? $latestSubscription->cancelled_at;
     $graceDaysLeft   = 0;
     $forceLogout     = false;
@@ -658,7 +676,7 @@ Route::get('/etablissement/modules', function(\Illuminate\Http\Request $request)
 
     return response()->json([
         'success'                  => true,
-        'modules'                  => $alwaysAvailable,  // Période de grâce : seulement toujours-disponibles
+        'modules'                  => $alwaysAvailable,
         'plan'                     => $latestSubscription->plan->display_name ?? 'Standard',
         'subscription_status'      => $latestSubscription->status,
         'ends_at'                  => $expiryDate ? (is_string($expiryDate) ? $expiryDate : $expiryDate->toIso8601String()) : null,

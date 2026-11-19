@@ -183,6 +183,15 @@ class ApiService {
     }
   }
 
+  async getStatistiquesConsultations(params = {}) {
+    try {
+      const response = await apiClient.get('/consultations/statistiques', { params });
+      return this.handleResponse(response);
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
   async getConsultation(id) {
     try {
       const response = await apiClient.get(`/consultations/${id}`);

@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import apiService from '../services/apiService.js';
 import { useTokenPolling } from '../hooks/useTokenPolling.js';
 import {
@@ -39,6 +39,12 @@ export function EtablissementProvider({ children }) {
   };
 
   const verifyTokenServer = async () => {
+    // Si on est sur l'espace SuperAdmin, ne pas vérifier le token établissement
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/tritor52')) {
+      setLoading(false);
+      return;
+    }
+
     const token = getEtablissementToken();
 
     // Pas de credential : on reste lie a l'etablissement (cache conserve), il

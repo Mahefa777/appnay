@@ -28,7 +28,19 @@ class CheckSubscriptionExpiry extends Command
             $this->warn("Trial expired for: {$etabName}");
         }
 
-        // Expire active subscriptions past end date
+        // Auto-renew active subscriptions past end date with auto_renew enabled
+        $renewActives = Subscription::where('status', 'active')
+            ->where('ends_at', '<', Carbon::now())
+            ->where('auto_renew', true)
+            ->get();
+
+        foreach ($renewActives as $sub) {
+            $sub->renew();
+            $etabName = $sub->etablissement?->nom ?? 'Inconnu';
+            $this->info("Subscription auto-renewed for: {$etabName}");
+        }
+
+        // Expire active subscriptions past end date without auto_renew
         $expiredActives = Subscription::where('status', 'active')
             ->where('ends_at', '<', Carbon::now())
             ->where('auto_renew', false)

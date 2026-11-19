@@ -8,7 +8,7 @@ const AbonnementContext = createContext(null);
 // Modules disponibles dans TOUS les plans (jamais bloqués)
 const ALWAYS_AVAILABLE_MODULES = [
   'patients', 'consultations', 'appointments', 'staff',
-  'statistics', 'billing', 'settings', 'pharmacy',
+  'statistics', 'billing', 'settings',
   'registre_pf', 'registre_cpn',
 ];
 
@@ -177,9 +177,13 @@ export function AbonnementProvider({ children }) {
     };
   }, [isAuthenticated]);
 
-  // Écouter l'événement de rechargement des modules (après modification par super admin)
+  // Écouter l'événement de rechargement des modules (après modification par super admin ou upgrade)
   useEffect(() => {
-    const handleReload = () => setReloadTrigger(prev => prev + 1);
+    const handleReload = () => {
+      sessionStorage.removeItem(SESSION_BLOCKED_KEY);
+      setBlockedModules(new Set());
+      setReloadTrigger(prev => prev + 1);
+    };
     window.addEventListener('abonnement:reload', handleReload);
     return () => window.removeEventListener('abonnement:reload', handleReload);
   }, []);
@@ -217,7 +221,11 @@ export function AbonnementProvider({ children }) {
     };
   };
 
-  const reloadModules = () => setReloadTrigger(prev => prev + 1);
+  const reloadModules = () => {
+    sessionStorage.removeItem(SESSION_BLOCKED_KEY);
+    setBlockedModules(new Set());
+    setReloadTrigger(prev => prev + 1);
+  };
 
   return (
     <AbonnementContext.Provider value={{

@@ -138,7 +138,13 @@ class AdminSubscriptionController extends Controller
 
     public function index(Request $request)
     {
-        $query = Subscription::with(['etablissement', 'plan']);
+        // 1 seul abonnement par établissement : récupérer l'abonnement le plus récent/courant par établissement
+        $latestSubscriptionIds = Subscription::selectRaw('MAX(id) as id')
+            ->groupBy('etablissement_id')
+            ->pluck('id');
+
+        $query = Subscription::with(['etablissement', 'plan'])
+            ->whereIn('id', $latestSubscriptionIds);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -188,14 +194,14 @@ class AdminSubscriptionController extends Controller
             $query->latest('created_at');
         }
 
-        // Compteurs rapides pour les onglets de filtrage
+        // Compteurs rapides basés sur les abonnements uniques actuels (1 par établissement)
         $counts = [
-            'total'     => Subscription::count(),
-            'active'    => Subscription::where('status', 'active')->count(),
-            'trial'     => Subscription::where('status', 'trial')->count(),
-            'past_due'  => Subscription::where('status', 'past_due')->count(),
-            'expired'   => Subscription::where('status', 'expired')->count(),
-            'cancelled' => Subscription::where('status', 'cancelled')->count(),
+            'total'     => Subscription::whereIn('id', $latestSubscriptionIds)->count(),
+            'active'    => Subscription::whereIn('id', $latestSubscriptionIds)->where('status', 'active')->count(),
+            'trial'     => Subscription::whereIn('id', $latestSubscriptionIds)->where('status', 'trial')->count(),
+            'past_due'  => Subscription::whereIn('id', $latestSubscriptionIds)->where('status', 'past_due')->count(),
+            'expired'   => Subscription::whereIn('id', $latestSubscriptionIds)->where('status', 'expired')->count(),
+            'cancelled' => Subscription::whereIn('id', $latestSubscriptionIds)->where('status', 'cancelled')->count(),
         ];
 
         $perPage = min((int) ($request->per_page ?? 10), 10);
@@ -240,26 +246,46 @@ class AdminSubscriptionController extends Controller
         $plan = SubscriptionPlan::findOrFail($validated['subscription_plan_id']);
         $etablissement = Etablissement::findOrFail($validated['etablissement_id']);
 
-        // Cancel any active subscription
-        $current = $etablissement->activeSubscription;
-        if ($current) {
-            $current->update(['status' => 'cancelled', 'cancelled_at' => Carbon::now()]);
+        $status = $validated['status'] ?? 'active';
+        $now = Carbon::now();
+        $trialEndsAt = $status === 'trial' ? (clone $now)->addDays($plan->trial_days ?: 14) : null;
+        $endsAt = $status === 'trial'
+            ? $trialEndsAt
+            : ($validated['billing_cycle'] === 'yearly' ? (clone $now)->addYear() : (clone $now)->addMonth());
+
+        // Réutiliser l'abonnement existant de l'établissement s'il existe pour conserver 1 seul abonnement
+        $subscription = Subscription::where('etablissement_id', $etablissement->id)->latest('id')->first();
+
+        if ($subscription) {
+            $subscription->update([
+                'subscription_plan_id' => $validated['subscription_plan_id'],
+                'status' => $status,
+                'billing_cycle' => $validated['billing_cycle'],
+                'starts_at' => $now,
+                'trial_ends_at' => $trialEndsAt,
+                'ends_at' => $endsAt,
+                'cancelled_at' => null,
+                'auto_renew' => true,
+            ]);
+
+            // Nettoyer les doublons obsolètes éventuels
+            Subscription::where('etablissement_id', $etablissement->id)
+                ->where('id', '!=', $subscription->id)
+                ->delete();
+        } else {
+            $subscription = Subscription::create([
+                'etablissement_id' => $validated['etablissement_id'],
+                'subscription_plan_id' => $validated['subscription_plan_id'],
+                'status' => $status,
+                'billing_cycle' => $validated['billing_cycle'],
+                'starts_at' => $now,
+                'trial_ends_at' => $trialEndsAt,
+                'ends_at' => $endsAt,
+                'auto_renew' => true,
+            ]);
         }
 
-        // Create new subscription
-        $subscription = Subscription::create([
-            'etablissement_id' => $validated['etablissement_id'],
-            'subscription_plan_id' => $validated['subscription_plan_id'],
-            'status' => $validated['status'] ?? 'active',
-            'billing_cycle' => $validated['billing_cycle'],
-            'starts_at' => Carbon::now(),
-            'trial_ends_at' => Carbon::now()->addDays($plan->trial_days),
-            'ends_at' => $validated['billing_cycle'] === 'monthly'
-                ? Carbon::now()->addMonth()
-                : Carbon::now()->addYear(),
-        ]);
-
-        // Update etablissement
+        // Mettre à jour l'établissement
         $etablissement->update([
             'current_subscription_id' => $subscription->id,
             'subscription_status' => $subscription->status,
@@ -270,7 +296,7 @@ class AdminSubscriptionController extends Controller
             'success' => true,
             'message' => "Plan {$plan->display_name} assigné à {$etablissement->nom}",
             'data' => $subscription->load(['etablissement', 'plan']),
-        ], 201);
+        ], 200);
     }
 
     public function changePlan(Request $request, $id)
@@ -284,8 +310,27 @@ class AdminSubscriptionController extends Controller
         $oldPlan = $subscription->plan->display_name;
         $newPlan = SubscriptionPlan::findOrFail($validated['subscription_plan_id']);
 
-        $subscription->update([
+        $updates = [
             'subscription_plan_id' => $validated['subscription_plan_id'],
+        ];
+
+        // Si l'abonnement était expiré ou annulé, on le réactive avec une nouvelle période
+        if (in_array($subscription->status, ['cancelled', 'expired']) || $subscription->isExpired()) {
+            $now = Carbon::now();
+            $updates['status'] = 'active';
+            $updates['cancelled_at'] = null;
+            $updates['starts_at'] = $now;
+            $updates['ends_at'] = ($subscription->billing_cycle === 'yearly')
+                ? (clone $now)->addYear()
+                : (clone $now)->addMonth();
+        }
+
+        $subscription->update($updates);
+
+        // Mettre à jour l'établissement
+        $subscription->etablissement->update([
+            'current_subscription_id' => $subscription->id,
+            'subscription_status'     => $subscription->status,
         ]);
 
         return response()->json([
@@ -324,16 +369,10 @@ class AdminSubscriptionController extends Controller
 
         $subscription->renew();
 
-        // Mettre à jour l'établissement pour pointer vers l'abonnement renouvelé
-        $subscription->etablissement->update([
-            'current_subscription_id' => $subscription->id,
-            'subscription_status' => 'active',
-        ]);
-
         return response()->json([
             'success' => true,
-            'message' => 'Abonnement renouvelé',
-            'data' => $subscription->fresh()->load('etablissement'),
+            'message' => 'Abonnement renouvelé avec succès',
+            'data' => $subscription->fresh()->load(['etablissement', 'plan']),
         ]);
     }
 
@@ -347,38 +386,12 @@ class AdminSubscriptionController extends Controller
             ], 404);
         }
 
-        // 1. Priorité à l'abonnement pointé par current_subscription_id
-        $subscription = null;
-        if ($etablissement->current_subscription_id) {
-            $subscription = Subscription::where('id', $etablissement->current_subscription_id)
-                ->with(['plan.moduleAccesses' => function ($q) {
-                    $q->orderBy('sort_order', 'asc');
-                }])
-                ->first();
-        }
+        // 1. Chercher l'abonnement actif résolu
+        $subscription = $etablissement->getResolvedActiveSubscription();
 
-        // 2. Sinon dernier abonnement actif ou trial
-        if (!$subscription || !in_array($subscription->status, ['trial', 'active'])) {
-            $activeSub = Subscription::where('etablissement_id', $etablissementId)
-                ->whereIn('status', ['trial', 'active'])
-                ->with(['plan.moduleAccesses' => function ($q) {
-                    $q->orderBy('sort_order', 'asc');
-                }])
-                ->latest('created_at')
-                ->first();
-            if ($activeSub) {
-                $subscription = $activeSub;
-            }
-        }
-
-        // 3. Sinon dernier abonnement quelconque
+        // 2. Sinon chercher le dernier abonnement existant
         if (!$subscription) {
-            $subscription = Subscription::where('etablissement_id', $etablissementId)
-                ->with(['plan.moduleAccesses' => function ($q) {
-                    $q->orderBy('sort_order', 'asc');
-                }])
-                ->latest('created_at')
-                ->first();
+            $subscription = $etablissement->getResolvedLatestSubscription();
         }
 
         if (!$subscription) {
@@ -388,6 +401,11 @@ class AdminSubscriptionController extends Controller
                 'message' => 'Aucun abonnement pour cet établissement',
             ]);
         }
+
+        // Load relations
+        $subscription->loadMissing(['plan.moduleAccesses' => function ($q) {
+            $q->orderBy('sort_order', 'asc');
+        }]);
 
         // Modules activés dans le plan
         $alwaysAvailable = ModuleAccess::getAlwaysAvailableModules();
@@ -423,23 +441,45 @@ class AdminSubscriptionController extends Controller
     public function mySubscription(Request $request)
     {
         // Récupérer l'établissement via le token ou l'ID
-        $token = $request->header('X-Etablissement-Token') ?? $request->bearerToken();
+        $token = $request->header('X-Personnel-Token')
+            ?? $request->header('X-Etablissement-Token')
+            ?? $request->bearerToken();
         $etablissementId = $request->header('X-Etablissement-Id');
         
         $etablissement = null;
         
-        // Essayer d'abord par ID (envoyé par le frontend)
-        if ($etablissementId) {
+        if ($token) {
+            $personnel = \App\Models\Personnel::where('api_token', $token)
+                ->where('is_active', true)
+                ->first();
+            if ($personnel && $personnel->etablissement_id) {
+                $etablissement = \App\Models\Etablissement::where('id', $personnel->etablissement_id)
+                    ->where('is_active', true)->first();
+            }
+
+            if (!$etablissement) {
+                $query = \App\Models\Etablissement::where('token_permanent', $token);
+                if (\Illuminate\Support\Facades\Schema::hasColumn('etablissements', 'api_token')) {
+                    $query->orWhere('api_token', $token);
+                }
+                $etablissement = $query->where('is_active', true)->first();
+            }
+        }
+        
+        if (!$etablissement && $etablissementId) {
             $etablissement = \App\Models\Etablissement::where('id', $etablissementId)
                 ->where('is_active', true)
                 ->first();
         }
-        
-        // Si pas trouvé par ID, essayer par token
-        if (!$etablissement && $token) {
-            $etablissement = \App\Models\Etablissement::where('token_permanent', $token)
-                ->where('is_active', true)
-                ->first();
+
+        if (!$etablissement) {
+            $user = auth()->user() ?? $request->user();
+            if ($user instanceof \App\Models\Etablissement) {
+                $etablissement = $user;
+            } elseif ($user && !empty($user->etablissement_id)) {
+                $etablissement = \App\Models\Etablissement::where('id', $user->etablissement_id)
+                    ->where('is_active', true)->first();
+            }
         }
 
         if (!$etablissement) {
