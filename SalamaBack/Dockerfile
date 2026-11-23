@@ -10,11 +10,15 @@ FROM php:8.3-apache AS base
 # Dependances systeme et extensions PHP requises par le projet
 #   - pdo_mysql : connexion MySQL distante (config/database.php)
 #   - mbstring, bcmath, intl, exif, opcache : usages Laravel courants
-#   - libicu-dev / libzip-dev : necessaires a la compilation de intl / zip
+#   - libonig-dev : requis par mbstring (regex Oniguruma)
+#   - libicu-dev : requis par intl
+#   - libzip-dev : requis par zip
+#   - libpng/jpeg/freetype : requis par gd
 # ---------------------------------------------------------------------------
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libicu-dev \
         libzip-dev \
+        libonig-dev \
         libpng-dev \
         libjpeg62-turbo-dev \
         libfreetype6-dev \
