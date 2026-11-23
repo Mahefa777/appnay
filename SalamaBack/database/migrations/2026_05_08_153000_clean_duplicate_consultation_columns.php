@@ -33,18 +33,25 @@ return new class extends Migration
         // SQLite refuse DROP COLUMN si la colonne est référencée par un index
         // ("error in index ... after drop column"). On retire donc d'abord les
         // index qui portent sur les colonnes à supprimer.
-        $indexNames = collect(Schema::getIndexes('consultations'))
-            ->filter(function ($index) use ($columnsToDrop) {
-                return count(array_intersect($index['columns'] ?? [], $columnsToDrop)) > 0;
-            })
-            ->pluck('name');
+        //
+        // MySQL ajuste automatiquement les index lors d'un DROP COLUMN (y compris
+        // les index composites couverts par une contrainte de clé étrangère), et
+        // interdit de supprimer manuellement un index encore utilisé par une FK.
+        // On ne pré-supprime donc les index que pour SQLite.
+        if (Schema::getConnection()->getDriverName() === 'sqlite') {
+            $indexNames = collect(Schema::getIndexes('consultations'))
+                ->filter(function ($index) use ($columnsToDrop) {
+                    return count(array_intersect($index['columns'] ?? [], $columnsToDrop)) > 0;
+                })
+                ->pluck('name');
 
-        if ($indexNames->isNotEmpty()) {
-            Schema::table('consultations', function (Blueprint $table) use ($indexNames) {
-                foreach ($indexNames as $name) {
-                    $table->dropIndex($name);
-                }
-            });
+            if ($indexNames->isNotEmpty()) {
+                Schema::table('consultations', function (Blueprint $table) use ($indexNames) {
+                    foreach ($indexNames as $name) {
+                        $table->dropIndex($name);
+                    }
+                });
+            }
         }
 
         Schema::table('consultations', function (Blueprint $table) use ($columnsToDrop) {

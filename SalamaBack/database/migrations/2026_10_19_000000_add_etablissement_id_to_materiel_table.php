@@ -10,7 +10,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('materiel', function (Blueprint $table) {
-            // $table->unsignedBigInteger('etablissement_id')->nullable()->after('id');
+            if (!Schema::hasColumn('materiel', 'etablissement_id')) {
+                $table->foreignId('etablissement_id')->nullable()->after('id');
+            }
             $table->index('etablissement_id', 'idx_materiel_etablissement');
             $table->foreign('etablissement_id', 'materiel_etablissement_id_foreign')
                   ->references('id')->on('etablissements')
