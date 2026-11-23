@@ -1,0 +1,90 @@
+# Blueprint Render pour le backend Laravel SalamaBack.
+# Root Directory a definir sur "SalamaBack" si render.yaml est a la racine du repo.
+# Deploiement : New Blueprint -> selectionner ce depot -> Render lit ce fichier.
+
+services:
+  - type: web
+    name: salama-back
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      # --- Application ---
+      - key: APP_NAME
+        value: "Centre Medical Salama"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_URL
+        sync: false          # https://salama-back.onrender.com (ou domaine perso)
+      - key: APP_KEY
+        generateValue: true  # 32 caracteres aleatoires generes par Render
+
+      # --- Localisation ---
+      - key: APP_LOCALE
+        value: fr
+      - key: APP_FALLBACK_LOCALE
+        value: fr
+      - key: APP_FAKER_LOCALE
+        value: fr_FR
+
+      # --- Logs ---
+      - key: LOG_CHANNEL
+        value: stack
+      - key: LOG_STACK
+        value: single
+      - key: LOG_LEVEL
+        value: error
+
+      # --- Base de donnees MySQL distante (Render MySQL / externe) ---
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_DATABASE
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+
+      # --- Drivers (le projet utilise sync / file / local) ---
+      - key: SESSION_DRIVER
+        value: file
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: SESSION_SAME_SITE
+        value: lax
+      - key: CACHE_STORE
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: FILESYSTEM_DISK
+        value: local
+
+      # --- JWT (php-open-source-saver/jwt-auth) ---
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_TTL
+        value: "60"
+
+      # --- CORS / frontend ---
+      - key: FRONTEND_URL
+        sync: false          # https://salama-front.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false          # liste separee par virgules
+      - key: SANCTUM_STATEFUL_DOMAINS
+        sync: false          # domaine du front SPA, ex: salama-front.onrender.com
+
+      # --- Operations ---
+      # Migrations a lancer manuellement (voir documentation), pas au boot.
+      - key: RUN_MIGRATIONS
+        value: "false"
+      - key: RUN_QUEUE
+        value: "false"
