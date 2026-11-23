@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import apiService from '../services/apiService.js';
+import { resolveBackendUrl } from '../config/api.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
@@ -57,24 +58,7 @@ const CATEGORY_OPTIONS = [
   { value: 'Autre', label: 'Autre (hors module)' },
 ];
 
-const resolveLogoUrl = (url) => {
-  if (!url) return null;
-  if (url.startsWith('data:') || url.startsWith('blob:')) return url;
-  try {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
-    const apiOrigin = new URL(apiBase).origin;
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      const parsed = new URL(url);
-      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-        return `${apiOrigin}${parsed.pathname}${parsed.search}`;
-      }
-      return url;
-    }
-    return `${apiOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
-  } catch {
-    return url;
-  }
-};
+const resolveLogoUrl = (url) => resolveBackendUrl(url);
 
 export default function SettingsPage() {
   const { settings, reload, updateSettings } = useSettings();

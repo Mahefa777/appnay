@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import apiService from '../services/apiService.js';
+import { resolveBackendUrl } from '../config/api.js';
 import { toast } from 'sonner';
 import { Wrench, Phone, Mail, MessageCircle, ShieldAlert, ArrowRight, ExternalLink } from 'lucide-react';
 
@@ -95,24 +96,7 @@ export function PlatformProvider({ children }) {
 
   // Valeurs dérivées pratiques
     // Résolution robuste de l'URL du logo (gère localhost vs 127.0.0.1 et chemins relatifs)
-  const resolveLogoUrl = (url) => {
-    if (!url) return null;
-    if (url.startsWith('data:')) return url;
-    try {
-      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
-      const apiOrigin = new URL(apiBase).origin;
-      if (url.startsWith('http://') || url.startsWith('https://')) {
-        const parsed = new URL(url);
-        if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-          return `${apiOrigin}${parsed.pathname}${parsed.search}`;
-        }
-        return url;
-      }
-      return `${apiOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
-    } catch {
-      return url;
-    }
-  };
+  const resolveLogoUrl = (url) => resolveBackendUrl(url);
 
   const appName = platform?.app_name || 'Salama';
   const appSlogan = platform?.app_slogan || 'Plateforme de Gestion Médicale Multi-Établissements';

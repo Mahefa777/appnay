@@ -19,7 +19,7 @@ export default defineConfig(({mode}) => {
       hmr: process.env.DISABLE_HMR !== 'true',
       proxy: {
         '/api': {
-          target: 'http://localhost:8000',
+          target: env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'https://salama-150p.onrender.com',
           changeOrigin: true,
           secure: false,
         }

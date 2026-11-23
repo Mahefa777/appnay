@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import api from '../services/api.js';
+import { API_BASE_URL } from '../config/api.js';
 
 const OfflineContext = createContext(null);
 
@@ -42,7 +43,7 @@ export function OfflineProvider({ children }) {
       setIsServerReachable(false);
       return false;
     }
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+    const apiBase = API_BASE_URL;
     try {
       // Endpoint /api/ping avec CORS valide
       const response = await fetch(`${apiBase}/ping`, {

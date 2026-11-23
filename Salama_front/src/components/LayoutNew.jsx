@@ -37,6 +37,7 @@ import { useAbonnement } from '../contexts/AbonnementContext.jsx';
 import SubscriptionAlert from './SubscriptionAlert.jsx';
 import { toast } from 'sonner';
 import { normalizeRole, ROLE_ADMIN, ROLE_MEDECIN, ROLE_PHARMACIEN } from '../constants/roles.js';
+import { API_ORIGIN } from '../config/api.js';
 
 // Familles de rôles utilisées par la navigation (cf. constants/roles.js)
 const ROLES_ADMIN = [ROLE_ADMIN];
@@ -218,9 +219,7 @@ export default function LayoutNew() {
     rawLogoSrc.startsWith('blob:')
   )
     ? rawLogoSrc
-    : rawLogoSrc
-      ? `${(import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').replace(/\/api\/?$/, '')}/${rawLogoSrc.replace(/^\//, '')}`
-      : null;
+    : `${API_ORIGIN}/${rawLogoSrc.replace(/^\//, '')}`;
   const location = useLocation();
   const navigate = useNavigate();
 

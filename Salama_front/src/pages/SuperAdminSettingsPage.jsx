@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import apiService from '../services/apiService.js';
+import { resolveBackendUrl } from '../config/api.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
@@ -57,24 +58,7 @@ const DEVISES = [
   { value: 'FCFA', label: 'FCFA — Franc CFA' },
 ];
 
-const resolveLogoUrl = (url) => {
-  if (!url) return null;
-  if (url.startsWith('data:')) return url;
-  try {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
-    const apiOrigin = new URL(apiBase).origin;
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      const parsed = new URL(url);
-      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-        return `${apiOrigin}${parsed.pathname}${parsed.search}`;
-      }
-      return url;
-    }
-    return `${apiOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
-  } catch {
-    return url;
-  }
-};
+const resolveLogoUrl = (url) => resolveBackendUrl(url);
 
 export default function SuperAdminSettingsPage() {
   const { logout } = useAuth();

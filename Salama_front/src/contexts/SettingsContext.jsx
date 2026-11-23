@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { usePersonnel } from './PersonnelContext.jsx';
 import apiService from '../services/apiService.js';
+import { resolveBackendUrl } from '../config/api.js';
 
 const SettingsContext = createContext(null);
 
@@ -43,24 +44,7 @@ export function SettingsProvider({ children }) {
   const devise          = settings?.devise           || 'Ar';
   const nomCentre       = settings?.nom_centre       || null;
   // ── Résolution robuste de l'URL du logo ──
-  const resolveLogoUrl = (url) => {
-    if (!url) return null;
-    if (url.startsWith('data:') || url.startsWith('blob:')) return url;
-    try {
-      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
-      const apiOrigin = new URL(apiBase).origin;
-      if (url.startsWith('http://') || url.startsWith('https://')) {
-        const parsed = new URL(url);
-        if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-          return `${apiOrigin}${parsed.pathname}${parsed.search}`;
-        }
-        return url;
-      }
-      return `${apiOrigin}${url.startsWith('/') ? '' : '/'}${url}`;
-    } catch {
-      return url;
-    }
-  };
+  const resolveLogoUrl = (url) => resolveBackendUrl(url);
 
   const logoUrl         = resolveLogoUrl(settings?.logo_url);
   const medecinDirecteur= settings?.medecin_directeur|| '';
