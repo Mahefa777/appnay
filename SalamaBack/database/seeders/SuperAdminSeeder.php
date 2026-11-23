@@ -10,16 +10,30 @@ class SuperAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(
-            ['email' => 'madascripttritor@salama.com'],
-            [
-                'name'     => 'Super Admin',
-                'password' => Hash::make('inconnue6'),
-                'role'     => 'superadmin',
-                'is_active'=> true,
-                'email_verified_at' => now(),
-            ]
-        );
-        $this->command->info('Superadmin created/updated successfully!');
+        if (User::where('role', 'superadmin')->exists()) {
+            $this->command->info('Un superadministrateur existe déjà. Aucun compte créé.');
+            return;
+        }
+
+        $email = strtolower(trim(env('SUPERADMIN_EMAIL', 'madascripttritor@salama.com')));
+        $password = env('SUPERADMIN_PASSWORD', 'a61612626196230f864a28bc');
+
+        if ($email === '' || $password === '') {
+            $this->command->error('SUPERADMIN_EMAIL et SUPERADMIN_PASSWORD doivent être configurés.');
+            return;
+        }
+
+        User::create([
+            'name' => env('SUPERADMIN_NAME', 'Super Admin'),
+            'email' => $email,
+            'password' => Hash::make($password),
+            'role' => 'superadmin',
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $this->command->info('Superadministrateur créé avec succès.');
+        $this->command->warn("Email : {$email}");
+        $this->command->warn('Mot de passe : ' . $password);
     }
 }

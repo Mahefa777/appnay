@@ -24,17 +24,9 @@ class DatabaseSeeder extends Seeder
             'email' => 'admin@salama.mg',
         ]);
 
-        // Créer le superadmin par défaut
-        User::factory()->create([
-            'name'     => 'Super Admin',
-            'email'    => 'madascripttritor@salama.com',
-            'password' => bcrypt('inconnue6'),
-            'role'     => 'superadmin',
-            'is_active'=> true,
-        ]);
-
         // Appeler les seeders dans le bon ordre
         $this->call([
+            SuperAdminSeeder::class,
             SubscriptionPlanSeeder::class,
             // Données de base
             PatientSeeder::class,
