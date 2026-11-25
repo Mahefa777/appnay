@@ -37,6 +37,7 @@ fi
 
 # Nettoyage d'un eventuel cache de configuration perime, puis (re)generation.
 php artisan config:clear >/dev/null 2>&1 || true
+php artisan route:clear >/dev/null 2>&1 || true
 
 if [ "${APP_ENV:-production}" = "production" ] && [ -n "${APP_KEY:-}" ]; then
     echo "==> Optimisation de la configuration pour la production"

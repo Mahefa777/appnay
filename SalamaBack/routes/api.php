@@ -16,8 +16,6 @@ use App\Support\Roles;
 // Réponse explicite pour les preflights CORS : aucun middleware métier/authentification.
 Route::options('/{path}', fn () => response('', 204))->where('path', '.*');
 
-// Diagnostic temporaire superadmin
-Route::post('/diagnostics/superadmin', [App\Http\Controllers\Api\AuthController::class, 'diagnosticLogin']);
 
 // ── Routes accessibles avec token établissement ──────────────
 // Chaque groupe passe par `etablissement-auth` : le jeton est validé et

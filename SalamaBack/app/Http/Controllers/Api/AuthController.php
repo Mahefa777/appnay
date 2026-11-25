@@ -65,32 +65,6 @@ class AuthController extends Controller
         }
     }
 
-    public function diagnosticLogin(Request ): JsonResponse
-    {
-        try {
-            \Illuminate\Support\Facades\DB::select('SELECT 1');
-             = strtolower(trim((string) ->input('email', '')));
-             = (string) ->input('password', '');
-             = User::withTrashed()->where('email', )->first();
-
-            return response()->json([
-                'database' => 'ok',
-                'user_exists' => (bool) ,
-                'role' => ->role,
-                'is_active' =>  ? (bool) ->is_active : null,
-                'password_matches' =>  ? Hash::check(, ->password) : false,
-                'soft_deleted' =>  ? (bool) ->deleted_at : null,
-            ]);
-        } catch (\Throwable ) {
-            report();
-            return response()->json([
-                'database' => 'error',
-                'exception' => get_class(),
-                'message' => ->getMessage(),
-            ], 500);
-        }
-    }
-
     /**
      * Register a new user
      */
