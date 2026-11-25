@@ -32,7 +32,7 @@ class CorsMiddleware
         }
 
         $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-        $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept, Origin, X-Requested-With, X-Etablissement-Token, X-Etablissement-Id, X-Personnel-Token');
+        $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept, Origin, X-Requested-With, X-Etablissement-Token, X-Etablissement-Id, X-Personnel-Token, X-CSRF-TOKEN, X-XSRF-TOKEN');
         $response->headers->set('Access-Control-Max-Age', '3600');
 
         return $response;
@@ -40,6 +40,14 @@ class CorsMiddleware
 
     private function isOriginAllowed(string $origin): bool
     {
+        if ($origin === 'https://salama-medical.vercel.app') {
+            return true;
+        }
+
+        if ($origin === rtrim((string) env('FRONTEND_URL', ''), '/')) {
+            return true;
+        }
+
         $allowedOrigins = config('cors.allowed_origins', []);
 
         if (in_array($origin, $allowedOrigins, true)) {
