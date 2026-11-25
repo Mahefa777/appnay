@@ -60,7 +60,12 @@ return [
             'options' => extension_loaded('pdo_mysql') ? (function () {
                 $sslOptions = [];
 
+                $host = (string) env('DB_HOST', '');
                 $sslMode = strtoupper((string) env('DB_SSLMODE', ''));
+                if ($sslMode === '' && str_contains(strtolower($host), 'enzonic')) {
+                    $sslMode = 'REQUIRED';
+                }
+
                 $sslCa = env('MYSQL_ATTR_SSL_CA');
 
                 if ((!is_string($sslCa) || trim($sslCa) === '') && in_array($sslMode, ['REQUIRED', 'VERIFY_CA', 'VERIFY_IDENTITY'], true)) {
