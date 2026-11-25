@@ -10,30 +10,44 @@ class SuperAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        if (User::where('role', 'superadmin')->exists()) {
-            $this->command->info('Un superadministrateur existe déjà. Aucun compte créé.');
-            return;
-        }
-
-        $email = strtolower(trim(env('SUPERADMIN_EMAIL', 'madascripttritor@salama.com')));
-        $password = env('SUPERADMIN_PASSWORD', 'a61612626196230f864a28bc');
+        $email = strtolower(trim((string) env('SUPERADMIN_EMAIL', 'madascripttritor@salama.com')));
+        $password = (string) env('SUPERADMIN_PASSWORD', 'a61612626196230f864a28bc');
+        $name = trim((string) env('SUPERADMIN_NAME', 'Super Admin')) ?: 'Super Admin';
 
         if ($email === '' || $password === '') {
-            $this->command->error('SUPERADMIN_EMAIL et SUPERADMIN_PASSWORD doivent être configurés.');
+            $this->command?->error('SUPERADMIN_EMAIL et SUPERADMIN_PASSWORD doivent être configurés.');
             return;
         }
 
-        User::create([
-            'name' => env('SUPERADMIN_NAME', 'Super Admin'),
-            'email' => $email,
-            'password' => Hash::make($password),
-            'role' => 'superadmin',
-            'is_active' => true,
-            'email_verified_at' => now(),
-        ]);
+        $superadmin = User::withTrashed()->where('email', $email)->first();
 
-        $this->command->info('Superadministrateur créé avec succès.');
-        $this->command->warn("Email : {$email}");
-        $this->command->warn('Mot de passe : ' . $password);
+        if ($superadmin) {
+            $superadmin->forceFill([
+                'name' => $name,
+                'password' => Hash::make($password),
+                'role' => 'superadmin',
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ]);
+            $superadmin->deleted_at = null;
+            $superadmin->save();
+        } else {
+            $superadmin = User::create([
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make($password),
+                'role' => 'superadmin',
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ]);
+        }
+
+        if (!$superadmin->exists) {
+            $this->command?->error('Impossible de créer le superadministrateur.');
+            return;
+        }
+
+        $this->command?->info('Superadministrateur par défaut vérifié/créé avec succès.');
+        $this->command?->info("Email configuré : {$email}");
     }
 }

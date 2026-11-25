@@ -55,6 +55,11 @@ if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     php artisan migrate --force
 fi
 
+if [ "${RUN_SUPERADMIN_SEED:-true}" = "true" ] && [ -n "${SUPERADMIN_EMAIL:-}" ] && [ -n "${SUPERADMIN_PASSWORD:-}" ]; then
+    echo "==> Vérification/création du superadministrateur"
+    php artisan db:seed --class=Database\\Seeders\\SuperAdminSeeder --force || true
+fi
+
 # ---------------------------------------------------------------------------
 # 5. Worker de queue (OPTIONNEL)
 #    La queue par defaut du projet est "sync". A activer uniquement si

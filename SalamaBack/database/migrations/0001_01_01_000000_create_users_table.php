@@ -18,7 +18,7 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();
-            $table->enum('role', ['admin', 'doctor', 'nurse', 'pharmacist', 'secretary', 'manager'])->default('nurse');
+            $table->enum('role', ['admin', 'doctor', 'nurse', 'pharmacist', 'secretary', 'manager', 'superadmin'])->default('nurse');
             $table->boolean('is_active')->default(true);
             $table->string('reset_token')->nullable();
             $table->timestamp('reset_token_expires_at')->nullable();

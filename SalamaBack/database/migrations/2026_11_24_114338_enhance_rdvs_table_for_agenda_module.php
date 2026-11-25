@@ -13,8 +13,10 @@ return new class extends Migration
     public function up(): void
     {
         if (Schema::hasTable('rdvs')) {
-            // Passer statut en VARCHAR(50) pour accepter tous les statuts (planifié, confirmé, en_attente, terminé, effectué, annulé, absent)
-            DB::statement("ALTER TABLE `rdvs` MODIFY COLUMN `statut` VARCHAR(50) NOT NULL DEFAULT 'planifié'");
+            // Passer statut en VARCHAR(50) sur MySQL/MariaDB uniquement.
+            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+                DB::statement("ALTER TABLE `rdvs` MODIFY COLUMN `statut` VARCHAR(50) NOT NULL DEFAULT 'planifié'");
+            }
 
             Schema::table('rdvs', function (Blueprint $table) {
                 if (!Schema::hasColumn('rdvs', 'etablissement_id')) {

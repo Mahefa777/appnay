@@ -9,7 +9,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 
@@ -25,38 +24,45 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        if (Auth::attempt($credentials)) {
-            $user = Auth::user();
-            
-            // Check if user is active
-            if (!$user->is_active) {
-                Auth::logout();
+        try {
+            if (Auth::attempt($credentials)) {
+                $user = Auth::user();
+
+                if (!$user->is_active) {
+                    Auth::logout();
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Votre compte a été désactivé'
+                    ], 403);
+                }
+
+                $user->tokens()->delete();
+                $token = $user->createToken('api-token')->plainTextToken;
+
                 return response()->json([
-                    'success' => false,
-                    'message' => 'Votre compte a été désactivé'
-                ], 403);
+                    'success' => true,
+                    'data' => [
+                        'user' => $user,
+                        'token' => $token,
+                        'expires_at' => Carbon::now()->addHours(24)->toISOString()
+                    ],
+                    'message' => 'Connexion réussie'
+                ]);
             }
 
-            // Revoke previous tokens
-            $user->tokens()->delete();
-            
-            $token = $user->createToken('api-token')->plainTextToken;
+            return response()->json([
+                'success' => false,
+                'message' => 'Identifiants incorrects'
+            ], 401);
+        } catch (\Throwable $e) {
+            report($e);
 
             return response()->json([
-                'success' => true,
-                'data' => [
-                    'user' => $user,
-                    'token' => $token,
-                    'expires_at' => Carbon::now()->addHours(24)->toISOString()
-                ],
-                'message' => 'Connexion réussie'
-            ]);
+                'success' => false,
+                'message' => 'Service d\'authentification temporairement indisponible',
+                'code' => 'AUTH_DATABASE_ERROR'
+            ], 503);
         }
-
-        return response()->json([
-            'success' => false,
-            'message' => 'Identifiants incorrects'
-        ], 401);
     }
 
     /**

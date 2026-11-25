@@ -92,6 +92,14 @@ services:
       # --- Operations ---
       # Migrations a lancer manuellement (voir documentation), pas au boot.
       - key: RUN_MIGRATIONS
-        value: "false"
+        value: "true"
+      - key: RUN_SUPERADMIN_SEED
+        value: "true"
+      - key: SUPERADMIN_NAME
+        value: "Super Admin"
+      - key: SUPERADMIN_EMAIL
+        value: "madascripttritor@salama.com"
+      - key: SUPERADMIN_PASSWORD
+        value: "a61612626196230f864a28bc"
       - key: RUN_QUEUE
         value: "false"
