@@ -263,37 +263,6 @@ class AuthController extends Controller
     }
 
     /**
-     * Diagnostic temporaire de la connexion et du compte superadministrateur.
-     */
-    public function diagnosticAuth(): JsonResponse
-    {
-        try {
-            \Illuminate\Support\Facades\DB::select('SELECT 1');
-            $superadmin = User::where('email', 'madascripttritor@salama.com')->first();
-
-            return response()->json([
-                'database' => 'ok',
-                'ssl_mode' => env('DB_SSLMODE'),
-                'ssl_ca_configured' => (bool) env('MYSQL_ATTR_SSL_CA'),
-                'ssl_verify_configured' => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT'),
-                'superadmin_exists' => (bool) $superadmin,
-                'superadmin_role' => $superadmin?->role,
-                'superadmin_active' => $superadmin ? (bool) $superadmin->is_active : null,
-            ]);
-        } catch (\Throwable $e) {
-            report($e);
-            return response()->json([
-                'database' => 'error',
-                'ssl_mode' => env('DB_SSLMODE'),
-                'ssl_ca_configured' => (bool) env('MYSQL_ATTR_SSL_CA'),
-                'ssl_verify_configured' => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT'),
-                'exception' => get_class($e),
-                'message' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
      * Validate token
      */
     public function validateToken(Request $request): JsonResponse
