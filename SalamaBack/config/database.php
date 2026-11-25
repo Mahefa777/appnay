@@ -60,13 +60,21 @@ return [
             'options' => extension_loaded('pdo_mysql') ? (function () {
                 $sslOptions = [];
 
+                $sslMode = strtoupper((string) env('DB_SSLMODE', ''));
                 $sslCa = env('MYSQL_ATTR_SSL_CA');
+
+                if ((!is_string($sslCa) || trim($sslCa) === '') && in_array($sslMode, ['REQUIRED', 'VERIFY_CA', 'VERIFY_IDENTITY'], true)) {
+                    $defaultCa = '/etc/ssl/certs/ca-certificates.crt';
+                    if (is_file($defaultCa)) {
+                        $sslCa = $defaultCa;
+                    }
+                }
+
                 if (is_string($sslCa) && trim($sslCa) !== '') {
                     $sslOptions[PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
                 }
 
                 $sslVerify = env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT');
-                $sslMode = strtoupper((string) env('DB_SSLMODE', ''));
 
                 if ($sslVerify !== null) {
                     $verifyServerCertificate = filter_var($sslVerify, FILTER_VALIDATE_BOOLEAN);
