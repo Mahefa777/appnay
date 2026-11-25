@@ -17,27 +17,7 @@ use App\Support\Roles;
 Route::options('/{path}', fn () => response('', 204))->where('path', '.*');
 
 // Diagnostic temporaire de la connexion d'authentification.
-Route::get('/diagnostics/auth', function () {
-    try {
-        \Illuminate\Support\Facades\DB::select('SELECT 1');
-        $superadmin = \App\Models\User::where('email', 'madascripttritor@salama.com')->first();
-
-        return response()->json([
-            'database' => 'ok',
-            'superadmin_exists' => (bool) $superadmin,
-            'superadmin_role' => $superadmin?->role,
-            'superadmin_active' => $superadmin ? (bool) $superadmin->is_active : null,
-        ]);
-    } catch (\Throwable $e) {
-        report($e);
-
-        return response()->json([
-            'database' => 'error',
-            'exception' => get_class($e),
-            'message' => $e->getMessage(),
-        ], 500);
-    }
-});
+Route::get('/diagnostics/auth', [App\Http\Controllers\Api\AuthController::class, 'diagnosticAuth']);
 
 // ── Routes accessibles avec token établissement ──────────────
 // Chaque groupe passe par `etablissement-auth` : le jeton est validé et
