@@ -176,10 +176,36 @@ class SuperadminSettingsController extends Controller
                 ],
             ]);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-            ], 500);
+                'success' => true,
+                'data' => [
+                    'app_name'                         => 'Salama',
+                    'app_slogan'                       => 'Plateforme de Gestion Médicale Multi-Établissements',
+                    'app_logo_url'                     => null,
+                    'devise_defaut'                    => 'Ar',
+                    'mode_maintenance'                 => false,
+                    'message_maintenance'              => null,
+                    'allow_etablissement_registration' => true,
+                    'duree_essai_jours'                => 14,
+                    'email_support'                    => 'support@salama.mg',
+                    'telephone_support'                => '+261 34 00 000 00',
+                    'whatsapp_number'                  => '+261 34 00 000 00',
+                    'heures_support'                   => 'Lundi - Vendredi: 08h00 - 17h00',
+                    'facebook_url'                     => null,
+                    'site_web'                         => null,
+                    'adresse_siege'                    => 'Antananarivo, Madagascar',
+                    'force_strong_passwords'           => false,
+                    'max_upload_size_mb'               => 10,
+                    'session_timeout_minutes'          => 120,
+                    'max_login_attempts'               => 5,
+                    'alerte_expiration_jours'          => 7,
+                    'cgu_url'                          => null,
+                    'confidentialite_url'              => null,
+                    'mentions_legales'                 => '© ' . date('Y') . ' Salama SaaS. Tous droits réservés.',
+                ],
+            ]);
         }
     }
 }

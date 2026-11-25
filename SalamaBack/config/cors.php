@@ -26,6 +26,8 @@ return [
         'Accept',
         'Origin',
         'X-Requested-With',
+        'X-CSRF-TOKEN',
+        'X-XSRF-TOKEN',
         'X-Etablissement-Token',
         'X-Etablissement-Id',
         'X-Personnel-Token',
