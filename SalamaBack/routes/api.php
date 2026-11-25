@@ -13,6 +13,9 @@ use App\Support\Roles;
 
 // API routes for medical center management
 
+// Réponse explicite pour les preflights CORS : aucun middleware métier/authentification.
+Route::options('/{path}', fn () => response('', 204))->where('path', '.*');
+
 // ── Routes accessibles avec token établissement ──────────────
 // Chaque groupe passe par `etablissement-auth` : le jeton est validé et
 // l'en-tête X-Etablissement-Id est confronté à l'établissement du jeton.
