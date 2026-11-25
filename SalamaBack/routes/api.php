@@ -16,9 +16,6 @@ use App\Support\Roles;
 // Réponse explicite pour les preflights CORS : aucun middleware métier/authentification.
 Route::options('/{path}', fn () => response('', 204))->where('path', '.*');
 
-// Diagnostic temporaire de la connexion d'authentification.
-Route::get('/diagnostics/auth', [App\Http\Controllers\Api\AuthController::class, 'diagnosticAuth']);
-
 // ── Routes accessibles avec token établissement ──────────────
 // Chaque groupe passe par `etablissement-auth` : le jeton est validé et
 // l'en-tête X-Etablissement-Id est confronté à l'établissement du jeton.
