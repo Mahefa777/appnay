@@ -59,7 +59,7 @@ class ParametresCentreController extends Controller
                 'telephone'        => $etab?->telephone ?? '',
                 'email'            => $etab?->email ?? '',
                 'ville'            => $etab?->ville ?? '',
-                'devise'           => \AppModels\SuperadminSetting::getSettings()->devise_defaut ?? 'Ar',
+                'devise'           => \App\Models\SuperadminSetting::getSettings()->devise_defaut ?? 'Ar',
             ]);
         }
 

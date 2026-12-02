@@ -3,7 +3,7 @@ import apiService from '../services/apiService.js';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { useSettings } from '../contexts/SettingsContext.jsx';
-import { DollarSign, TrendingUp, PieChart, BarChart3, CreditCard, FileText, ArrowUpCircle, AlertTriangle } from 'lucide-react';
+import { DollarSign, TrendingUp, PieChart, BarChart3, CreditCard, FileText, ArrowUpCircle, AlertTriangle, Clock } from 'lucide-react';
 import StatCard from '../components/StatCard.jsx';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import {
@@ -47,6 +47,7 @@ const PERIOD_OPTIONS = [
 export default function FinancialDashboardPage() {
   const { devise } = useSettings();
   const [stats, setStats] = useState(null);
+  const [dashboardStats, setDashboardStats] = useState(null);
   const [combinedStats, setCombinedStats] = useState(null);
   const [invoiceStats, setInvoiceStats] = useState(null);
   const [paymentStats, setPaymentStats] = useState(null);
@@ -58,16 +59,18 @@ export default function FinancialDashboardPage() {
       setLoading(true);
       try {
         const params = period !== 'all' ? { period } : {};
-        const [statsRes, combinedRes, invoiceRes, paymentRes] = await Promise.all([
+        const [statsRes, combinedRes, invoiceRes, paymentRes, dashboardRes] = await Promise.all([
           apiService.getAdminTransactionStats(params),
           apiService.getAdminCombinedStats(params),
           apiService.getAdminInvoiceStats(params),
           apiService.getAdminPaymentStats(params),
+          apiService.getDashboardStats(),
         ]);
         if (statsRes.success) setStats(statsRes.data);
         if (combinedRes.success) setCombinedStats(combinedRes.data);
         if (invoiceRes.success) setInvoiceStats(invoiceRes.data);
         if (paymentRes.success) setPaymentStats(paymentRes.data);
+        if (dashboardRes.success) setDashboardStats(dashboardRes.data);
       } catch {} finally {
         setLoading(false);
       }
@@ -223,6 +226,29 @@ export default function FinancialDashboardPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          icon={DollarSign}
+          label="Revenus"
+          value={`${(dashboardStats?.total_revenue || 0).toLocaleString('fr-FR')} ${devise}`}
+          sub={`+${(dashboardStats?.revenue_this_month || 0).toLocaleString('fr-FR')} ${devise} ce mois`}
+          color="green"
+        />
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">À facturer</p>
+                <p className="text-2xl font-bold text-gray-900">{(dashboardStats?.montant_a_facturer || 0).toLocaleString('fr-FR')} {devise}</p>
+                <p className="text-xs text-gray-500">
+                  {dashboardStats?.prestations_a_facturer || 0} prestation(s) · facturé {(dashboardStats?.montant_facture || 0).toLocaleString('fr-FR')} {devise} · encaissé {(dashboardStats?.montant_encaisse || 0).toLocaleString('fr-FR')} {devise}
+                </p>
+              </div>
+              <div className="p-3 bg-amber-100 rounded-lg">
+                <Clock className="h-6 w-6 text-amber-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
         <StatCard
           icon={DollarSign}
           label="Revenu total"

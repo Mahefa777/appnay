@@ -212,14 +212,16 @@ export default function LayoutNew() {
   // Logo depuis SettingsContext ou EtablissementContext
   const [logoFailed, setLogoFailed] = useState(false);
   const rawLogoSrc = logoUrl || etablissement?.logo || null;
-  const logoSrc = rawLogoSrc && (
-    rawLogoSrc.startsWith('http://') ||
-    rawLogoSrc.startsWith('https://') ||
-    rawLogoSrc.startsWith('data:') ||
-    rawLogoSrc.startsWith('blob:')
-  )
-    ? rawLogoSrc
-    : `${API_ORIGIN}/${rawLogoSrc.replace(/^\//, '')}`;
+  const logoSrc = typeof rawLogoSrc === 'string' && rawLogoSrc.length > 0
+    ? (
+        rawLogoSrc.startsWith('http://') ||
+        rawLogoSrc.startsWith('https://') ||
+        rawLogoSrc.startsWith('data:') ||
+        rawLogoSrc.startsWith('blob:')
+      )
+      ? rawLogoSrc
+      : `${API_ORIGIN}/${rawLogoSrc.replace(/^\//, '')}`
+    : null;
   const location = useLocation();
   const navigate = useNavigate();
 

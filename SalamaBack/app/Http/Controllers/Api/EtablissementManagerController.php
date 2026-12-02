@@ -399,8 +399,13 @@ class EtablissementManagerController extends Controller
     // ⚠ Suppression physique : l'établissement ET toutes ses données
     //   (personnel, patients, abonnements…) sont définitivement perdus.
     //   Pour un archivage réversible, utiliser toggleActive à la place.
-    public function destroy(Request $request, int $id): JsonResponse
+    public function destroy(Request $request, int|string $id): JsonResponse
     {
+        $id = (int) $id;
+        if ($id < 1) {
+            return response()->json(['success' => false, 'message' => 'Identifiant établissement invalide'], 422);
+        }
+
         try {
             $etablissement = Etablissement::findOrFail($id);
 
@@ -430,7 +435,7 @@ class EtablissementManagerController extends Controller
                 //    les données identifiantes ni l'accès.
                 Personnel::where('etablissement_id', $id)->update([
                     'email'     => null,
-                    'password'  => null,
+                    'password'  => bcrypt(bin2hex(random_bytes(32))),
                     'api_token' => null,
                 ]);
 

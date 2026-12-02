@@ -278,51 +278,32 @@ const DashboardPageWorking = React.memo(function DashboardPageWorking() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-600">Revenus</p>
-                <p className="text-2xl font-bold text-gray-900">{formatRevenue(stats?.total_revenue || 0)}</p>
-                <p className="text-xs text-gray-500">+{formatRevenue(stats?.revenue_this_month || 0)} ce mois</p>
+                <p className="text-sm font-medium text-gray-600">Patients actifs</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.patients_actifs || 0}</p>
+                <p className="text-xs text-gray-500">Sur {stats?.total_patients || 0} patients</p>
               </div>
-              <div className="p-3 bg-green-100 rounded-lg">
-                <DollarSign className="h-6 w-6 text-green-600" />
+              <div className="p-3 bg-indigo-100 rounded-lg">
+                <Users className="h-6 w-6 text-indigo-600" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Taux de paiement</p>
-                <p className="text-2xl font-bold text-gray-900">{stats?.payment_rate || 0}%</p>
-                <p className="text-xs text-gray-500">{stats?.paid_consultations || 0} payées</p>
-              </div>
-              <div className="p-3 bg-purple-100 rounded-lg">
-                <CreditCard className="h-6 w-6 text-purple-600" />
-              </div>
-            </div>
-          </CardContent>
-        </Card> */}
-
-        {/* Montants automatiques : tarifés au catalogue, en attente de facturation */}
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-600">À facturer</p>
-                <p className="text-2xl font-bold text-gray-900">{formatRevenue(stats?.montant_a_facturer || 0)}</p>
-                <p className="text-xs text-gray-500">
-                  {stats?.prestations_a_facturer || 0} prestation(s) · facturé{' '}
-                  {formatRevenue(stats?.montant_facture || 0)} · encaissé{' '}
-                  {formatRevenue(stats?.montant_encaisse || 0)}
-                </p>
+                <p className="text-sm font-medium text-gray-600">Consultations impayées</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.unpaid_consultations || 0}</p>
+                <p className="text-xs text-gray-500">{stats?.payment_rate || 0}% taux de paiement</p>
               </div>
-              <div className="p-3 bg-amber-100 rounded-lg">
-                <Clock className="h-6 w-6 text-amber-600" />
+              <div className="p-3 bg-red-100 rounded-lg">
+                <CreditCard className="h-6 w-6 text-red-600" />
               </div>
             </div>
           </CardContent>
         </Card>
+
       </div>
 
       {/* Pharmacy Stock Widget */}

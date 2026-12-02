@@ -481,7 +481,7 @@ Route::prefix('laboratory-tests')->group(function () {
     Route::post('/', [App\Http\Controllers\Api\LaboratoryTestController::class, 'store']);
     Route::get('/{id}', [App\Http\Controllers\Api\LaboratoryTestController::class, 'show']);
     Route::put('/{id}', [App\Http\Controllers\Api\LaboratoryTestController::class, 'update']);
-    Route::delete('/{id}', [AppHttp\Controllers\Api\LaboratoryTestController::class, 'destroy']);
+    Route::delete('/{id}', [App\Http\Controllers\Api\LaboratoryTestController::class, 'destroy']);
 });
 
 // Diagnoses
