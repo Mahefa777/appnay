@@ -360,24 +360,26 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="min-w-6xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-6xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] p-3 sm:p-6">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
-            <User className="h-5 w-5 text-teal-600" />
-            {editingEntry ? 'Modifier le dossier de traitement' : 'Nouveau dossier de traitement'}
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-8 text-base sm:text-lg font-semibold">
+            <User className="h-5 w-5 shrink-0 text-teal-600" />
+            <span className="min-w-0">
+              {editingEntry ? 'Modifier le dossier de traitement' : 'Nouveau dossier de traitement'}
+            </span>
             {(statutProp || formData.statut) === 'hospitalise' ? (
-              <Badge variant="outline" className="ml-2 bg-blue-50 text-blue-700 border-blue-200">
-                🏥 Hospitalisation
+              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                Hospitalisation
               </Badge>
             ) : (
-              <Badge variant="outline" className="ml-2 bg-teal-50 text-teal-700 border-teal-200">
-                💊 Traitement Continu
+              <Badge variant="outline" className="bg-teal-50 text-teal-700 border-teal-200">
+                Traitement Continu
               </Badge>
             )}
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
 
           {/* ── SECTION 1 : Patient ── */}
           <div className="space-y-4">
@@ -403,7 +405,7 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               <div>
                 <Label htmlFor="nom">Nom <span className="text-red-500">*</span></Label>
                 <Input id="nom" placeholder="ANDRIANANDRASANA" className={"mt-1" + (errors.nom ? ' border-red-500' : '')}
@@ -456,9 +458,9 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
           {/* ── SECTION 2 : Signes Vitaux ── */}
           <div className="space-y-3 border-t pt-4">
             <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider border-b pb-1 flex items-center gap-2">
-              <Activity className="h-4 w-4 text-teal-600" /> Signes Vitaux
+              <Activity className="h-4 w-4 shrink-0 text-teal-600" /> Signes Vitaux
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
               <div>
                 <Label htmlFor="ta">TA</Label>
                 <Input id="ta" placeholder="13/7" className="mt-1"
@@ -488,12 +490,12 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
           </div>
 
           {/* ── SECTION 3 : Plan de Traitement (accordéon) ── */}
-          <div className="space-y-3 border-t pt-4">
+          <div className="min-w-0 space-y-3 border-t pt-4">
             <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider border-b pb-1">
               Plan de Traitement
             </h3>
 
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               {jours.map((jour, index) => (
                 <TraitementJourAccordion
                   key={jour.id}
@@ -519,11 +521,11 @@ export default function TraitementModal({ isOpen, onClose, onSuccess, editingEnt
           )}
 
           {/* Boutons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t">
-            <Button type="button" variant="outline" onClick={handleClose} disabled={loading}>
+          <div className="sticky bottom-0 z-10 flex flex-col-reverse items-stretch gap-2 border-t bg-white pt-3 sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:pt-4">
+            <Button type="button" variant="outline" onClick={handleClose} disabled={loading} className="w-full sm:w-auto">
               Annuler
             </Button>
-            <Button type="submit" loading={loading} className="bg-teal-600 hover:bg-teal-700 text-white min-w-[120px]">
+            <Button type="submit" loading={loading} className="w-full sm:w-auto sm:min-w-30 bg-teal-600 hover:bg-teal-700 text-white">
               {editingEntry ? 'Mettre à jour' : 'Créer'}
             </Button>
           </div>

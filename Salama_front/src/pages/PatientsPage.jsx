@@ -1405,47 +1405,52 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
 
       {/* Dialog Dossier Médical */}
       <Dialog open={isMedicalRecordOpen} onOpenChange={setIsMedicalRecordOpen}>
-        <DialogContent className="overflow-y-auto" style={{ width: '90vw', height: '90vh', maxWidth: '90vw', maxHeight: '90vh' }}>
-          <DialogHeader>
-            <DialogTitle>Dossier Médical Complet</DialogTitle>
+        <DialogContent className="overflow-y-auto p-0" style={{ width: '94vw', height: '90vh', maxWidth: '1180px', maxHeight: '90vh' }}>
+          <DialogHeader className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-6 py-4 backdrop-blur">
+            <DialogTitle className="flex items-center gap-2 text-lg text-slate-900">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-700"><FileText className="h-5 w-5" /></span>
+              Dossier Médical Complet
+            </DialogTitle>
           </DialogHeader>
           {isMedicalRecordLoading && (
-            <div className="py-8 text-center text-sm text-gray-500">Chargement du dossier médical...</div>
+            <div className="flex min-h-24 w-full items-center justify-center text-sm text-slate-500">
+              <div className="flex items-center justify-center"><Spinner size={25} /><span className="ml-2">Chargement du dossier médical...</span></div>
+            </div>
           )}
           {!isMedicalRecordLoading && selectedPatient && (
             <div className="space-y-6 py-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-16 w-16">
-                      <AvatarImage src={selectedPatient.photo} />
-                      <AvatarFallback className="text-lg">
-                        {(selectedPatient.name || '').split(' ').map(n => n[0]).join('').toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <h3 className="text-xl font-semibold">{selectedPatient.name}</h3>
-                      <p className="text-gray-500">N° Dossier: {selectedPatient.medicalRecordNumber || 'N/A'}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <div><span className="font-medium">Date de naissance:</span> {selectedPatient.dateOfBirth ? formatDate(selectedPatient.dateOfBirth) : 'N/A'}</div>
-                    <div><span className="font-medium">Âge:</span> {getAge(selectedPatient.dateOfBirth)} ans</div>
-                    <div><span className="font-medium">Genre:</span> {getSexeLabel(selectedPatient.gender || selectedPatient.sexe) || 'N/A'}</div>
-                    <div><span className="font-medium">Profession:</span> {selectedPatient.profession || 'N/A'}</div>
-                    <div><span className="font-medium">Groupe sanguin:</span> {selectedPatient.bloodType || 'Pas encore obtenu'}</div>
+              <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex items-center gap-4">
+                  <Avatar className="h-16 w-16 border-4 border-white shadow-md">
+                    <AvatarImage src={selectedPatient.photo} />
+                    <AvatarFallback className="bg-teal-600 text-lg font-semibold text-white">{(selectedPatient.name || '').split(' ').map(n => n[0]).join('').toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900 sm:text-2xl">{selectedPatient.name}</h3>
+                    <span className="mt-1 inline-flex rounded-full bg-white px-2.5 py-1 text-sm font-medium text-teal-700 ring-1 ring-teal-200">N° {selectedPatient.medicalRecordNumber || 'N/A'}</span>
+                    {selectedPatient.urgence && <span className="ml-2 inline-flex rounded-full bg-red-100 px-2.5 py-1 text-sm font-semibold text-red-700 ring-1 ring-red-200">Urgence</span>}
                   </div>
                 </div>
-                
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <div><span className="font-medium">Téléphone:</span> {selectedPatient.phone || 'N/A'}</div>
-                    <div><span className="font-medium">Email:</span> {selectedPatient.email || 'N/A'}</div>
-                    <div><span className="font-medium">Adresse:</span> {selectedPatient.address || 'N/A'}</div>
-                    <div><span className="font-medium">Contact d'urgence:</span> {selectedPatient.emergencyContact || 'N/A'}</div>
+              </section>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <section className="rounded-2xl border border-slate-200 bg-white lg:col-span-7">
+                  <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Users className="h-4 w-4" /></span><h4 className="font-semibold text-slate-900">Informations personnelles</h4></div>
+                  <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+                    <div><p className="text-xs font-medium uppercase tracking-wide text-slate-400">Date de naissance</p><p className="mt-1 font-semibold text-slate-800">{selectedPatient.dateOfBirth ? formatDate(selectedPatient.dateOfBirth) : 'N/A'}</p></div>
+                    <div><p className="text-xs font-medium uppercase tracking-wide text-slate-400">Profession</p><p className="mt-1 font-semibold text-slate-800">{selectedPatient.profession || 'N/A'}</p></div>
+                    <div><p className="text-xs font-medium uppercase tracking-wide text-slate-400">Groupe sanguin</p><p className="mt-1 inline-flex rounded-md bg-red-50 px-2 py-1 text-sm font-bold text-red-700">{selectedPatient.bloodType || 'Non renseigné'}</p></div>
                   </div>
-                </div>
+                </section>
+                <section className="rounded-2xl border border-slate-200 bg-white lg:col-span-5">
+                  <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><Phone className="h-4 w-4" /></span><h4 className="font-semibold text-slate-900">Contact</h4></div>
+                  <div className="space-y-3 p-5 text-sm">
+                    <div className="flex gap-3"><Phone className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><div><p className="text-xs text-slate-400">Téléphone</p><p className="font-medium text-slate-800">{selectedPatient.phone || 'N/A'}</p></div></div>
+                    <div className="flex gap-3"><Mail className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><div><p className="text-xs text-slate-400">Email</p><p className="break-all font-medium text-slate-800">{selectedPatient.email || 'N/A'}</p></div></div>
+                    <div className="flex gap-3"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" /><div><p className="text-xs text-slate-400">Adresse</p><p className="font-medium text-slate-800">{selectedPatient.address || 'N/A'}</p></div></div>
+                    <div className="flex gap-3"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-400" /><div><p className="text-xs text-slate-400">Contact d'urgence</p><p className="font-medium text-slate-800">{selectedPatient.emergencyContact || 'N/A'}</p></div></div>
+                  </div>
+                </section>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1530,9 +1535,11 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                       age: selectedPatient.age || null,
                       adresse: selectedPatient.address || '',
                       profession: selectedPatient.profession || '',
-                      telephone: selectedPatient.phone || '',
-                      name: selectedPatient.name || '',
-                      dateOfBirth: selectedPatient.dateOfBirth || '',
+                      telephone: selectedPatient.phone,
+                      // CamelCase variants (some modules expect these)
+                      name: selectedPatient.name || `${selectedPatient.prenom || ''} ${selectedPatient.nom || ''}`.trim(),
+                      dateOfBirth: selectedPatient.dateOfBirth || selectedPatient.date_of_birth || '',
+                      // Sexe / gender compatibility
                       sexe: selectedPatient.sexe || selectedPatient.gender || '',
                       gender: selectedPatient.gender || selectedPatient.sexe || '',
                     };
@@ -1556,9 +1563,9 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
                 </div>
               </div>
               {showHistory && (
-                <div className="border rounded-xl p-4 bg-gray-50/70 space-y-3">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h4 className="font-semibold text-gray-900 text-base flex items-center gap-2">
+                    <h4 className="font-semibold text-slate-900 text-base flex items-center gap-2">
                       <History className="h-4 w-4 text-teal-600" />
                       Historique complet des activités du patient
                     </h4>
@@ -1595,7 +1602,7 @@ apiLegacy.patients.toggleUrgence(selectedPatient.id);
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setDeleteConfirmOpen(false); setPatientToDelete(null); }}>
+            <Button variant="outline" onClick={() => setDeleteConfirmOpen(false)}>
               Annuler
             </Button>
             <Button variant="destructive" onClick={handleDeleteConfirm} className="bg-red-600 hover:bg-red-700">

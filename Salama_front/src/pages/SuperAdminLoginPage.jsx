@@ -1,15 +1,17 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext.jsx';
+import { usePlatform } from '../contexts/PlatformContext.jsx';
 import authService from '../services/authService.js';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Label } from '../components/ui/Label.jsx';
 import { toast } from 'sonner';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
 export default function SuperAdminLoginPage() {
   const { login, logout, isAuthenticated, user } = useAuth();
+  const { appName, appSlogan, appLogoUrl } = usePlatform();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -24,14 +26,14 @@ export default function SuperAdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [logoFailed, setLogoFailed] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
 
-    // Validation
     const newErrors = {};
     if (!email.trim()) newErrors.email = "L'email est obligatoire";
-    if (!password)     newErrors.password = 'Le mot de passe est obligatoire';
+    if (!password) newErrors.password = 'Le mot de passe est obligatoire';
     if (Object.keys(newErrors).length > 0) {
       setFieldErrors(newErrors);
       return;
@@ -41,15 +43,12 @@ export default function SuperAdminLoginPage() {
     setLoading(true);
 
     try {
-      // AuthContext.login() appelle authService.login()
-      // qui stocke automatiquement le token sous 'jwt_token'
       const result = await login({ email, password });
 
       if (result.success) {
-        const user = authService.getUser();
+        const authenticatedUser = authService.getUser();
 
-        // Vérifier que l'utilisateur a le rôle superadmin ou admin
-        if (user?.role === 'superadmin' || user?.role === 'admin') {
+        if (authenticatedUser?.role === 'superadmin' || authenticatedUser?.role === 'admin') {
           toast.success('Connexion réussie');
           navigate('/tritor52', { replace: true });
         } else {
@@ -67,35 +66,54 @@ export default function SuperAdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 sm:p-8">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
       <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sm:p-8 w-full max-w-md">
-        <div className="text-center mb-6">
-          <div className="inline-flex p-3 rounded-2xl bg-blue-50 text-blue-600 mb-3 shadow-inner">
-            <ShieldCheck className="h-8 w-8" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Accès Super Admin</h1>
-          <p className="text-sm text-slate-500 mt-1">Espace d'administration</p>
+
+        <div className="mb-4">
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Retour à la connexion générale
+          </Link>
         </div>
 
-        {fieldErrors._form && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-4 text-xs font-medium text-red-600 text-center">
-            {fieldErrors._form}
+        <div className="text-center mb-6">
+          <div className="inline-flex p-3 rounded-2xl bg-teal-50 text-teal-600 mb-3 shadow-inner">
+            {appLogoUrl && !logoFailed ? (
+              <img
+                src={appLogoUrl}
+                alt={appName || 'Logo Salama'}
+                className="h-8 w-8 object-contain"
+                onError={() => setLogoFailed(true)}
+              />
+            ) : (
+              <ShieldCheck className="h-8 w-8" />
+            )}
           </div>
-        )}
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            {appName || 'Salama'}
+          </h1>
+          <p className="text-slate-500 text-sm mt-1">
+            {appSlogan || 'Administration de la plateforme'}
+          </p>
+          <p className="mt-2 inline-flex px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 text-[11px] font-semibold uppercase tracking-wider">
+            Super Admin
+          </p>
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <Label className="text-slate-700 font-medium block">
-              Email <span className="text-red-500">*</span>
+            <Label className="text-slate-700 font-medium text-xs">
+              Email administrateur <span className="text-red-500">*</span>
             </Label>
             <Input
               type="email"
               value={email}
               onChange={e => {
                 setEmail(e.target.value);
-                if (fieldErrors.email) {
-                  setFieldErrors(prev => ({ ...prev, email: undefined }));
-                }
+                if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: undefined }));
               }}
               placeholder="superadmin@example.com"
               className={`mt-1 ${fieldErrors.email ? 'border-red-500 ring-1 ring-red-500' : ''}`}
@@ -108,7 +126,7 @@ export default function SuperAdminLoginPage() {
           </div>
 
           <div>
-            <Label className="text-slate-700 font-medium block">
+            <Label className="text-slate-700 font-medium text-xs">
               Mot de passe <span className="text-red-500">*</span>
             </Label>
             <div className="relative mt-1">
@@ -117,9 +135,7 @@ export default function SuperAdminLoginPage() {
                 value={password}
                 onChange={e => {
                   setPassword(e.target.value);
-                  if (fieldErrors.password) {
-                    setFieldErrors(prev => ({ ...prev, password: undefined }));
-                  }
+                  if (fieldErrors.password) setFieldErrors(prev => ({ ...prev, password: undefined }));
                 }}
                 placeholder="••••••••"
                 className={fieldErrors.password ? 'border-red-500 pr-10 ring-1 ring-red-500' : 'pr-10'}
@@ -130,6 +146,7 @@ export default function SuperAdminLoginPage() {
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 disabled={loading}
+                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -142,11 +159,18 @@ export default function SuperAdminLoginPage() {
           <Button
             type="submit"
             loading={loading}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white h-11 text-sm font-semibold shadow-md shadow-blue-600/20"
+            className="w-full bg-teal-600 hover:bg-teal-700 text-white h-11 text-sm font-semibold shadow-md shadow-teal-600/20"
           >
-            {loading ? 'Connexion...' : 'Se connecter'}
+            <ShieldCheck className="h-4 w-4 mr-2" />
+            Se connecter
           </Button>
         </form>
+
+        <div className="mt-6 border-t border-slate-100 pt-4 text-center">
+          <p className="text-xs text-slate-500">
+            Accès réservé aux administrateurs autorisés de la plateforme.
+          </p>
+        </div>
       </div>
     </div>
   );

@@ -326,16 +326,16 @@ export default function OrdonnanceModal({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl p-0 overflow-hidden bg-slate-50 flex flex-col max-h-[92vh]">
         {/* En-tête de la Modale */}
-        <div className="bg-gradient-to-r from-teal-700 to-teal-800 text-white px-6 py-4 flex items-center justify-between">
+        <div className="bg-gradient-to-r from-teal-700 to-teal-700 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-white/10 rounded-lg">
               <FileText className="h-6 w-6 text-teal-200" />
             </div>
             <div>
               <h2 className="text-lg font-bold">Nouvelle Ordonnance Médicale</h2>
-              <p className="text-xs text-teal-100">
+              {/* <p className="text-xs text-teal-100">
                 Création rapide liée au stock de la pharmacie et export Word / PDF
-              </p>
+              </p> */}
             </div>
           </div>
           <Badge className="bg-teal-900/60 text-teal-100 border border-teal-500/30">
